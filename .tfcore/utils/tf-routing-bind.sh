@@ -226,14 +226,14 @@ for phase, t in sorted(cfg["phases"].items()):
 # --- Claude Code: tier-bound subagents ------------------------------------
 SUB_BODY = {
     "tf-builder": ("Builds ONE REQ cluster (FN/NFR) to the project's coding standards. "
-        "Read `.tfcore/tasks/_smoke-test-policy.md` first. Hard rules: NEVER run git/gh; "
+        "Read `.tfcore/tasks/_smoke-test-policy.md` first. Hard rules: "
         "smoke your changed feature yourself before returning; tag work with its [REQ-*] id "
         "in the checklist Remarks; return { reqsImplemented[], filesChanged[], libraryIssues[] }."),
     "tf-test-writer": ("Writes verification tests for one REQ cluster (verify-phase §4). "
-        "Black-box: never touch application source. NEVER run git/gh. "
+        "Black-box: never touch application source. "
         "Return { testsAdded[], testsRefreshed[], unobservable[] }."),
-    "tf-explorer": ("Read-only codebase scan (devguide OBSERVE, index-docs). Never edits, "
-        "never runs git/gh. Returns findings as structured text."),
+    "tf-explorer": ("Read-only codebase scan (devguide OBSERVE, index-docs). Never edits. "
+        "Returns findings as structured text."),
     "trblazeui": ("Read the NuGet-deployed TrBlazeUI persona and fully adopt it. Resolve it in this "
         "order and use the FIRST that exists: `.claude/commands/trblazeui.md` (current deploy target), "
         "`.claude/trblazeui.md` (legacy deploy target), `.trblazeui/TrBlazeUI-AI-Reference.md` "

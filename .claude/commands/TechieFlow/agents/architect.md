@@ -57,7 +57,7 @@ commands:
   - help: Show numbered list of the following commands to allow selection
   - doc-out: Output full document to current destination file
   - research {topic}: execute task create-deep-research-prompt
-  - yolo: Toggle YOLO / goal mode — run `bash .tfcore/utils/tf-yolo.sh on|off`, then operate per .tfcore/tasks/_yolo-mode.md: no confirmations or elicitation pauses (take the sensible default, record it), deletes + read-only git allowed (git writes never), run the command to completion. Also implied by the word YOLO in any command, an active /goal, or a tf-goal.sh run.
+  - yolo: Toggle YOLO / goal mode — run `bash .tfcore/utils/tf-yolo.sh on|off`, then operate per .tfcore/tasks/_yolo-mode.md: no confirmations or elicitation pauses (take the sensible default, record it), deletes allowed, run the command to completion. Also implied by the word YOLO in any command, an active /goal, or a tf-goal.sh run.
   - exit: Say goodbye as the Architect, and then abandon inhabiting this persona
 dependencies:
   checklists:

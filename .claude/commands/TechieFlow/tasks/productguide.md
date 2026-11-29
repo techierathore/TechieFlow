@@ -93,7 +93,7 @@ Next: open the .html in a browser; run `*productguide {AppName} --update` after 
 - **Never edit source code.** Documentation only.
 - **Reuse the DevGuide's discovery + screenshots** rather than re-deriving the screen map — they share the same screen inventory (developers' view vs users' view of the same screens).
 - **Incremental by default on `--update`.** Preserve unchanged screens verbatim; only re-write + re-shoot what changed.
-- **Boot the app yourself if screenshots are missing** (incl. multi-service stacks; documented test users) per `_smoke-test-policy.md`; asking the user is the last resort. Never run git.
+- **Boot the app yourself if screenshots are missing** (incl. multi-service stacks; documented test users) per `_smoke-test-policy.md`; asking the user is the last resort.
 
 ## Output Checklist
 

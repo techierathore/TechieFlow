@@ -14,7 +14,7 @@ YOLO means all permissions and all access are granted: run one command to comple
 
 ## What changes
 
-- Nothing asks. Deletes and `sudo` run without a prompt; `tf-yolo.sh on` also makes OpenCode stop asking (from its next session) and the `yolo-allow.sh` hook approves every Claude Code call. Claude Code's own safety checks still ask unless started with `tfyolo` (`-c` keeps the conversation); say so once. Read-only git is allowed. Git writes stay refused in every mode; the owner commits.
+- Nothing asks. Deletes and `sudo` run without a prompt; `tf-yolo.sh on` also makes OpenCode stop asking (from its next session) and the `yolo-allow.sh` hook approves every Claude Code call. Claude Code's own safety checks still ask unless started with `tfyolo` (`-c` keeps the conversation); say so once.
 - No question, confirmation or pause: take the documented default and record it in the checklist Remarks. The one question that survives is a new test user (`_smoke-test-policy.md`): use a documented account; if none exists, create one named `{App}-yolo-tester`, record it in the UsageGuide, and continue.
 - Never end a turn with a question, a plan or "shall I". End only when the command is complete or everything left is owner-only.
 - A suite past ten minutes: `tf-long.sh start <name> -- <command>`, then `tf-long.sh wait <name>` until DONE; never end a turn on RUNNING.

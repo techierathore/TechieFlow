@@ -29,21 +29,18 @@ import {
   appendFileSync, chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync,
   readFileSync, readdirSync, readlinkSync, rmSync, statSync, writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const installer = join(root, "scripts", "install.mjs");
 const keepSandbox = process.argv.includes("--keep");
-// The sandbox must be outside this repository (2026-11-29): `npm install` in a folder with no
-// package.json walks up to the nearest one, so a sandbox under this repository (TMPDIR pointed into
-// tests/.artifacts/) installed the tarball into the framework's own package.json and node_modules/.
-if (resolve(tmpdir()) === root || resolve(tmpdir()).startsWith(root + (process.platform === "win32" ? "\\" : "/"))) {
-  console.error(`test-install: the temporary folder ${tmpdir()} is inside this repository, where npm would install into the framework's own package.json. Run it with TMPDIR outside the repository.`);
-  process.exit(2);
-}
-const sandbox = mkdtempSync(join(tmpdir(), "techieflow-install-"));
+// The sandbox is inside the project, under tests/.artifacts/tmp (owner 2026-11-29: nothing outside the project). `npm install` in a folder with no package.json walks up to the nearest one, and a sandbox under
+// this repository once installed the tarball into the framework's own package.json and node_modules/. So every npm
+// call below names its own folder with --prefix, as an empty folder with nothing above it would be.
+const sandboxBase = join(root, "tests", ".artifacts", "tmp");   // inside the project on every machine (not TMPDIR, /tmp on WSL)
+mkdirSync(sandboxBase, { recursive: true });
+const sandbox = mkdtempSync(join(sandboxBase, "techieflow-install-"));
 const failures = [];
 const notes = [];
 let passed = 0;
@@ -83,6 +80,7 @@ function run(command, args, options = {}) {
 const node = (args, options) => run(process.execPath, args, options);
 
 function npm(args, options = {}) {
+  if (options.cwd) args = [args[0], `--prefix=${options.cwd}`, ...args.slice(1)];   // never the folder above (see the sandbox)
   if (process.env.npm_execpath) return node([process.env.npm_execpath, ...args], options);
   const onWindows = process.platform === "win32";
   return run(onWindows ? "npm.cmd" : "npm", args, { ...options, shell: onWindows });

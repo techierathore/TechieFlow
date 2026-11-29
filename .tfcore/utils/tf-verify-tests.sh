@@ -193,6 +193,7 @@ print(b.get("url", "") if b.get("mode") == "cdp" and not b.get("stopped") else "
   [[ -f tests/.artifacts/verify/boot.json ]] && read -r APPIUMURL BUNDLEID APPPATH < <(python3 -c 'import json,sys
 b = json.load(open(sys.argv[1]))
 print(b.get("url", ""), b.get("bundle_id", ""), b.get("app_path", "")) if b.get("mode") == "appium" and not b.get("stopped") else print()' tests/.artifacts/verify/boot.json 2>/dev/null)
+  bash "$HERE/tf-screen.sh" status >/dev/null 2>&1 && { export TF_OWNER_SCREEN=1; APPIUMURL=""; }   # the owner's screen: no desktop session
   if ls tests/verify/*.spec.* >/dev/null 2>&1 || ls tests/verify/**/*.spec.* >/dev/null 2>&1; then
     # --base reaches the tests only as BASE_URL, which Playwright never reads by itself. When neither
     # the config nor a spec reads it, every test opens the config's own address, where an older build

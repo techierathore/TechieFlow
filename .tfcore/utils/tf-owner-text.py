@@ -16,7 +16,8 @@ Four checks, one per mistake that reached the owner in TfLens's hand-off of 2026
   commands  a framework command named in a sentence (*verify) appears in a code block holding
             the line to paste
   final     with --final, the text is a command's closing message and carries a code block: the
-            next prompt
+            next prompt, unless the owner's own prompt asked for no next command (the Stop hook's input
+            names it; TF_OWNER_PROMPT_FILE stands in for it)
 
 Text inside ``` blocks is what the owner pastes, so the words check skips it. A document that has
 its own template (BRD, checklist, feedback file …) is skipped: tf-doc-check.sh owns its shape.
@@ -25,6 +26,7 @@ Exit 0 clean, 1 a FAIL, 2 could not run. Python 3 standard library only.
 from __future__ import annotations
 
 import glob
+import json
 import os
 import re
 import sys
@@ -123,6 +125,38 @@ def units(prose):
     return out
 
 
+# the owner's own words that ask for no next command ("give me no next command", "no next prompt")
+NO_NEXT = re.compile(r"(?i)\b(?:(?:give|name|print|write|suggest|add|end with)\s+(?:me\s+)?no\s+next|no\s+next\s+(?:command|prompt|step)s?\b"
+                     r"|(?:do not|don't|never)\s+(?:give|name|print|write|suggest|add|end with)\s+(?:me\s+)?(?:a|the|any)\s+next\s+(?:command|prompt))")
+
+
+def owner_prompt():
+    """the owner's last prompt: --prompt-file, the OpenCode plugin's last_user_message, else the Claude transcript's"""
+    try:
+        data = json.loads(os.environ.get("TF_HOOK_INPUT") or "{}")
+    except Exception:
+        data = {}
+    if os.environ.get("TF_OWNER_PROMPT_FILE"):
+        return open(os.environ["TF_OWNER_PROMPT_FILE"], encoding="utf-8", errors="replace").read()
+    if data.get("last_user_message"):
+        return str(data["last_user_message"])
+    text, path = "", data.get("transcript_path") or ""
+    if os.path.isfile(path):
+        for line in open(path, encoding="utf-8", errors="replace"):
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            c = (r.get("message") or {}).get("content")
+            if r.get("type") != "user" or r.get("isMeta"):
+                continue
+            if isinstance(c, str):
+                text = c
+            elif isinstance(c, list) and any(isinstance(x, dict) and x.get("type") == "text" for x in c):
+                text = "\n".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
+    return text
+
+
 def next_command(root):
     p = os.path.join(root, "PROJECT-STATUS.md")
     if not os.path.isfile(p):
@@ -203,8 +237,8 @@ def check(text, label, root, final=False, words=None, ups=None):
             fail(n, f"*{c} is named, but no code block holds the line to paste for it "
                     f"(tf-status-facts.sh prints it in both harness forms)")
 
-    # 4. a command's closing message ends by handing over the next prompt
-    if final and not fenced.strip():
+    # 4. a command's closing message ends by handing over the next prompt, unless the owner asked for none
+    if final and not fenced.strip() and not NO_NEXT.search(owner_prompt()):
         nc = next_command(root)
         fail(0, "the closing message gives no next prompt; end with a code block holding the line to paste"
                 + (f" — PROJECT-STATUS.md says: {nc}" if nc else ""))

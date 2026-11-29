@@ -289,3 +289,9 @@ fr_66() {
     && { echo "a Summary that never says what is blocked was accepted" >&2; bad=1; }
   return $bad
 }
+
+# FR-88 to FR-90 (owner, 2026-11-29): the three run guards, proved by their fault cases.
+_faults_hold() { local out; out="$(bash "$ROOT/tests/faults/run.sh" "$1" 2>&1)"; grep -q '^ok' <<<"$out" && ! grep -q '^FAIL' <<<"$out"; }
+fr_88() { _faults_hold guards_29; }
+fr_89() { _faults_hold guards_29 && _faults_hold run_env_29; }
+fr_90() { _faults_hold guards_29 && _faults_hold run_env_29; }

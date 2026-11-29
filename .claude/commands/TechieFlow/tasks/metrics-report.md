@@ -42,7 +42,7 @@ The **effort-per-phase** block (question 5) rides in the same payload under `pha
 bash .tfcore/telemetry/tf-metrics.sh --phases .          # or --phases . /path/to/OtherApp --json
 ```
 
-Same standing as `--report`: read-only, no git, agent-safe.
+Same standing as `--report`: read-only, agent-safe.
 
 The **estimate-against-actual** block (question 6) rides in the same payload under `estimates`. On its own:
 
@@ -52,7 +52,7 @@ bash .tfcore/telemetry/tf-metrics.sh --estimates .       # or --estimates . /pat
 
 **Use this output. Do not recompute anything by hand.** The provenance separations of §2 are enforced inside that script — it has no code path that emits a combined figure. Hand arithmetic over the raw JSONL is exactly how an indefensible number gets into a report, and it is also how "insufficient data" quietly becomes "0%".
 
-`--report` and `--rollup` are read-only and run no git. **Never run `--backfill-commits` or `--backfill-gates`** — those are owner-only, and `--backfill-commits` invokes git, which agents never do.
+`--report` and `--rollup` are read-only. **Never run `--backfill-commits` or `--backfill-gates`**: those are owner-only.
 
 `--json` carries `per_repo[].commit_hook`. When it is `false`, this clone has no commit-telemetry hook (`pre-commit` — the retired `post-commit` form also counts), so commit telemetry is not being written **on this machine** — the commit count is understated for a reason that has nothing to do with how the project is going. Say so in §5 "What is missing" and point at `update-framework.sh <repo>` (or the owner running `--backfill-commits`). **Do not act on it yourself**: installing the hook is a framework refresh, and backfilling it is git.
 
@@ -127,7 +127,7 @@ Then stop. Do not run the status gate — this task reports on history, it does 
 
 - **No combined figure across live/backfilled, across `project_type`, across attribution confidence, across cost attribution, or across estimate and measurement** — for first-pass rate, gate catch distribution, escape rate, miss rates, or cost per miss. This is the rule the whole task exists for.
 - **The miss stream's escape share is reported BESIDE the `gates.jsonl` escape rate, never merged into it.** They are computed from different records by different definitions; presenting one number for both would make the word meaningless.
-- **Never run git**, and never run `tf-metrics.sh --backfill-*` — owner-only.
+- Never run `tf-metrics.sh --backfill-*` — owner-only.
 - **Never write into `PROJECT-STATUS.md`, any `*-Checklist.md`, or any `.jsonl` stream.**
 - **`insufficient data` is a legitimate result.** Print it without apology and without a workaround.
 - **Never store or quote requirement text** pulled from a checklist to "make the report readable". REQ IDs only — the constraint that governs the streams governs the report built from them.

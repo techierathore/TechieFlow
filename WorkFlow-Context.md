@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-11-29, Windows (28 Nov's fixes in two apps). |
-| Branch | Work since Session 3 is on `dev`. The owner commits; agents never run git. |
+| Last updated | 2026-11-29, Windows (the three run guards; Chatur TF-052 again, TF-055). |
+| Branch | Work since Session 3 is on `dev`. The owner commits. |
 
 ---
 
@@ -26,7 +26,7 @@ Alongside the work the framework measures the work: five append-only streams und
 |---|---|
 | `docs/TechieFlow-How-It-Works.md` | What every command does, what surrounds it, what it costs, where the design falls short. |
 | `docs/TechieFlow-Document-Schemas.md` | The required shape, size and row rules of every document the framework produces. |
-| `docs/TechieFlow-Requirements.md` | The framework's own checklist: 85 lines, each with a way to check it, 51 of them proved by a script. Agent document. |
+| `docs/TechieFlow-Requirements.md` | The framework's own checklist: 90 lines, each with a way to check it, 56 of them proved by a script. Agent document. |
 | `docs/TechieFlow-Telemetry-Explained.md` | The five report numbers, with real figures and the sentence to say about each. |
 | `docs/TechieFlow-Reset-Plan-2026-09-04.md` | The seven sessions that shrank the framework, one Done line each. |
 | `README.md` | How a person installs it and drives it. |
@@ -55,13 +55,13 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 ## 3. Conventions an agent must honour
 
 - **Every command opens with a framework self-check.** `tf-phase.sh start` runs `tf-selfcheck.sh`, which points the framework's own scripts at this project's real files. A FAIL is the framework's, never the project's: log it in the project's framework-feedback file and carry on. It never blocks, writes nothing and grades nothing. `--report` prints the entry to paste; `TF_SKIP_SELFCHECK=1` skips it.
-- **Agents never run git.** Writes are denied in every mode; reads are allowed only in YOLO. Status comes from the checklist, the files on disk and a fresh build, never from commit history.
+- **Three rules are hooks, not sentences** (owner, 29 Nov 2026): no git at all, nothing written outside the project, nothing on the screen while `tf-screen.sh` is on. `block-git.sh` and `guard-run.sh` read `.tfcore/hooks/tf_guard.py`; `tf-run-env.sh` puts tools' temporary folders in `tests/.artifacts/tmp`. A rule a hook enforces is not repeated in prose.
 - **One checklist per application**, `docs/<App>-Checklist.md`, one table, the single source of truth. Never rendered to HTML. Never a dated `docs/qa/` or `docs/verify/` file, never a `-v2` copy.
 - **Every command ends at the status gate**: PROJECT-STATUS rewritten in its fixed shape, the documents it wrote checked by `tf-doc-check.sh`, the HTML re-rendered, one run record appended. A hook refuses to end the turn while any of that is undone.
 - **`Verified` is written only by an executed verify run.** A build's own smoke test cannot go past Implemented.
 - **Every human document has a schema** and a budget for the application's size. The checker blocks the phase on a broken shape and on the maximum budget; `--warn` is report mode for an existing project.
 - **Every acceptance line reads "When `<actor>` `<does what>` on `<screen>`, then `<observable result>`"**, at most 30 words, one behaviour.
-- **Telemetry is emitted by script, never assembled by hand**, and has no veto: a failed write never blocks anything. Never edit a stream. **A run's `started` is measured or taken from the previous run's `ended` — never typed.** The emitter refuses a run that begins before the last one ended (SCHEMA §2.7b, FR-72); `--allow-overlap` is for two machines on one stream, nothing else. A record that is **wrong** is voided, not edited: `tf-emit.sh --void-run <cmd> <started> "<why>"` leaves both records on the stream and takes the named one out of every figure, with the count and the reason printed (SCHEMA §2.7, FR-69).
+- **Telemetry is emitted by script, never assembled by hand**, and has no veto: a failed write never blocks anything. Never edit a stream. **A run's `started` is measured or taken from the previous run's `ended` — never typed.** The emitter refuses a run that begins before the last one ended (SCHEMA §2.7b, FR-72); `--allow-overlap` is for two machines on one stream, nothing else. A **wrong** record is voided, not edited: `tf-emit.sh --void-run <cmd> <started> "<why>"` keeps both records and takes the named one out of every figure (SCHEMA §2.7, FR-69).
 - **Records hold tokens; money is worked out by the report.** A run record carries tokens per model and whatever cost the provider itself reported — never a computed price, because pricing is a reporting job (`tf-metrics.sh`, TfLens) and a rate card that changes must not make an old record wrong. It also carries `billing_mode`, resolved from the harness's own credentials by `tf-model-pick.sh` and never declared by an agent, so a flat fee, a monthly plan's allowance and a real invoice are never added together (SCHEMA §2.5b).
 - **Run material lives under `tests/.artifacts/`**, never at the repository root. It is swept after seven days, except a file a test names by path.
 - **A library gap is logged in that library's feedback file and the row is blocked.** Never work around it silently, never merge the two files.
@@ -90,7 +90,7 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 | `.tfcore/tasks/` | One file per command, plus the three shared rule files every command loads (`_status-update-gate`, `_smoke-test-policy`, `_metrics-emit-gate`) and `_yolo-mode`. |
 | `.tfcore/templates/v4custom/` | Twenty-four templates, sixteen carrying a schema block. Each human document's template opens with its own; phase 2 onward of a Large project has its own BRD and UIDesign templates (`app-phase-brd-tmpl.md`, `app-phase-uidesign-tmpl.md`). |
 | `.tfcore/standards/` | The technology-neutral coding standards and the .NET set. |
-| `.tfcore/hooks/` | Twelve shell hooks. Nine refuse an action; three do housekeeping. |
+| `.tfcore/hooks/` | Fourteen shell hooks and `tf_guard.py`, which two share. Ten refuse; four keep house. |
 | `.tfcore/utils/` | The scripts, `tf-*`. Every mechanical step of every task is one of these. |
 | `.tfcore/telemetry/` | `SCHEMA.md` (read before emitting), `install-metrics.sh`, `tf-metrics.sh`, the `pre-commit` template the owner installs. |
 | `.tfcore/core-config.yaml` | Per-project settings: application name, size, kind, phase, which documents load. |
@@ -117,7 +117,7 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | **Model routing is enabled in three repositories.** Turn one on with `bash .tfcore/utils/tf-routing.sh on` (Routing-Guide §2b). | Owner decision, per project |
 | **Open misses**: `docs/TechieFlow-Misses.md`. | Maintainer |
 | **Not proved on real machines**: window restore, Mac `--env`, NAT fallback. The check fixes since 2026-11-10: fixtures only. | Maintainer |
-| **TfLens** must read the miss stream before its figures are quotable (`docs/TfLens-Metrics-Update-Prompt.md` there, awaiting the owner). | Separate repo |
+| **TfLens** must read the miss stream before its figures are quotable. | Separate repo |
 | **The untagged changes to 19 Nov night are in seven projects** since 20 Nov, replies merged; not TrStudio. **21 Nov's six fixes**: in no project. **28 Nov's**: in two private apps, replies merged. | Owner (tag, deploy) |
 | **Seeds and tests run under `tf-test-guard.sh`**: no write to the project's repository. Windows-side dotnet rungs uncovered. | Maintainer |
 | Linux CI has no Playwright: every browser case is counted skipped. Install it in `validate.yml`? | Owner decision |

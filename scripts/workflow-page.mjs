@@ -154,6 +154,19 @@ ${rows}
 ${scriptRows}
       <tr><td><code>tfyolo</code></td><td>Inside a project: Claude Code with YOLO on (<code>tfyolo -c</code> continues the last conversation). setup-machine.sh puts it in your profile.</td></tr>
       <tr><td><code>opencode --auto</code></td><td>Inside a project: OpenCode approving everything that is not refused. setup-machine.sh puts its folder on PATH.</td></tr>
+      <tr><td><code>TF_OWNER_SCREEN=1 tfyolo</code></td><td>Start a session while you are using this screen: no browser window, app window, desktop driver or screenshot of the screen for the whole run; the checks that need one are skipped and listed. The same works before <code>opencode</code>, and <code>tf-goal.sh --owner-screen</code> for an unattended run.</td></tr>
+      <tr><td><code>bash .tfcore/utils/tf-screen.sh on|off|status</code></td><td>Inside a project: turn that switch on or off, or see whether it is on. It stays on until you turn it off.</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Refused in every run</h2>
+    <table>
+      <thead><tr><th>Rule</th><th>What the hooks refuse</th></tr></thead>
+      <tbody>
+      <tr><td>No git</td><td>Any git or gh command an agent runs, reads included, in every mode and every folder (test fixtures too). <code>block-git.sh</code></td></tr>
+      <tr><td>Nothing outside the project</td><td>A write, a new folder or a temporary file outside the project folder; the temporary folder of every tool a run starts is inside, under <code>tests/.artifacts/tmp</code> (on WSL with the project on a Windows drive, the Windows tools' only). <code>guard-run.sh</code></td></tr>
+      <tr><td>Not your screen</td><td>While the screen switch is on: a browser that is not headless, an app window, the desktop driver, a screenshot of the screen. <code>guard-run.sh</code></td></tr>
       </tbody>
     </table>
   </section>

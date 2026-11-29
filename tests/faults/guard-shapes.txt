@@ -1,0 +1,68 @@
+# tests/faults/guard-shapes.txt — command shapes and the verdict each must get from the run guards (case guards_29, n29-guard-cases.sh).
+# mode | verdict | command.  mode git: block-git.sh in YOLO and bypass; run: guard-run.sh; screen: guard-run.sh with the owner's screen
+# switch on; free: guard-run.sh with it off; write: the Write tool on that path. verdict BLOCK = exit 2, ALLOW = exit 0.
+# \n in a command is a new line; @MEMORY@ is the agent's own memory folder for the fixture project.
+git | BLOCK | git ls-files -s
+git | BLOCK | cd tests/.artifacts/verify/fixtures/x && git rev-parse --show-toplevel; git branch -a | head
+git | BLOCK | git status --short
+git | BLOCK | if git rev-parse --show-toplevel; then echo y; fi
+git | BLOCK | echo "$(git ls-files | head)"
+git | BLOCK | x="$(git rev-parse HEAD)"
+git | BLOCK | ! git diff --quiet
+git | BLOCK | [ -n "$(git status --porcelain)" ] && echo dirty
+git | BLOCK | for f in `git ls-files`; do echo $f; done
+git | BLOCK | python3 -c "import subprocess;subprocess.run(['git','ls-files'])"
+git | BLOCK | node -e "require('child_process').execSync('git ls-files')"
+git | BLOCK | /usr/bin/git status
+git | BLOCK | bash -c "git log -1"
+git | BLOCK | find . -name x -exec git log {} \;
+git | BLOCK | ls | xargs git log
+git | BLOCK | gh run list
+git | BLOCK | python3 - <<'EOF'\nimport subprocess\nsubprocess.check_output(["git", "status"])\nEOF
+git | ALLOW | grep -rn "git status" docs/ | head
+git | ALLOW | cat > tests/.artifacts/x.md <<'EOF'\ngit status is not for agents\nEOF
+git | ALLOW | bash .tfcore/utils/tf-build.sh build
+git | ALLOW | echo digit legit gitignore .git/config
+git | ALLOW | ls -la
+run | BLOCK | cat > /tmp/x.py <<'EOF'\nprint(1)\nEOF
+run | BLOCK | mkdir -p ~/Library/Caches/x
+run | BLOCK | echo hi > ~/notes.txt
+run | BLOCK | cp a.txt /var/outside-the-project/docs/
+run | BLOCK | cd tests && cp x ../../outside.txt
+run | BLOCK | npm install -g playwright
+run | BLOCK | cd tests/.artifacts/nopkg && npm install playwright
+run | BLOCK | pip install requests
+run | BLOCK | dotnet run IconDataCheck.cs
+run | BLOCK | brew install appium
+run | BLOCK | appium driver install mac2
+run | BLOCK | npx playwright install chromium
+run | BLOCK | python3 -c "open('/tmp/x','w').write('1')"
+run | BLOCK | curl -s https://example.invalid -o /tmp/runs.json
+run | BLOCK | tee -a ~/.zshrc < x
+run | BLOCK | node tf-verify-screens.mjs --json-out /tmp/s.json
+run | BLOCK | rm -rf /tmp/a-run-folder
+run | ALLOW | echo hi > tests/.artifacts/x.txt 2>/dev/null
+run | ALLOW | cp /var/outside-the-project/a.md docs/a.md
+run | ALLOW | python3 -m http.server 9301 --directory /var/outside-the-project >/dev/null 2>&1
+run | ALLOW | grep -n x /var/outside-the-project/*.md 2>&1 | head
+run | ALLOW | ls -la "$d" > "$d/out.txt"
+run | ALLOW | npm run test:install
+run | ALLOW | cmd 2>&1 >/dev/null; x >&2
+run | ALLOW | echo x >> @MEMORY@/a.md
+run | ALLOW | open -g /Applications/Chatur.app
+screen | BLOCK | open -g /Applications/Chatur.app
+screen | BLOCK | osascript -e 'tell application "Chatur" to activate'
+screen | BLOCK | screencapture -x shot.png
+screen | BLOCK | npx playwright test --headed
+screen | BLOCK | PWDEBUG=1 npx playwright test
+screen | BLOCK | node -e "require('playwright').chromium.launch({headless: false})"
+screen | BLOCK | appium --port 4725
+screen | BLOCK | dotnet build -t:Run -f net10.0-maccatalyst
+screen | BLOCK | ./bin/Debug/net10.0-maccatalyst/Chatur.app/Contents/MacOS/Chatur
+screen | BLOCK | cmd.exe /c start chatur.exe
+screen | ALLOW | npx playwright test
+screen | ALLOW | node tf-verify-screens.mjs --base http://127.0.0.1:9301 --json-out tests/.artifacts/s.json
+write | BLOCK | /tmp/notes.md
+write | BLOCK | ~/Library/Application Support/dotnet/x.txt
+write | ALLOW | tests/.artifacts/notes.md
+write | ALLOW | @MEMORY@/note.md

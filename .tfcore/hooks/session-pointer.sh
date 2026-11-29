@@ -49,4 +49,15 @@ try:
 except Exception:
     pass
 PY
+
+# The run's environment for every later shell command of this session (tf-run-env.sh: temporary folders inside the
+# project), and the owner's screen switch when the session was started with TF_OWNER_SCREEN=1. Claude Code hands a
+# SessionStart hook CLAUDE_ENV_FILE for this; OpenCode gets the same from .opencode/plugin/techieflow.js.
+P="${CLAUDE_PROJECT_DIR:-}"
+if [[ -n "${CLAUDE_ENV_FILE:-}" && -n "$P" && -f "$P/.tfcore/utils/tf-run-env.sh" ]]; then
+  [[ "${TF_OWNER_SCREEN:-0}" == "1" ]] && TF_PROJECT_DIR="$P" bash "$P/.tfcore/utils/tf-screen.sh" on >/dev/null 2>&1
+  bash "$P/.tfcore/utils/tf-run-env.sh" "$P" >> "$CLAUDE_ENV_FILE" 2>/dev/null
+  TF_PROJECT_DIR="$P" bash "$P/.tfcore/utils/tf-screen.sh" status >/dev/null 2>&1 \
+    && echo "TechieFlow: the owner is using this screen (tf-screen.sh is ON): no browser window, app window, desktop driver or screenshot of the screen; checks that need one are skipped and listed."
+fi
 exit 0

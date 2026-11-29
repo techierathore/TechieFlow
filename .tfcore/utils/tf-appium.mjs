@@ -8,7 +8,7 @@
 // `await s.type(el, 'text')`, the one way a Blazor Hybrid form on a Mac took the text.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 
 const W3C_EL = 'element-6066-11e4-a52e-4f735466cecf';
 
@@ -35,6 +35,9 @@ export function bootEnv(path = process.env.TF_BOOT_STATE || 'tests/.artifacts/ve
   try { const e = JSON.parse(readFileSync(path, 'utf8')).env; return e && typeof e === 'object' ? e : {}; } catch { return {}; }
 }
 export async function openSession(url, { bundleId, appPath = '', automationName = 'Mac2', platformName = 'mac', environment = null, extra = {} } = {}) {
+  // the owner's screen switch (tf-screen.sh): a desktop session brings the app's window up, so none opens while it is on
+  if (process.env.TF_OWNER_SCREEN === '1' || existsSync(`${process.env.TF_PROJECT_DIR || process.cwd()}/.tfcore/.session/owner-screen.json`))
+    throw new Error('skipped: the owner is using this screen (bash .tfcore/utils/tf-screen.sh status); no desktop session opens');
   const base = url.replace(/\/$/, '');
   const which = appPath ? { 'appium:appPath': appPath } : { 'appium:bundleId': bundleId };
   const env = environment || bootEnv();

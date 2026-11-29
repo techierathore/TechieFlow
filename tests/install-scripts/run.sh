@@ -111,11 +111,14 @@ fi
 mkdir -p "$h/.opencode/bin"
 got="$(env -i HOME="$h" PATH="$STOCK" /bin/bash -c "source '$prof'; source '$prof'; echo \"\$PATH\"")"
 [[ "$got" == "$h/.opencode/bin:$STOCK" ]] && ok "d the OpenCode folder is put on PATH once" || bad "d the OpenCode folder is put on PATH once" "PATH=$got"
-# a tool found in its own folder, not on PATH, is reported where it is
-mkdir -p "$h/.local/bin"; printf '#!/bin/sh\n' > "$h/.local/bin/claude"; chmod +x "$h/.local/bin/claude"
+# a tool found in its own folder, not on PATH, is reported where it is: claude in ~/.local/bin, or opencode in
+# ~/.opencode/bin on a machine whose stock PATH already holds a claude (a WSL with an npm-installed one, 29 Nov 2026)
+tool=claude; tdir="$h/.local/bin"
+if env -i PATH="$STOCK" /bin/sh -c 'command -v claude' >/dev/null 2>&1; then tool=opencode; tdir="$h/.opencode/bin"; fi
+mkdir -p "$tdir"; printf '#!/bin/sh\n' > "$tdir/$tool"; chmod +x "$tdir/$tool"
 out="$(env -i PATH="$STOCK" TF_HOME="$h" SHELL=/bin/bash /bin/bash "$ROOT/setup-machine.sh" 2>&1)"
-printf '%s\n' "$out" | grep -qx "ok       claude ($h/.local/bin/claude)" && ok "d a tool in its own folder is found there" \
-  || bad "d a tool in its own folder is found there" "$(printf '%s' "$out" | grep claude)"
+printf '%s\n' "$out" | grep -qx "ok       $tool ($tdir/$tool)" && ok "d a tool in its own folder is found there" \
+  || bad "d a tool in its own folder is found there" "$(printf '%s' "$out" | grep "$tool")"
 
 # ---- e: WORKFLOW.html -------------------------------------------------------------------------
 if command -v node >/dev/null 2>&1; then

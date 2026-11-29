@@ -28,6 +28,7 @@
 #                               harness session (the old one hung on continue). The supervisor does
 #                               this by itself after two stalled resumes in a row.
 #   --dry-run                   print the commands, run nothing
+#   --owner-screen              the owner is using this screen: no window, desktop driver or screenshot (tf-screen.sh)
 #
 # Exit codes: 0 goal complete · 3 agent declared the goal BLOCKED (owner input
 # needed) · 4 max cycles reached · 5 the provider refuses the model (a monthly or
@@ -86,6 +87,7 @@ while [[ $# -gt 0 ]]; do
     --resume) RESUME=1; shift ;;
     --fresh) FRESH=1; shift ;;
     --dry-run) DRY=1; shift ;;
+    --owner-screen) export TF_OWNER_SCREEN=1; shift ;;
     -h|--help) sed -n '2,46p' "$0"; exit 0 ;;
     --) shift; break ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
@@ -178,14 +180,12 @@ fi
 # ---------------------------------------------------------------- prompts
 # PREAMBLE IS HARNESS-NEUTRAL. Every claim in it must hold for claude AND opencode
 # because both are sent this text verbatim. Anything true of only
-# one harness goes in that harness's block below — never in here. The 2026-08-28 review put its
-# strict no-git policy into this shared text, which then told Claude and OpenCode
-# goal runs to avoid read-only git that their own hook allows; nothing written down
-# had said the preamble was shared, so this comment is that rule.
+# one harness goes in that harness's block below — never in here. A rule a hook enforces (git, writes outside the
+# project, the owner's screen) is not repeated here: the hook's refusal says it.
 read -r -d '' PREAMBLE <<'TXT'
 UNATTENDED GOAL RUN — YOLO MODE IS ON (TechieFlow rule .tfcore/tasks/_yolo-mode.md; read it first).
 - Nobody is watching. NEVER ask a question, NEVER pause for confirmation, NEVER end your turn with a plan, options, or "shall I…". Decide the sensible default yourself and record the decision in the checklist Remarks.
-- Permissions: deletes are allowed when they are necessary and precisely scoped. Git WRITES (commit/push/add/reset/checkout/stash/tag) are blocked in every mode — never attempt them; the owner commits. Read-only git (status/log/diff/blame) is decided by the harness policy stated below, if any; where nothing further is stated it is available in this mode as supplementary evidence only — the checklist Requirements Status table and the working tree stay primary.
+- Permissions: deletes are allowed when they are necessary and precisely scoped.
 - Re-entry: start from PROJECT-STATUS.md + docs/*-Checklist.md (Requirements Status table) — continue from the weakest open REQ; do not redo terminal rows.
 - A build, a test run or any long command runs in the FOREGROUND and you wait for it (a ten-minute timeout is fine). Never start it as a background job and end your turn to wait for it: the turn ending kills the job, and nobody will wake you.
 - A build pass means the WHOLE checklist: every open REQ reaches at least `Implemented` in this pass, then the verifier is chained inline, then FIX mode loops on FAIL rows until they pass. Never stop with "run build-phase again for the remaining REQs".
@@ -539,14 +539,12 @@ on_signal() {
 
 # ---------------------------------------------------------------- main loop
 export TF_YOLO=1
+[[ $DRY -eq 0 ]] && eval "$(bash "$(dirname "${BASH_SOURCE[0]}")/tf-run-env.sh" "$APP_DIR")"   # temp folders inside the app
 # Pin the state dir to the APP (not the caller's cwd / a parent repo's CLAUDE_PROJECT_DIR).
 [[ $DRY -eq 0 ]] && { CLAUDE_PROJECT_DIR="$APP_DIR" TF_PROJECT_DIR="$APP_DIR" bash "$YOLO_SH" on --source goal --goal "$GOAL" >/dev/null 2>&1 || true; }
 
-# The flag we just wrote is OURS — clear it on EVERY exit path (goal done, max
-# cycles, Ctrl-C, kill). Without this it survives the run and silently puts every
-# later interactive session in this repo into YOLO: rm/rmdir/sudo stop prompting
-# and read-only git opens up, with nothing on screen saying so. Only a flag whose
-# source is `goal` is removed — a `*yolo` the owner turned on by hand is left alone.
+# The flag we just wrote is OURS: cleared on every exit path, or later sessions here stop asking before a delete
+# with nothing on screen saying so. Only a flag whose source is `goal` goes; a `*yolo` set by hand stays.
 clear_goal_yolo() {
   local f="$STATE_DIR/yolo.json"
   [[ -f "$f" ]] || return 0

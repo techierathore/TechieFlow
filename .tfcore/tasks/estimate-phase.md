@@ -43,4 +43,3 @@ First: `bash .tfcore/utils/tf-phase.sh start estimate-phase {App}` prints the st
 - **An estimate never pools with a measurement** (SCHEMA.md §6, fourth separation). Never write an estimate into `runs.jsonl`, the checklist's Status or %, or PROJECT-STATUS. The reconciliation, estimate beside actual, is `tf-metrics.sh --estimates`; `*handoff-phase` prints it.
 - **No precedent is a result, not a gap to fill.** Never put a number on such a row, never borrow another prefix's figure, and never invent a family repo the owner did not name.
 - A row figure is an input to the phase total, not a per-feature forecast (SCHEMA.md §0 non-goal). Quote the phase line; never quote "REQ-UI-004 will take 20 minutes".
-- Never run git.

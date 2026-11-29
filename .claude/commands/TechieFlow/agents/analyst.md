@@ -68,7 +68,7 @@ commands:
   - create-project-brief {AppName}: Write docs/{AppName}-Brief.md, the one page day-1 reads — what it is, who for, must do, out of scope, open questions. Runs task create-project-brief.md.
   - doc-out: Output full document in progress to current destination file
   - research-prompt {topic}: execute task create-deep-research-prompt.md
-  - yolo: Toggle YOLO / goal mode — run `bash .tfcore/utils/tf-yolo.sh on|off`, then operate per .tfcore/tasks/_yolo-mode.md: no confirmations or elicitation pauses (take the sensible default, record it), deletes + read-only git allowed (git writes never), run the command to completion. Also implied by the word YOLO in any command, an active /goal, or a tf-goal.sh run.
+  - yolo: Toggle YOLO / goal mode — run `bash .tfcore/utils/tf-yolo.sh on|off`, then operate per .tfcore/tasks/_yolo-mode.md: no confirmations or elicitation pauses (take the sensible default, record it), deletes allowed, run the command to completion. Also implied by the word YOLO in any command, an active /goal, or a tf-goal.sh run.
   - exit: Say goodbye as the Business Analyst, and then abandon inhabiting this persona
 dependencies:
   data:

@@ -10,6 +10,38 @@
 
 ## Not yet tagged (after the last tag)
 
+- **Three rules made hooks: no git, nothing outside the project, not the owner's screen; Chatur TF-052 again and
+  TF-055; the closing check and an owner's "no next command" (owner, 2026-11-29; Windows). Not deployed.**
+  In two days four runs broke rules written only as sentences. Git: `block-git.sh` let reads through in YOLO and
+  bypass mode, which is how a Chatur run read `git rev-parse` inside a test fixture and the Mac run `git ls-files -s`
+  (its second call, a write, was refused); it also missed git after `if`, `!`, inside a quoted `$( )` and in
+  `python -c`/`node -e` code. Now every git and gh call an agent makes is refused in every mode; the command is read by
+  the new `.tfcore/hooks/tf_guard.py`, which also reads scripts run from `tests/.artifacts`, `.verify` or outside the
+  project (a project's committed scripts, such as Chatur's repository seed, and the framework's own may still run
+  git). Writes: new `guard-run.sh` (both harnesses, Bash and the Write/Edit tools) refuses a write, folder or
+  temporary file outside the project: redirects, mkdir/cp/mv/tee/dd/rm, output flags, mktemp, npm installing where
+  no package.json is, global and machine installs, `dotnet run <file>.cs`, `playwright install`. New `tf-run-env.sh`
+  puts TMPDIR, TMP, TEMP and npm's and pip's caches in `tests/.artifacts/tmp`; on WSL with the project on a Windows drive TMPDIR stays `/tmp` (that drive holds no socket files: Chrome stopped at start, case `lk_040`) and only the Windows tools get the project's temp folder,
+  handed to Claude Code by `session-pointer.sh` through `CLAUDE_ENV_FILE`, to OpenCode by the plugin's shell env, and
+  exported by `tf-goal.sh`. Screen: new `tf-screen.sh on|off|status`, also set by `TF_OWNER_SCREEN=1` at launch and
+  `tf-goal.sh --owner-screen`; while on, `guard-run.sh` refuses `open`, `osascript`, `screencapture`, Appium, headed
+  browsers and app binaries, `tf-verify-boot.sh` starts no desktop head (NONE kind=owner-screen, listed),
+  `tf-appium.mjs` opens no session and `tf-verify-tests.sh` passes no Appium address. Proved in both harnesses on a
+  fixture: a headless Claude Code session and an `opencode run` each saw TMPDIR inside, and had `git status` and
+  `mkdir /tmp/…` refused. Chatur TF-055: `tf-menus.mjs` drops a trailing shortcut for either system from a label;
+  `tf-theme.mjs` `markLaterPhase` treats a mockup part marked `data-tf-platform` for another system as another
+  state (`TF_APP_PLATFORM`; WSL counts as Windows). Chatur TF-052 again: the 28 Nov fix did not reach the cause; the
+  walk switched the project's branch, the app's menus stopped answering for a while, and the next three menus were
+  graded in that state. A menu that opens nothing is now tried once more on the reopened screen, a refused
+  put-back too, and the finding names the click before it. `tf-owner-text.py` no longer asks for a next command when
+  the owner's own last prompt says to give none (the OpenCode plugin passes `last_user_message`). Rules text: every
+  sentence a guard now enforces was deleted from the personas, tasks, the app AGENTS.md, CLAUDE.md and builder
+  templates, the routing subagents and the unattended prompt; the descriptions that said YOLO allows git reads
+  were corrected; WORKFLOW.html gains the switch and a "Refused in every run" table. Validate: the morning's Mac
+  failure (`sv_061a`) was fixed by the Mac commit; its run of 10:46 UTC passed in both jobs. Cases `guards_29`
+  (60 shapes in `tests/faults/guard-shapes.txt`), `run_env_29`, `closing_29`, `ch_055`, `ch_052b`; misses
+  MISS-TechieFlow-20261129-01 to -08. Also: `scripts/install.mjs` had its own copy of the settings and lacked the new hook (the installer test caught it); `scripts/test-install.mjs` now keeps its sandbox in `tests/.artifacts/tmp` and names npm's folder with `--prefix`, so npm never climbs to the framework's `package.json` (32 checks pass inside the repo, on the Windows drive); `tests/install-scripts` case d picks a tool the stock PATH lacks (this WSL has `/usr/bin/claude`).
+
 - **The install scripts typed on a Mac, `setup-machine.sh`, and WORKFLOW.html back (owner, 2026-11-29; Mac).**
   On the owner's Mac `scaffold-greenfield.sh` and `scaffold-brownfield.sh` answered "permission denied" when
   typed by path: they were stored without the execute bit (`update-framework.sh` had it). Typed as `zsh <file>`,

@@ -17,7 +17,7 @@ You are the TechieFlow maintainer, working on the owner's Mac. The job: build th
 **Find the two folders first.** The briefing gives the TechieFlow checkout as `/Users/MyCode/TechieFlow`; if it is not there, look under `~` and `/Volumes/*/MyCode`. Lekhak is a sibling checkout. Say which paths you use before anything else.
 
 **Rules for this session.**
-- Git: never commit, push, stage, stash or check out. The owner reviews and commits. Read-only git only if the repository's hook allows it.
+- Git: never commit, push, stage, stash or check out. The owner reviews and commits. No git at all; the hook refuses it.
 - Read `WorkFlow-Context.md` first, then `docs/Lekhak-TechieFlow-Feedback.md` (TF-003 and the 2026-09-28 reply).
 - No script is done until it has run for real, and you show its output. A fix gets a regression case that fails against the script as it was.
 - Every script must still run on Linux and on a stock Mac (bash 3.2, BSD tools): use `.tfcore/utils/tf-portable.sh`, and keep `bash tests/portability/run.sh` green.

@@ -213,7 +213,7 @@ TechieFlow integrates with OpenCode via a project-level `opencode.jsonc`/`openco
   - `command`: TechieFlow tasks from core and selected packs.
     - `template`: `{file:./.tfcore/tasks/<id>.md}` (or pack path)
     - `description`: extracted from the task’s “Purpose” section
-  - Top-level `permission.bash`: denies every git/gh **write** subcommand (`git commit*`, `git push*`, `git add*`, `git reset*`, `git checkout*`, …, `gh pr create*`, `gh pr merge*`, …) in every mode; read-only git is decided by the plugin-bridged `block-git.sh` (blocked normally, allowed in YOLO — see “YOLO / Goal Mode” below). This is the mechanical gate enforcing “git is manual” (agents’ personas repeat the rule in prose, mirroring the Claude-side `block-git.sh` contract).
+  - Top-level `permission.bash`: denies every git/gh **write** subcommand (`git commit*`, `git push*`, `git add*`, `git reset*`, `git checkout*`, …, `gh pr create*`, `gh pr merge*`, …) in every mode; every other git or gh call, reads included, is refused by the plugin-bridged `block-git.sh` in every mode (29 Nov 2026).
 
 - Selected Packages Only:
   - The installer includes agents and tasks only from the packages you selected in the earlier step (core and chosen packs).
@@ -291,7 +291,7 @@ dependencies:
 #### Interactive Modes
 
 - **Incremental Mode**: Step-by-step with user input
-- **YOLO / Goal Mode**: `*yolo` (or YOLO in any command, an active `/goal`, a `tf-goal.sh` run) — no confirmations or elicitation pauses, deletes + read-only git allowed (git writes never), whole-checklist build passes with an automatic FIX loop, run until the goal is complete; unattended runs via `bash .tfcore/utils/tf-goal.sh <app> "<goal>"` wait out usage-limit windows and resume. Rule: `.tfcore/tasks/_yolo-mode.md`.
+- **YOLO / Goal Mode**: `*yolo` (or YOLO in any command, an active `/goal`, a `tf-goal.sh` run) — no confirmations or elicitation pauses, deletes allowed (git never), whole-checklist build passes with an automatic FIX loop, run until the goal is complete; unattended runs via `bash .tfcore/utils/tf-goal.sh <app> "<goal>"` wait out usage-limit windows and resume. Rule: `.tfcore/tasks/_yolo-mode.md`.
 
 ## YOLO / Goal Mode (unattended runs)
 

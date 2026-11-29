@@ -237,16 +237,28 @@ export function gradedPhase(argPhase, listPath) {
   } catch (e) { /* no config here */ }
   return null;
 }
-// run on a mockup page right after it loads; returns how many controls it marked
-export const markLaterPhase = (page, phase) => (phase === null || phase === undefined ? Promise.resolve(0)
-  : page.evaluate((ph) => {
-    let n = 0;
-    for (const el of document.querySelectorAll('[data-tf-phase]')) {
-      const of = parseInt(el.getAttribute('data-tf-phase'), 10);
-      if (Number.isFinite(of) && of > ph && !el.hasAttribute('data-tf-state')) { el.setAttribute('data-tf-state', `phase-${of}`); el.setAttribute('data-tf-later', ''); n++; }
-    }
-    return n;
-  }, phase).catch(() => 0));
+// The system the app under test runs on: TF_APP_PLATFORM, else this machine's (WSL drives Windows apps).
+const OS_OF = (v) => (/^(mac|macos|osx|darwin|maccatalyst)$/.test(v) ? 'mac' : /^(win|win32|windows)$/.test(v) ? 'windows' : v);
+export const appPlatform = () => {
+  if (process.env.TF_APP_PLATFORM) return OS_OF(process.env.TF_APP_PLATFORM.toLowerCase());
+  if (process.platform !== 'linux') return OS_OF(process.platform);
+  try { return /microsoft/i.test(tfRead('/proc/version', 'utf8')) ? 'windows' : 'linux'; } catch (e) { return 'linux'; }
+};
+// Run on a mockup page right after it loads; returns how many controls it marked. A later phase's control,
+// and a part drawn for another system only (data-tf-platform="mac", Chatur TF-055), is another state.
+export const markLaterPhase = (page, phase) => page.evaluate(({ ph, os }) => {
+  let n = 0;
+  for (const el of document.querySelectorAll('[data-tf-phase]')) {
+    const of = parseInt(el.getAttribute('data-tf-phase'), 10);
+    if (ph !== null && Number.isFinite(of) && of > ph && !el.hasAttribute('data-tf-state')) { el.setAttribute('data-tf-state', `phase-${of}`); el.setAttribute('data-tf-later', ''); n++; }
+  }
+  for (const el of document.querySelectorAll('[data-tf-platform]')) {
+    const want = el.getAttribute('data-tf-platform').toLowerCase().split(/[\s,]+/).filter(Boolean)
+      .map((v) => (/^(mac|macos|osx|darwin|maccatalyst)$/.test(v) ? 'mac' : /^(win|win32|windows)$/.test(v) ? 'windows' : v));
+    if (want.length && !want.includes(os) && !el.hasAttribute('data-tf-state')) { el.setAttribute('data-tf-state', `platform-${want.join('-')}`); n++; }
+  }
+  return n;
+}, { ph: phase === undefined ? null : phase, os: appPlatform() }).catch(() => 0);
 // A later phase's box the app already draws is no other state (TrStudio TF-003): left marked on the mockup
 // only, it drops out of the mockup's sibling count while the app's copy is still counted, and every box after
 // it is paired with its neighbour. The app draws it when it holds the box's own anchor (or one inside it); a
@@ -375,6 +387,8 @@ export async function stateOnlyOf(b, mockup, anchors, PHASE, ATTR) {
   const later = (id) => {   // data-tf-phase on the control's own tag, read without a browser
     const m = html.match(new RegExp(`<[^>]*\\b${ATTR}\\s*=\\s*["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*>`));
     const ph = m && m[0].match(/\bdata-tf-phase\s*=\s*["']?(\d+)/);
+    const os = m && m[0].match(/\bdata-tf-platform\s*=\s*["']([^"']+)/);
+    if (os && !os[1].toLowerCase().split(/[\s,]+/).map(OS_OF).includes(appPlatform())) return true;
     return !!ph && PHASE !== null && parseInt(ph[1], 10) > PHASE;
   };
   return anchors.filter((id) => later(id) || new RegExp(`<[^>]*\\bdata-(?:tf-state|state-testid|tf-sample)\\b[^>]*\\b${ATTR}\\s*=\\s*["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']|<[^>]*\\b${ATTR}\\s*=\\s*["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*\\bdata-(?:tf-state|state-testid|tf-sample)\\b`).test(html));

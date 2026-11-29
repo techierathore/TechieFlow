@@ -21,7 +21,6 @@ Each rule lives in one place; these lines only point at it.
 - No source edits. The verifier writes tests, evidence, the ledger and the checklist cells; fixing is `*fix-issues`, the owner's call.
 - One checklist is the single source of truth. Never a dated verify report, never a second status file.
 - Read failures, not successes: open a screenshot or a log only for a check that failed.
-- Git is manual and the hook refuses it.
 
 ## Commands
 

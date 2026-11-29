@@ -418,7 +418,7 @@ done
 # block (allow all Bash; DENY every git/gh WRITE subcommand in every mode; NO settings
 # `ask` rules — a settings ask prompts even in bypass mode, so rm/rmdir/sudo asks are
 # issued by the block-git.sh PreToolUse hook and withheld in YOLO (_yolo-mode.md,
-# 2026-08-21); read-only git is decided by the same hook) so every project stays in sync
+# 2026-08-21); every other git call is refused by the same hook) so every project stays in sync
 # without per-app fiddling. settings.json is framework baseline; genuine
 # per-project approvals belong in settings.local.json (which is NEVER touched).
 # Opt out for a deliberately locked-down project with --keep-permissions.
@@ -482,6 +482,10 @@ CANONICAL_SETTINGS='{
           },
           {
             "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.tfcore/hooks/guard-run.sh\""
+          },
+          {
+            "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.tfcore/hooks/guard-artifacts.sh\""
           },
           {
@@ -509,6 +513,10 @@ CANONICAL_SETTINGS='{
       {
         "matcher": "Write|Edit|MultiEdit",
         "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.tfcore/hooks/guard-run.sh\""
+          },
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.tfcore/hooks/guard-status.sh\""

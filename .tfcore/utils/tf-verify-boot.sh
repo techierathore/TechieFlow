@@ -486,6 +486,11 @@ case "$HEAD" in
   *) echo "NONE reason=unknown head $HEAD"; exit 3 ;;
 esac
 [[ -n "$PROJECT" ]] || { write_state "$HEAD" none "" "" "" "" "no project for head $HEAD" host "$PLATFORM"; echo "NONE head=$HEAD reason=no project found for that head; name one with --project"; exit 2; }
+# the owner's screen switch (tf-screen.sh): a desktop head opens a window, so it is not started; its screens are listed as skipped
+if [[ "$HEAD" == maccatalyst || "$HEAD" == windows ]] && bash "$HERE/tf-screen.sh" status >/dev/null 2>&1; then
+  write_state "$HEAD" none "" "" "" "$PROJECT" "skipped: the owner is using this screen (tf-screen.sh)" owner-screen "$PLATFORM"
+  echo "NONE head=$HEAD kind=owner-screen reason=skipped: the owner is using this screen (bash .tfcore/utils/tf-screen.sh status); its screens are not checked and are listed as skipped, never passed"; exit 2
+fi
 PDIR="$(dirname "$PROJECT")"; PNAME="$(basename "$PROJECT" .csproj)"
 ASM="$(grep -oE '<AssemblyName>[^<]+' "$PROJECT" 2>/dev/null | head -1 | sed 's/<AssemblyName>//')"; ASM="${ASM:-$PNAME}"
 CFGARGS=(); [[ -n "$CONFIG" ]] && CFGARGS=(-c "$CONFIG")

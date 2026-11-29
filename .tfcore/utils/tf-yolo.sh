@@ -97,7 +97,7 @@ case "$cmd" in
     } > "$FLAG" 2>/dev/null || true
     rm -f "$DONE" 2>/dev/null || true
     perms on
-    echo "YOLO: ON (source=$SOURCE) — no confirmations; OpenCode never asks (from its next session); Claude Code approves every call it can (its own safety checks still ask unless the session was started with: claude --permission-mode bypassPermissions); deletes + read-only git allowed; git WRITES still blocked; run to completion."
+    echo "YOLO: ON (source=$SOURCE) — no confirmations; OpenCode never asks (from its next session); Claude Code approves every call it can (its own safety checks still ask unless the session was started with: claude --permission-mode bypassPermissions); deletes allowed; git refused in every mode; run to completion."
     ;;
   off)
     rm -f "$FLAG" 2>/dev/null || true
@@ -190,7 +190,7 @@ PY2
     # The grant ENDS WITH THE GOAL. Until 2026-08-28 `done` left the flag in place,
     # so even the well-behaved path — the one _yolo-mode.md §Completion prescribes as
     # the last action of every run — left the repo permanently in YOLO, with deletes
-    # unprompted and read-only git open and nothing on screen saying so. The
+    # unprompted and nothing on screen saying so. The
     # supervisor reads $DONE, never $FLAG, so clearing it here stops nothing.
     rm -f "$FLAG" 2>/dev/null || true
     perms off

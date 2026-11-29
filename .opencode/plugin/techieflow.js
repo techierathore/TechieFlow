@@ -16,11 +16,11 @@
 // one flag it reads itself is the YOLO switch (.tfcore/.session/yolo.json /
 // TF_YOLO=1, rule .tfcore/tasks/_yolo-mode.md): while on, `permission.ask`
 // auto-approves the permission map's rm/rmdir/sudo asks and TF_YOLO=1 is
-// exported to tool shells so block-git.sh allows read-only git. Writes to
+// exported to tool shells; git is refused by block-git.sh in every mode. Writes to
 // git never reach this hook — they are `deny` in the map.
-//   bash  {command}                        -> Bash  {command}            -> block-git.sh + guard-artifacts.sh + guard-verify-deps.sh
+//   bash  {command}                        -> Bash  {command}            -> block-git.sh + guard-run.sh + guard-artifacts.sh + …
 //   edit  {filePath,oldString,newString}   -> Edit  {file_path,old_string,new_string}
-//   write {filePath,content}               -> Write {file_path,content}  -> guard-status.sh + guard-verify.sh
+//   write {filePath,content}               -> Write {file_path,content}  -> guard-run.sh + guard-status.sh + guard-verify.sh
 //   session.idle (root session)            -> Stop  {stop_hook_active, last_assistant_message, turn_started} -> guard-status-html.sh
 //   session.created (first root session)   -> SessionStart              -> sweep-artifacts.sh
 // OpenCode has no blocking Stop hook, so the stale-PROJECT-STATUS.html guard
@@ -96,6 +96,16 @@ const TechieFlowPlugin = async ({ directory, client }) => {
     }
   }
 
+  // The run's environment (tf-run-env.sh, owner 29 Nov 2026): every tool the agent's shell starts keeps its temporary
+  // files inside the project; TF_OWNER_SCREEN=1 at launch turns the owner's screen switch on (tf-screen.sh).
+  let runEnv = {}
+  try {
+    if (active && process.env.TF_OWNER_SCREEN === "1")
+      spawnSync("bash", [path.join(root, ".tfcore", "utils", "tf-screen.sh"), "on"], { cwd: root, env: { ...process.env, TF_PROJECT_DIR: root }, timeout: 15000 })
+    const r = active ? spawnSync("bash", [path.join(root, ".tfcore", "utils", "tf-run-env.sh"), "--json", root], { cwd: root, encoding: "utf8", timeout: 15000 }) : null
+    if (r && r.status === 0 && r.stdout.trim()) runEnv = JSON.parse(r.stdout)
+  } catch {}
+
   // A flag that expired or went away without `tf-yolo.sh off` leaves the never-ask permissions
   // behind (the rewritten OpenCode config): put it back
   // when the project opens and YOLO is off (tf-yolo.sh sync; owner, 2026-10-14).
@@ -139,13 +149,14 @@ const TechieFlowPlugin = async ({ directory, client }) => {
       const res = await client.session.messages({ path: { id: rootID } })
       const list = Array.isArray(res) ? res : (res && res.data) || []
       const text = (m) => (m.parts || []).filter((x) => x.type === "text" && !x.synthetic).map((x) => x.text).join("\n")
-      let message = "", turn = null
+      let message = "", turn = null, asked = ""
       for (const m of list) {
         const info = m.info || {}
-        if (info.role === "user" && text(m).trim()) turn = (info.time || {}).created || turn
+        if (info.role === "user" && text(m).trim()) { turn = (info.time || {}).created || turn; asked = text(m) }
         if (info.role === "assistant" && text(m).trim()) message = text(m)
       }
-      return turn ? { last_assistant_message: message, turn_started: turn } : {}
+      // the owner's own prompt: "give me no next command" there wins over the closing check (29 Nov 2026)
+      return turn ? { last_assistant_message: message, turn_started: turn, last_user_message: asked } : {}
     } catch {
       return {}
     }
@@ -277,7 +288,7 @@ const TechieFlowPlugin = async ({ directory, client }) => {
       if (input.tool === "bash" || input.tool === "shell") {
         // 1.x calls it bash; 2.x calls it shell (same `command` argument)
         payload = { tool_name: "Bash", tool_input: { command: String(args.command || ""), run_in_background: !!(args.background || args.run_in_background) } }
-        scripts = ["block-git.sh", "guard-artifacts.sh", "guard-status.sh", "guard-metrics.sh", "guard-db.sh", "guard-build.sh", "guard-verify-deps.sh"]
+        scripts = ["block-git.sh", "guard-run.sh", "guard-artifacts.sh", "guard-status.sh", "guard-metrics.sh", "guard-db.sh", "guard-build.sh", "guard-verify-deps.sh"]
       } else if (input.tool === "edit") {
         // 1.x names the file filePath, 2.x names it path
         payload = {
@@ -288,13 +299,13 @@ const TechieFlowPlugin = async ({ directory, client }) => {
             new_string: String(args.newString || ""),
           },
         }
-        scripts = ["guard-status.sh", "guard-verify.sh", "guard-metrics.sh"]
+        scripts = ["guard-run.sh", "guard-status.sh", "guard-verify.sh", "guard-metrics.sh"]
       } else if (input.tool === "write") {
         payload = {
           tool_name: "Write",
           tool_input: { file_path: String(args.filePath || args.path || ""), content: String(args.content || "") },
         }
-        scripts = ["guard-status.sh", "guard-verify.sh", "guard-metrics.sh"]
+        scripts = ["guard-run.sh", "guard-status.sh", "guard-verify.sh", "guard-metrics.sh"]
       } else if (input.tool === "apply_patch") {
         // OpenAI models edit ONLY through apply_patch (no edit/write tool), so refusing the
         // patch outright left every OpenAI run unable to update a checklist row or the status
@@ -325,7 +336,7 @@ const TechieFlowPlugin = async ({ directory, client }) => {
           p.hook_event_name = "PreToolUse"
           p.cwd = root
           p.session_id = input.sessionID
-          for (const script of ["guard-status.sh", "guard-verify.sh", "guard-metrics.sh"]) {
+          for (const script of ["guard-run.sh", "guard-status.sh", "guard-verify.sh", "guard-metrics.sh"]) {
             const msg = guardBlocks(script, p)
             if (msg) throw new Error(msg)
           }
@@ -364,6 +375,7 @@ const TechieFlowPlugin = async ({ directory, client }) => {
         output.env.TF_PROJECT_DIR = root
         if (input && input.sessionID) output.env.TF_SESSION_ID = input.sessionID
         if (yoloOn()) output.env.TF_YOLO = "1"
+        Object.assign(output.env, runEnv)
       } catch {}
     },
 

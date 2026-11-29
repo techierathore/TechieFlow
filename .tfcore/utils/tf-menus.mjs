@@ -2,18 +2,17 @@
 // Imported by tf-verify-screens.mjs and tf-mockup-parity.mjs; not run on its own.
 //
 // A box marked data-tf-state="popup-open" is a menu drawn open; the nearest box around it with a data-testid
-// opens it. Each one the app draws is opened and graded against the mockup: an item the app lacks; every item
-// disabled where the mockup draws one enabled (one disabled item is the app's state, only noted); placeholder
-// text ("Nothing to do yet", "Coming soon", "Not built yet", "TODO", --placeholder-text) the mockup does not
-// draw; an enabled item that does nothing: no address, window, dialog, zoom, text, theme or own tick (Chatur
-// TF-049) changed. A choice already the state is clicked again after a sibling moved it, and the theme is put
-// back (Sevak TF-006); a one-of choice is chosen back (Chatur TF-025), as is a submenu row the page showed (TF-026).
-// Not owed: a data-tf-sample item, a menu inside another state's box. Checked, not clicked: a pick-list, an item that
-// ends the session or the work (Exit, Quit, Sign out, Close …, Delete, Remove, --no-click). With no menu marked, the
-// app's own [aria-haspopup] and [role=menubar] menus are graded; a popover is its aria-controls box. A submenu row
-// (aria-haspopup, or ending in ▸) is graded by the submenu appearing, its rows clicked one level deep (Chatur TF-022).
-// A trigger hidden at that width is "not shown", never "opens nothing" (Chatur TF-053). A mockup menu item
-// linking another mockup is the way into it; reachability() names screens no such click reached.
+// opens it. Each one the app draws is graded against the mockup: an item the app lacks; every item disabled
+// where the mockup draws one enabled; placeholder text ("Coming soon", "TODO", --placeholder-text) the mockup
+// does not draw; an enabled item that does nothing: no address, window, dialog, zoom, text, theme or own tick
+// (Chatur TF-049) changed. A choice already the state is clicked again after a sibling moved it, the theme is put
+// back (Sevak TF-006), a one-of choice is chosen back (Chatur TF-025), as is a submenu row the page showed (TF-026).
+// Not owed: a data-tf-sample item, a menu inside another state's box. Checked, not clicked: a pick-list, an item
+// that ends the session or the work (Exit, Sign out, Close …, Delete, --no-click). With no menu marked, the app's
+// [aria-haspopup] and [role=menubar] menus are graded; a popover is its aria-controls box. A submenu row is graded
+// by the submenu appearing, its rows clicked one level deep (TF-022). A trigger hidden at that width is "not
+// shown" (TF-053). A menu that opens nothing is tried once more on the screen reopened (TF-052). A shortcut
+// after a label, for either system, is not the label (TF-055). reachability() names screens no click reached.
 
 export const PLACEHOLDERS = ['Nothing to do yet', 'Coming soon', 'Not built yet', 'Not implemented yet', 'TODO'];
 export const NO_CLICK = ['exit', 'quit', 'sign out', 'log out', 'logout', 'close', 'delete', 'remove', 'uninstall'];
@@ -23,10 +22,12 @@ export const placeholderRe = (extra = []) => [...PLACEHOLDERS, ...extra].map((p)
   new RegExp(`(^|[^A-Za-z])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z])`, p === p.toUpperCase() ? '' : 'i'));
 
 export const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-// the same item: one label is the other plus at most two short words (a shortcut: "Settings… Ctrl+,"),
-// so "Run" is not "Run queue…"
+// a shortcut at the end, written for either system: "Stop Ctrl+Shift+R" and "Stop ⇧⌘R" are both "Stop"
+const KEYS = /\s*(?:(?:ctrl|control|shift|alt|option|opt|cmd|command|meta|win|super)\s*\+\s*|[⌘⇧⌥⌃]\s*)+(?:f\d{1,2}|[a-z0-9]|enter|return|esc|escape|tab|space|del|delete|backspace|home|end|pgup|pgdn|up|down|left|right|[^\p{L}\p{N}\s])\s*$/iu;
+export const bare = (s) => String(s || '').replace(KEYS, '');
+// the same item: one label is the other plus at most two short words, so "Run" is not "Run queue…"
 const sameLabel = (a, b) => {
-  const [x, y] = [norm(a), norm(b)].sort((p, q) => p.length - q.length);
+  const [x, y] = [norm(bare(a)), norm(bare(b))].sort((p, q) => p.length - q.length);
   if (x.length < 2) return false;
   if (x === y) return true;
   if (!y.startsWith(x + ' ')) return false;
@@ -34,7 +35,7 @@ const sameLabel = (a, b) => {
   return extra.length <= 2 && extra.every((w) => w.length <= 4);
 };
 
-// --------------------------------------------------------------- the mockup's menus (in the page)
+// -- the mockup's menus (in the page)
 const READ_MOCK = (attr) => {
   const ITEM = 'button, a[href], [role^="menuitem"], [role="option"]';
   const label = (el) => {
@@ -65,13 +66,12 @@ export async function mockupMenus(page, attr = 'data-testid') {
   try { return await page.evaluate(READ_MOCK, attr); } catch (e) { return []; }
 }
 
-// --------------------------------------------------------------- the app's side (in the page)
+// -- the app's side (in the page)
 const MENU_SEL = '[role="menu"], [role="listbox"], [role="menubar"] [data-state="open"], [data-tf-menu-open]';
 const APP_ITEMS = ({ popupId, attr, controls }) => {
   const ITEM = '[role^="menuitem"], [role="option"], button, a[href]';
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
-  // the popup by its name when the app carries it; any open menu only when it does not (the walk closes
-  // every menu before it opens one, so an open one is the one just opened)
+  // the popup by its name; else the open menu (the walk closes every menu before it opens one)
   let box = popupId ? document.querySelector(`[${attr}="${CSS.escape(popupId)}"]`) : null;
   // a popover an aria-haspopup trigger opens is the box its aria-controls names, not a menu
   if ((!box || !vis(box)) && controls) { const c = document.getElementById(controls); if (c && vis(c)) { box = c; c.setAttribute('data-tf-walk-popup', ''); } }
@@ -79,9 +79,7 @@ const APP_ITEMS = ({ popupId, attr, controls }) => {
   if (!box || !vis(box)) return null;
   document.querySelectorAll('[data-tf-walk]').forEach((el) => el.removeAttribute('data-tf-walk'));   // an earlier menu's marks
   const text = (el) => (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
-  // a check mark drawn as an icon: named for it, or, when the icon carries no name (TrBlazeUI's
-  // LucideIcon renders <svg class="lucide-icon"> with the path alone; Chatur TF-020), one stroke of three
-  // points whose middle one is the lowest, with an end either side of it: the shape of a tick
+  // a check mark icon: named for it, or one stroke of three points, the middle one lowest (Chatur TF-020)
   const tick = (svg) => {
     if (svg.matches('[class*="check"], [data-icon*="check"], [data-lucide*="check"]')) return true;
     const use = svg.querySelector('use');
@@ -197,10 +195,8 @@ const NEUTRAL = () => {
   return null;
 };
 
-// --------------------------------------------------------------- the walk
-// page: the app tab on a screen that draws these menus. o.back(): reopens that screen as it was.
-// o.pages(): every app tab/window open now (a desktop head's new window, a web app's new tab).
-// Returns { menus: [...what each menu held and did...], findings: [{detail, class, popup}], clicks: [...] }
+// -- the walk
+// o.back(): reopens the screen. o.pages(): every app tab or window open now. Returns { menus, findings, clicks }
 export async function walkMenus(page, mockMenus, o = {}) {
   const attr = o.attr || 'data-testid';
   const settle = o.settle ?? 1200;
@@ -239,9 +235,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
     for (let i = 0; i < n; i++) if (await trig.nth(i).isVisible().catch(() => false)) return trig.nth(i);
     return n ? 'hidden' : null;   // drawn, not shown at this width (Chatur TF-053)
   };
-  // Escape does not close every menu bar (TrBlazeUI's stays open, and so does it on a click in an empty
-  // corner), so: Escape, then a click on plain text outside any menu or control, then the trigger
-  // again, and last the screen reopened, until no menu or list is open
+  // until no menu is open: Escape, a click on plain text, the trigger again, last the screen reopened
   const anyOpen = () => page.evaluate(() => [...document.querySelectorAll('[role="menu"], [role="listbox"], [data-tf-walk-popup]')]
     .some((e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden'; })).catch(() => false);
   const shut = async (m) => {
@@ -251,7 +245,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
       else if (m) { const t = await findTrigger(m); if (t && t !== 'hidden') await t.click({ timeout: 2000 }).catch(() => {}); }
       await page.waitForTimeout(200);
     }
-    // one that will not close (a TrBlazeUI menu after an item that did nothing) goes with the screen
+    // one that will not close goes with the screen
     if (o.back && await anyOpen()) await o.back();
   };
   const open = async (m, retry = true) => {
@@ -309,19 +303,22 @@ export async function walkMenus(page, mockMenus, o = {}) {
     return effectOf(before, after);
   };
 
+  let moved = '';   // the last click that changed the app's state, named when a later menu opens nothing
   for (const m of list) {
     const name = says(m);
-    const got = await open(m);
+    let got = await open(m);
+    if (got.opened === false && o.back) { await o.back(); got = await open(m, false); if (got.items) got.note = `opened only on the screen reopened${moved ? `, after "${moved}"` : ''}`; }
     const rec = { popup: m.popup, trigger: m.trigger || m.trigger_text, mockup_items: m.items.length, items: [] };
     menus.push(rec);
     if (got.missing) { rec.result = 'no trigger on the page (the render check reports a missing control)'; continue; }
     if (got.disabled) { rec.result = 'trigger disabled in this state'; continue; }
     if (got.hidden) { rec.result = 'trigger not shown at this width'; continue; }
     if (got.opened === false) {
-      findings.push({ class: 'menu', popup: m.popup, detail: `the menu "${name}" opens nothing when clicked` });
+      findings.push({ class: 'menu', popup: m.popup, detail: `the menu "${name}" opens nothing when clicked${moved ? ` (after "${moved}")` : ''}` });
       rec.result = 'did not open'; continue;
     }
     rec.items = got.items.map((x) => ({ label: x.label, disabled: x.disabled }));
+    if (got.note) rec.note = got.note;
     const ph = placeholderIn(got.text);
     if (ph) findings.push({ class: 'placeholder', popup: m.popup, detail: `the menu "${name}" shows placeholder text "${got.text.match(ph)[0].trim()}"` });
     // what the mockup owes. One item disabled is the state the app is in, so it is noted; a menu whose
@@ -453,6 +450,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
       c.landed = landed ? { url: landed.url, window: landed.window, ids: landed.ids } : null;
       c.ids_before = before ? before.ids : [];
       c.effect = c.error ? 'could not be clicked' : newPages.length ? 'opened a window' : events.length ? events.join(', ') : effectOf(before, after);
+      if (/^changed the/.test(c.effect)) moved = `${name} › ${item.label}`;
       if (c.error) findings.push({ class: 'menu', popup: m.popup, detail: `"${name} › ${item.label}" could not be clicked (${c.error.slice(0, 80)})` });
       // put back: a web tab closed (a desktop window is the owner's), a dialog shut, a toggle undone, the screen reopened
       if (!o.keepWindows) for (const np of newPages) await np.close().catch(() => {});
@@ -486,11 +484,14 @@ export async function walkMenus(page, mockMenus, o = {}) {
     const ticked0 = got.items.filter((x) => x.checked && !x.checkbox && !x.sub);
     if (ticked0.length === 1 && mine.some(({ c, item }) => item.label !== ticked0[0].label && !item.checkbox && c.effect
         && !/^(nothing|disabled|not clicked|menu did not reopen|already the state|could not be clicked|opened its submenu)/.test(c.effect))) {
-      const nowOpen = await open(m);
+      let nowOpen = await open(m);
+      if (!nowOpen.items && o.back) { await o.back(); nowOpen = await open(m, false); }
       const cur = (nowOpen.items || []).filter((x) => x.checked && !x.checkbox && !x.sub);
       await shut(m);
-      if (nowOpen.items && !(cur.length === 1 && cur[0].label === ticked0[0].label)) {
+      if (!nowOpen.items) rec.put_back = { label: ticked0[0].label, effect: 'not put back: the menu did not reopen' };
+      else if (!(cur.length === 1 && cur[0].label === ticked0[0].label)) {
         rec.put_back = { label: ticked0[0].label, was: cur.map((x) => x.label).join(', ') || 'no item ticked', effect: await press(m, ticked0[0].label) };
+        if (o.back && /^menu did not reopen/.test(rec.put_back.effect)) { await o.back(); rec.put_back.effect = await press(m, ticked0[0].label); }
       }
     }
     // the theme put back as the walk found it: an attached desktop head is the viewer's app
@@ -513,11 +514,9 @@ export async function placeholdersOnPage(page, mockText = '', extra = []) {
   return placeholderRe(extra).filter((re) => re.test(text) && !re.test(mockText)).map((re) => text.match(re)[0].replace(/^[^A-Za-z]|[^A-Za-z]$/g, '').trim());
 }
 
-// --------------------------------------------------------------- the way into each screen
-// screens: [{ name, route, mockup, anchors }]. clicks: from every walk. A screen has a way in when a
-// menu item the mockup draws links to its mockup file. It is reached when one of those clicks landed on
-// its route, or on a page showing at least half of its anchors that were not showing before the click.
-// A screen whose every way in was left unclicked (Sign out) is not judged.
+// -- the way into each screen
+// A screen has a way in when a mockup menu item links its mockup; reached when such a click landed on its
+// route or showed half its anchors anew. One whose every way in was left unclicked is not judged.
 export function reachability(screens, clicks) {
   const base = (p) => String(p || '').split(/[?#]/)[0].split('/').pop();
   const routeRe = (r) => new RegExp('^' + String(r || '').split('?')[0].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{[^}]*\}/g, '[^/]+').replace(/\/$/, '') + '/?$', 'i');
