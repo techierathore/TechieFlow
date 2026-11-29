@@ -1,0 +1,6 @@
+{
+  "reset": { "day": "Friday", "time": "10:30", "zone": "Asia/Kolkata", "utc_offset": "+05:30" },
+  "ran_out": [ { "at": "2026-11-23 10:28", "note": "the plan ran out; the first measure of a full week" } ],
+  "plan_models": ["claude"],
+  "record_folders": []
+}

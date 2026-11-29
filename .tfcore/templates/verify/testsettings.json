@@ -4,7 +4,8 @@
     "BootWaitSeconds": 120,
     "WindowsAppData": "",
     "AppEnv": {},
-    "Login": { "Path": "", "TestUser": "1", "User": "", "Password": "" }
+    "Login": { "Path": "", "TestUser": "1", "User": "", "Password": "" },
+    "Screens": { "Sizes": "" }
   },
   "TestUsers": {
     "1": { "Email": "", "FirstName": "", "LastName": "", "Password": "" },

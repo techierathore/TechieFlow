@@ -8024,7 +8024,7 @@ sv_019() {
   printf "$page" "$css" '' '' > "$d/site/rail/index.html"
   printf "$page" "$css" '' "$clash" > "$d/site/clash/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-text-fit.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   _wait_port "$port"

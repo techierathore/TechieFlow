@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-11-21, Windows (six fixes, deployed nowhere). |
+| Last updated | 2026-11-29, Windows (28 Nov's fixes in two apps). |
 | Branch | Work since Session 3 is on `dev`. The owner commits; agents never run git. |
 
 ---
@@ -118,7 +118,7 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | **Open misses**: `docs/TechieFlow-Misses.md`. | Maintainer |
 | **Not proved on real machines**: window restore, Mac `--env`, NAT fallback. The check fixes since 2026-11-10: fixtures only. | Maintainer |
 | **TfLens** must read the miss stream before its figures are quotable (`docs/TfLens-Metrics-Update-Prompt.md` there, awaiting the owner). | Separate repo |
-| **The untagged changes to 19 Nov night are in seven projects** since 20 Nov, replies merged; not TrStudio. **21 Nov's six fixes** (TrStudio TF-011, TfLens TF-061, four from two private apps): in no project; replies here only. | Owner (tag, deploy) |
+| **The untagged changes to 19 Nov night are in seven projects** since 20 Nov, replies merged; not TrStudio. **21 Nov's six fixes**: in no project. **28 Nov's**: in two private apps, replies merged. | Owner (tag, deploy) |
 | **Seeds and tests run under `tf-test-guard.sh`**: no write to the project's repository. Windows-side dotnet rungs uncovered. | Maintainer |
 | Linux CI has no Playwright: every browser case is counted skipped. Install it in `validate.yml`? | Owner decision |
 | `tests/requirements` grades FR lines naming one regression case by the whole suite. | Maintainer |

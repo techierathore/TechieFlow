@@ -319,6 +319,7 @@ Full rule: `.tfcore/tasks/_yolo-mode.md`. Background + mechanics: README §12a /
 | git/gh **writes** (`commit`/`push`/`add`/`reset`/`checkout`/`stash`/`tag`, `gh pr create\|merge`) | blocked | **still blocked — the owner commits** |
 | elicitation, BRD-N confirm pause, phase-boundary pauses, "ask once" questions | pause | agent takes the sensible default, records it in the checklist Remarks, continues |
 | build pass | whole checklist (build-phase §2b) | whole checklist **+ automatic FIX loop** on verifier FAIL rows (§6c, ≤5 cycles) |
+| a build or test longer than ten minutes (a full suite) | any way | `bash .tfcore/utils/tf-long.sh start <name> -- <command>`, then `tf-long.sh wait <name>` until it prints DONE; a backgrounded build or test is refused (Sevak TF-061) |
 | turn ending | may hand back | only when the goal is complete (`tf-yolo.sh done complete`) or every remaining REQ needs the owner (`done blocked`) |
 
 YOLO does **not** relax the evidence rules: no self-attested `Verified`, PROJECT-STATUS (md + html) still ends every phase, smoke policy unchanged.
@@ -350,6 +351,42 @@ Files (never committed): `.tfcore/.session/goal.log`, `goal.json` (cycle, sessio
 1. The app's `.claude/settings.json` predates 2026-08-21 and still has `Bash(rm *)` under `ask` — Claude Code prompts on a settings `ask` in *every* mode, even bypass. Run `update-framework.sh <app>`.
 2. The agent forgot `tf-yolo.sh on` — type `*yolo` again or run it yourself.
 3. It was a git **write** — that prompts for nobody; it is denied by design.
+
+## Plan usage (how much of the weekly limit is used)
+
+One command tells you how much of your plan's weekly limit you have used, counted by code from the session records already on the machine. No model reads anything.
+
+```bash
+bash .tfcore/utils/tf-plan-usage.sh            # this week, the pace, and the four weeks before
+bash .tfcore/utils/tf-plan-usage.sh --weeks 8  # more weeks
+bash .tfcore/utils/tf-plan-usage.sh --json     # the same figures for a script
+```
+
+It reads Claude Code's records (`~/.claude/projects`, and on WSL the Windows side's `C:\Users\<you>\.claude\projects` too) and OpenCode's (`~/.local/share/opencode`, and the Windows side's). It counts **output tokens** of the models that draw on the plan (`plan_models`, "claude" by default); other models are listed at the end as "not counted". Each message is counted once, even when a resumed session copied it into a new file.
+
+What it prints:
+
+- **This week**: the output tokens used since the last reset, and what share of a full week that is.
+- **Pace**: "at this rate the week is used up on Wed 2 Dec, 10:29", or, when the rate will not reach it, about what share will be used by the reset.
+- **By project** and **by model**: each one's share of the week (a project is the folder the session started in).
+- **The four weeks before**: the same figures, and the day and time each week was used up.
+
+The settings are a JSON file, never environment variables: `~/.techieflow/plan-usage.json` on a machine that has one, else `docs/plan-usage.json` in this repository (template: `.tfcore/templates/plan-usage.json`).
+
+```json
+{
+  "reset": { "day": "Friday", "time": "10:30", "zone": "Asia/Kolkata", "utc_offset": "+05:30" },
+  "ran_out": [ { "at": "2026-11-23 10:28" } ],
+  "plan_models": ["claude"],
+  "record_folders": []
+}
+```
+
+- `reset`: the day and time your week starts again, in your own time zone. `utc_offset` is used only where the computer has no time zone data.
+- `ran_out`: each time the plan ran out, as local time. The output tokens from that week's reset to that moment are taken as **a full week**; with several, their average. With none, you get totals and shares but no percentage or pace.
+- `record_folders`: more folders to read, for records copied from another machine.
+
+The answer is the same whatever time zone the computer is set to. The first run reads every record of the last five weeks (about 15 seconds on 1.5 GB of records); it keeps what it read in `tests/.artifacts/plan-usage/cache.json`, so later runs read only files that changed.
 
 ## IDE Integration
 

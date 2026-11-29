@@ -1,26 +1,19 @@
 // tf-menus.mjs — open every menu, click every item, and say which screens a click reaches (Chatur TF-011).
 // Imported by tf-verify-screens.mjs and tf-mockup-parity.mjs; not run on its own.
 //
-// The mockup says what the menus are: a box marked data-tf-state="popup-open" is a menu or drop-down
-// drawn open, and the nearest box around it with a data-testid is what opens it. For each one the app
-// draws, the walk opens it and grades it against the mockup:
-//   - an item the mockup draws and the app lacks;
-//   - a menu whose every item is disabled where the mockup draws one enabled (a single disabled item
-//     is the state the app is in, no file open, and is only noted in the JSON);
-//   - placeholder text ("Nothing to do yet", "Coming soon", "Not built yet", "TODO", and any
-//     --placeholder-text a project adds) the mockup does not itself draw;
-//   - an enabled item that does nothing when clicked: no address, window, dialog, zoom, text, theme or
-//     own tick (Chatur TF-049) changed. A choice that is already the state (Light, in a light app) is clicked again after a
-//     sibling has moved the state, and the theme the walk changed is put back (Sevak TF-006).
-// A one-of choice the walk moved (the branch checked out) is chosen back to the item ticked at the start (Chatur TF-025).
-// So is a submenu row the page showed outside the menus at the start, the open project (Chatur TF-026).
+// A box marked data-tf-state="popup-open" is a menu drawn open; the nearest box around it with a data-testid
+// opens it. Each one the app draws is opened and graded against the mockup: an item the app lacks; every item
+// disabled where the mockup draws one enabled (one disabled item is the app's state, only noted); placeholder
+// text ("Nothing to do yet", "Coming soon", "Not built yet", "TODO", --placeholder-text) the mockup does not
+// draw; an enabled item that does nothing: no address, window, dialog, zoom, text, theme or own tick (Chatur
+// TF-049) changed. A choice already the state is clicked again after a sibling moved it, and the theme is put
+// back (Sevak TF-006); a one-of choice is chosen back (Chatur TF-025), as is a submenu row the page showed (TF-026).
 // Not owed: a data-tf-sample item, a menu inside another state's box. Checked, not clicked: a pick-list, an item that
 // ends the session or the work (Exit, Quit, Sign out, Close …, Delete, Remove, --no-click). With no menu marked, the
-// app's own [aria-haspopup] and [role=menubar] menus are opened and graded; a popover is its aria-controls box.
-// A submenu row (aria-haspopup, or a label ending in ▸) is graded by the submenu appearing, and its child rows are
-// each clicked through it, one level deep (Chatur TF-022).
-// A menu item the mockup links to another mockup (<a href="prerequisites.html">) is the way into that
-// screen. reachability() says which screens had such a way in and were reached by none of those clicks.
+// app's own [aria-haspopup] and [role=menubar] menus are graded; a popover is its aria-controls box. A submenu row
+// (aria-haspopup, or ending in ▸) is graded by the submenu appearing, its rows clicked one level deep (Chatur TF-022).
+// A trigger hidden at that width is "not shown", never "opens nothing" (Chatur TF-053). A mockup menu item
+// linking another mockup is the way into it; reachability() names screens no such click reached.
 
 export const PLACEHOLDERS = ['Nothing to do yet', 'Coming soon', 'Not built yet', 'Not implemented yet', 'TODO'];
 export const NO_CLICK = ['exit', 'quit', 'sign out', 'log out', 'logout', 'close', 'delete', 'remove', 'uninstall'];
@@ -121,7 +114,7 @@ const APP_ITEMS = ({ popupId, attr, controls }) => {
     .filter((el) => !box.matches(MENUISH) || el.closest(MENUISH) === box)
     .map((el, i) => {
       el.setAttribute('data-tf-walk', String(i));
-      // the value already chosen does nothing when chosen again, so it is never "an item that does nothing"
+      // the value already chosen does nothing when chosen again: never "an item that does nothing"
       const checked = el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-selected') === 'true' || el.getAttribute('data-state') === 'checked'
         || [...el.querySelectorAll('svg')].some(tick) || !!el.querySelector('[data-icon="check"], [data-lucide="check"]') || /✓|✔/.test(el.textContent || '');
       // disabled by attribute, or by taking no pointer events at all (TrBlazeUI's menu items set only
@@ -217,7 +210,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
   const askedNot = (o.noClick || []).map((x) => norm(x));
   const skipWhy = (label) => (askedNot.some((n) => norm(label) === n || norm(label).startsWith(n + ' ')) ? 'not clicked (--no-click)' : 'not clicked (ends the session or deletes)');
   const pagesNow = o.pages || (async () => page.context().pages());
-  // a second web view the app opens is a new target no page list shows (Chatur TF-047): page targets, by CDP
+  // a second web view is a target no page list shows (Chatur TF-047): page targets, by CDP
   const targetsNow = async () => { try { const x = await page.context().browser().newBrowserCDPSession(); const r = await x.send('Target.getTargets');
     x.detach().catch(() => {}); return r.targetInfos.filter((t) => t.type === 'page').map((t) => t.targetId); } catch (e) { return null; } };
   const findings = [], clicks = [], menus = [];
@@ -237,14 +230,14 @@ export async function walkMenus(page, mockMenus, o = {}) {
     list = found;
   }
 
-  // Opens one menu. Returns its items, or why not: { missing } (the render check reports a missing
-  // control; a screen in another state, with no project open, draws no such trigger), { disabled } (a
-  // trigger disabled in this state: not a finding), { opened: false }. When the trigger is gone because the
-  // last click moved the screen on, the screen is reopened once.
+  // Opens one menu: its items, or { missing } (the render check reports it), { disabled }, { hidden } (not shown
+  // at this width), { opened: false }. A trigger gone because the last click moved the screen on: reopened once.
   const findTrigger = async (m) => {
     let trig = m.trigger_walk ? page.locator(`[data-tf-walk-trigger="${m.trigger_walk}"]`) : m.trigger ? page.locator(`[${attr}="${m.trigger}"]`) : null;
     if (!m.trigger && !m.trigger_walk && m.trigger_text) trig = page.getByRole('menuitem', { name: m.trigger_text, exact: true }).or(page.getByRole('button', { name: m.trigger_text, exact: true }));
-    return trig && (await trig.count()) ? trig.first() : null;
+    const n = trig ? await trig.count() : 0;
+    for (let i = 0; i < n; i++) if (await trig.nth(i).isVisible().catch(() => false)) return trig.nth(i);
+    return n ? 'hidden' : null;   // drawn, not shown at this width (Chatur TF-053)
   };
   // Escape does not close every menu bar (TrBlazeUI's stays open, and so does it on a click in an empty
   // corner), so: Escape, then a click on plain text outside any menu or control, then the trigger
@@ -255,7 +248,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
     for (let k = 0; k < 3 && await anyOpen(); k++) {
       if (k === 0) await page.keyboard.press('Escape').catch(() => {});
       else if (k === 1) { const pt = await page.evaluate(NEUTRAL).catch(() => null); if (pt) await page.mouse.click(pt.x, pt.y).catch(() => {}); }
-      else if (m) { const t = await findTrigger(m); if (t) await t.click({ timeout: 2000 }).catch(() => {}); }
+      else if (m) { const t = await findTrigger(m); if (t && t !== 'hidden') await t.click({ timeout: 2000 }).catch(() => {}); }
       await page.waitForTimeout(200);
     }
     // one that will not close (a TrBlazeUI menu after an item that did nothing) goes with the screen
@@ -266,23 +259,28 @@ export async function walkMenus(page, mockMenus, o = {}) {
     let trig = await findTrigger(m);
     if (!trig && retry && o.back) { await o.back(); trig = await findTrigger(m); }
     if (!trig) return { missing: true };
+    if (trig === 'hidden') return { hidden: true };
     const inner = trig.locator('button, [role="button"], [role="menuitem"], [role="combobox"]').first();
     const tries = [trig];
     if (await inner.count()) tries.push(inner);
     // a trigger that is itself disabled, or whose only button is, cannot be opened in this state
     const off = async (l) => l.evaluate((e) => e.matches(':disabled') || e.getAttribute('aria-disabled') === 'true').catch(() => false);
     if (await off(trig) || (tries.length > 1 && await off(inner))) return { disabled: true };
-    // a trigger clicked before the page is interactive, or toggled open and shut by one click, is
-    // clicked again: three times at most
+    // clicked again (three times at most) when clicked before the page was interactive or toggled open and shut;
+    // the first click waits up to the render wait, and none clicks a menu its trigger reads open (Chatur TF-052)
+    const open1 = async (t) => (await t.getAttribute('aria-expanded').catch(() => null)) === 'true';
+    let wait = o.renderWait ?? 4000;
     for (const t of [...tries, tries[0], tries[0]]) {
+      if (wait < 1 && (await open1(t) || await open1(trig))) break;
       await t.click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(250);
       m.controls = (await t.getAttribute('aria-controls').catch(() => null)) || (await trig.getAttribute('aria-controls').catch(() => null)) || m.controls || '';
-      for (let k = 0; k < 8; k++) {
+      for (const end = Date.now() + Math.max(wait, 1200); Date.now() < end;) {
         const items = await page.evaluate(APP_ITEMS, { popupId: m.popup, attr, controls: m.controls }).catch(() => null);
         if (items && items.items.length) return items;
         await page.waitForTimeout(150);
       }
+      wait = 0;
     }
     return { opened: false };
   };
@@ -318,6 +316,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
     menus.push(rec);
     if (got.missing) { rec.result = 'no trigger on the page (the render check reports a missing control)'; continue; }
     if (got.disabled) { rec.result = 'trigger disabled in this state'; continue; }
+    if (got.hidden) { rec.result = 'trigger not shown at this width'; continue; }
     if (got.opened === false) {
       findings.push({ class: 'menu', popup: m.popup, detail: `the menu "${name}" opens nothing when clicked` });
       rec.result = 'did not open'; continue;

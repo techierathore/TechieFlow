@@ -8,6 +8,34 @@
 
 ---
 
+## Not yet tagged (after the last tag)
+
+- **Four faults from two private apps and one new command (2026-11-28; Windows). Deployed to Sevak and Chatur on 2026-11-29, replies merged.**
+  Sevak TF-046 (new `tf-text-fit.mjs`, read by `tf-verify-screens.mjs`): the screen check reports text that runs
+  past the edge of a box that paints (card, badge, bar) or that a box hiding its overflow cuts part-way, and two
+  pieces of text that print over each other; a scroller, an ellipsis, a reader-only box, and text under a dialog,
+  sticky bar or popup are left out. On the projects' own mockups it finds such text mostly at 390 px (Chatur 29 of
+  31 mockups, Sevak 25 of 44, TrBlazeUI 11 of 11), real overflows in the designs. It also measures at the sizes the project names
+  under `Verify:Screens:Sizes` in its test settings (`WIDTHxHEIGHT@RATIO`), and takes `--sizes` and `--scale`.
+  `overlayOf` moved to the new file; the screen check loads it only when present, so a fixture without it runs as
+  before. Case `sv_046`. Sevak TF-061 (new `tf-long.sh`; `guard-build.sh` message; `_yolo-mode.md`): `start`
+  runs a command past ten minutes in a session of its own, `wait` reads it in the foreground (RUNNING exit 3, then
+  DONE with the verdict line and the command's exit code). Case `sv_061`. Chatur TF-052 (`tf-menus.mjs`): the first
+  click on a menu trigger waits up to the render wait (passed from the screen check), and no click goes to a trigger
+  reading `aria-expanded="true"`. Case `ch_052`. Chatur TF-053 (`tf-menus.mjs`, `tf-mockup-parity.mjs`): a trigger
+  not visible at the width is "not shown"; an icon finding on an unanchored box names it by its text, and the
+  one-icon-one-finding rule compares findings without that name. The icon count Chatur reported was not re-created
+  and not changed (a first change to sample rows the app draws broke regression case `ch_005` and was taken out).
+  Cases `ch_053a` to `ch_053c`. Regression case `sv_019` copies `tf-text-fit.mjs` into its fixture (it holds
+  `overlayOf` now).
+  New command `tf-plan-usage.sh` (owner's request): output tokens of the plan's models since the weekly reset, each
+  project's and model's share, the pace, and the four weeks before, from Claude Code's and OpenCode's records on the
+  machine (WSL reads the Windows side too); settings in `docs/plan-usage.json` or `~/.techieflow/plan-usage.json`
+  (template `.tfcore/templates/plan-usage.json`); a per-file cache in `tests/.artifacts/plan-usage/`. Case
+  `plan_usage`, in both time zones. Usage guide section "Plan usage". `scripts/measure-projects.py` counts
+  `tf-text-fit.mjs` as a screen-side script. Comments in `tf-verify-screens.mjs`, `tf-menus.mjs` and
+  `tf-mockup-parity.mjs` were shortened by as much as the code added.
+
 ## v1.4.0 (since v1.3.1)
 
 v1.3.1 is the tag at `15b61bb` (v1.3.0 is `96bea45`). What follows is in no tag yet and goes out as **v1.4.0**,

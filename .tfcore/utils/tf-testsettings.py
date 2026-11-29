@@ -22,6 +22,7 @@ on stderr which key in testsettings.Local.json to move it to. The framework's ke
   Verify:AppEnv           {"NAME": "value"} handed to the app at boot, as --env NAME=VALUE
   Verify:Login:Path / User / Password   the screen and mockup checks' sign-in (--login-path/--user/--password)
   Verify:Login:TestUser   the Test users number to sign in as, when User is empty (its Email and Password)
+  Verify:Screens:Sizes    more windows for the screen check, "WIDTHxHEIGHT@RATIO,…" ("950x546@1.5"; Sevak TF-046)
   TestUsers:<n>:Email / Password / FirstName / LastName   the usage guide's Test users, by their number
   AppManager:BaseUrl / ApiKey / ApplicationId / DeviceId  for tf-register-test-users.mjs only
 `get` prints the value (an empty line when unset) and exits 0; `set-local` writes only the Local file.

@@ -6,12 +6,12 @@
 //           shows something (one the mockup hides at that width only is not owed there); no
 //           table with a header and no rows; no blank page; no error banner; no console error.
 //   visual  no two visible controls overlap; no anchored control has zero size or sits off-screen;
-//           no horizontal overflow; the page has a stylesheet. Overlap and off-screen are measured
-//           on the rectangle an element PAINTS in — its box clipped by every scrolling ancestor —
-//           so a wide table inside a horizontal scroller is not read as covering its neighbour.
-//           Each dropdown's list is opened once: no option cut short, no list outside the window.
-// Measurement waits for the screen's first render (--render-wait, default 5000 ms) before reading
-// the page: it waits for content to appear, knowing nothing about how the page is built.
+//           no horizontal overflow; a stylesheet. Overlap and off-screen use the rectangle an element
+//           PAINTS in (its box clipped by every scrolling ancestor). Each dropdown's list is opened
+//           once. No text runs out of its box or prints over other text (tf-text-fit.mjs, Sevak TF-046).
+// Windows: --widths (1280,390) at --scale (1), and the project's own sizes, --sizes or the test setting
+// Verify:Screens:Sizes, as WIDTHxHEIGHT@RATIO ("950x546@1.5": a Windows text size of 150%).
+// Measurement waits for the screen's first render (--render-wait, default 5000 ms).
 // Themes (Lekhak TF-024): every screen is graded in light mode, then in dark mode when the app has
 // one (its painted surface changes when dark is put on it; --themes light,dark|light|dark forces the
 // choice). In both, the visual check measures text contrast (3.0 : 1 against what is painted behind
@@ -34,7 +34,7 @@ import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseThemes, useTheme, surface, differs, audit, gradedPhase, markLaterPhase, hiddenByWidth, stateOnlyOf } from './tf-theme.mjs';
 import { mockupMenus, walkMenus, placeholdersOnPage, reachability } from './tf-menus.mjs';
-const DD = await import('./tf-dropdowns.mjs').catch(() => null);   // each dropdown's list opened (TfLens TF-058)
+const DD = await import('./tf-dropdowns.mjs').catch(() => null), FIT = await import('./tf-text-fit.mjs').catch(() => null);   // each dropdown's list opened (TfLens TF-058)
 
 const argv = process.argv.slice(2);
 const arg = (n, d = null) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
@@ -45,13 +45,15 @@ const CDP = arg('--cdp') || '';
 const LIST = arg('--list');
 const PHASE = gradedPhase(arg('--phase'), LIST);   // which data-tf-phase marks are still ahead
 const MOCKUPS = arg('--mockups', 'docs/mockups');
-const WIDTHS = (arg('--widths', '1280,390')).split(',').map((w) => parseInt(w.trim(), 10)).filter(Boolean);
 const OUT = arg('--json-out', 'tests/.artifacts/verify/screens.json');
 const SHOTS = arg('--shots-dir', 'tests/.artifacts/verify/screens');
 // A sign-in the command line does not name comes from tests/verify/testsettings(.Local).json
 // (Verify:Login:Path / User / Password, or Verify:Login:TestUser naming a Test users number).
 const TS = await import('./tf-testsettings.mjs').catch(() => null);
 const fromSettings = (k) => (TS ? TS.setting(k) : '') || null;
+const W0 = (arg('--widths', '1280,390')).split(',').map((w) => parseInt(w.trim(), 10)).filter(Boolean);
+const SIZES = FIT ? FIT.sizesOf(arg('--sizes'), fromSettings('Verify:Screens:Sizes'), W0, arg('--scale')) : W0.map((w) => ({ w, h: w < 600 ? 844 : 800, dpr: 1 }));
+const WIDTHS = SIZES.map((z) => z.w), sizeOf = (w) => SIZES.find((z) => z.w === w);
 const LOGIN_PATH = arg('--login-path') || fromSettings('Verify:Login:Path');
 const USER = arg('--user') || fromSettings('Verify:Login:User'); const PASS = arg('--password') || (arg('--user') ? null : fromSettings('Verify:Login:Password'));
 const COOKIE = arg('--cookie'); const STORAGE = arg('--storage-state');
@@ -142,18 +144,6 @@ const mockTextOf = (mockup) => {
     .replace(/<(style|script)\b[\s\S]*?<\/\1\s*>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
 };
 
-// A control drawn over its neighbour on purpose, such as a grab handle centred on a sidebar's edge.
-// The mockup says so: data-tf-overlay on the control. Such a control is left out of the overlap
-// check and graded on everything else. Read from the control's own tag, so it needs no browser.
-function overlayOf(mockup, anchors) {
-  if (!mockup || !existsSync(mockup) || !anchors || !anchors.length) return [];
-  const html = readFileSync(mockup, 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/<(style|script)\b[\s\S]*?<\/\1\s*>/gi, '');
-  return anchors.filter((id) => {
-    const m = html.match(new RegExp(`<[^>]*\\b${ATTR}\\s*=\\s*["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*>`));
-    return !!m && /\bdata-tf-overlay\b/.test(m[0]);
-  });
-}
-
 // A screen whose mockup draws sample data the app has none of is compared against an empty view.
 // Its seed, tests/verify/seed/<mockup name>.sh (tf-verify-list.py finds it), puts the
 // running app in the state the mockup draws, once, before the screen is first opened. It is given the
@@ -185,7 +175,7 @@ const mockBrowser = CDP ? await chromium.launch().catch(() => null) : browser;
 
 function writeOut(extra, results = [], login = null) {
   const summary = {
-    mode: CDP ? 'cdp' : 'base', base: BASE || CDP, widths: WIDTHS, login,
+    mode: CDP ? 'cdp' : 'base', base: BASE || CDP, widths: WIDTHS, sizes: SIZES, login,
     themes: THEMES || (darkOffered ? ['light', 'dark'] : ['light']),
     screens: results,
     skipped,   // screens not driven because their route needs a value
@@ -214,10 +204,11 @@ const LOGIN_OPTS = { base: BASE, loginPath: LOGIN_PATH, user: USER, password: PA
 const login = (page) => signIn(page, LOGIN_OPTS);
 
 async function contextFor(width) {
-  if (CDP) { await cdpPage.setViewportSize({ width, height: width < 600 ? 844 : 800 }).catch(() => {}); return { page: cdpPage, close: async () => {} }; }
+  const z = sizeOf(width);
+  if (CDP) { z.applied = FIT ? await FIT.applySize(cdpPage, z) : await cdpPage.setViewportSize({ width, height: z.h }).catch(() => {}); return { page: cdpPage, close: async () => {} }; }
   // a development head on HTTPS carries a certificate nothing trusts; unless it is accepted, as
   // tf-mockup-parity and tf-assets accept it, every screen is UNREACHABLE
-  const opts = { viewport: { width, height: width < 600 ? 844 : 800 }, ignoreHTTPSErrors: true };
+  const opts = { viewport: { width, height: z.h }, deviceScaleFactor: z.dpr, ignoreHTTPSErrors: true };
   if (STORAGE && existsSync(STORAGE)) opts.storageState = STORAGE;
   const ctx = await browser.newContext(opts);
   if (COOKIE) {
@@ -466,7 +457,7 @@ for (const width of WIDTHS) {
       r = { name: s.name, route: s.route, mockup: s.mockup, rows: s.rows, anchors: anchorsOf(s.mockup), widths: [] }; results.push(r);
       r.hidden_by_width = await hiddenByWidth(mockBrowser, s.mockup, r.anchors, WIDTHS, ATTR);
       r.state_only = await stateOnlyOf(mockBrowser, s.mockup, r.anchors, PHASE, ATTR);
-      r.overlay = overlayOf(s.mockup, r.anchors);
+      r.overlay = FIT ? FIT.overlayOf(s.mockup, r.anchors, ATTR) : [];
       if (s.route_pattern) r.route_pattern = s.route_pattern;
       if (s.seed) r.seed = runSeed(s.seed);
       if (DD && s.mockup && existsSync(s.mockup)) r._statePickers = await DD.mockupStatePickers(mockBrowser, 'file://' + resolve(s.mockup));
@@ -562,6 +553,7 @@ for (const width of WIDTHS) {
         if (theme === (THEMES || ['light'])[0]) {
           for (const p of await placeholdersOnPage(page, mockTextOf(s.mockup), PLACEHOLDER_EXTRA)) g.findings.push({ check: 'render', class: 'placeholder', detail: `the screen shows placeholder text "${p}"` });
           if (g.render === 'OK' && g.findings.some((f) => f.class === 'placeholder')) g.render = 'EMPTY';
+          for (const f of FIT ? await FIT.textFit(page, { width, attr: ATTR, overlay: r.overlay || [] }).catch((e) => (console.error(`text check not measured: ${e.message}`), [])) : []) { g.findings.push(f); g.visual = 'FAIL'; }
           const dd = DD ? await DD.dropdownFindings(page, width) : null;
           for (const f of dd || []) { g.findings.push(f); g.visual = 'FAIL'; }
           if (dd) { const { names, ...t } = dd.tally; g.dropdowns = t; (r._dd ||= []).push(...names); if (t.unclosed.length) { r._shut = width; r._open = t.unclosed.join(', '); } }
@@ -614,7 +606,7 @@ if (WALK_MENUS && mockBrowser) {
       const back = async () => { await navigate(page, s.route); await waitForRender(page, (r.anchors || []).slice(0, 20), ATTR); };
       await back();
       const pages = async () => CDP ? browser.contexts().flatMap((c) => c.pages()) : page.context().pages();
-      const w = await walkMenus(page, todo, { attr: ATTR, settle: SETTLE, back, pages, keepWindows: !!CDP, mockText: mockTextOf(s.mockup), placeholders: PLACEHOLDER_EXTRA, noClick: NO_CLICK_EXTRA });
+      const w = await walkMenus(page, todo, { attr: ATTR, settle: SETTLE, renderWait: RENDER_WAIT, back, pages, keepWindows: !!CDP, mockText: mockTextOf(s.mockup), placeholders: PLACEHOLDER_EXTRA, noClick: NO_CLICK_EXTRA });
       menuWalk.menus.push(...w.menus.map((m) => ({ ...m, screen: s.name })));
       menuWalk.clicks.push(...w.clicks.map(({ ids_before, ...c }) => ({ ...c, landed: c.landed ? { url: c.landed.url, window: c.landed.window } : null, screen: s.name })));
       menuWalk._clicks = (menuWalk._clicks || []).concat(w.clicks);

@@ -13,7 +13,8 @@
 #     also through winrun / cmd.exe / powershell.exe
 #   - the same commands backgrounded inside the command text: nohup, setsid, disown, or a
 #     trailing / inline `&` (not `&&`)
-# Everything else passes. Outside YOLO nothing changes (the owner may background what they like).
+# Everything else passes, tf-long.sh start too (Sevak TF-061: a suite past ten minutes runs in a session of its own
+# and a foreground `tf-long.sh wait` reads it). Outside YOLO nothing changes (the owner may background what they like).
 #
 # Wired in .claude/settings.json → hooks.PreToolUse (matcher "Bash"); OpenCode via
 # .opencode/plugin/techieflow.js. Exit 2 + stderr = block the call and tell the agent why.
@@ -68,12 +69,12 @@ inline_bg = bool(re.search(r"(?<![&>\d])&(?![&\d])", bare)) or bool(re.search(r"
 if not (bg_flag or inline_bg):
     sys.exit(0)
 
-how = "run_in_background" if bg_flag else "nohup / setsid / a trailing &"
 print("BLOCKED by TechieFlow policy: in YOLO mode a build, test or app run is NEVER started in "
-      f"the background ({how} here). Ending the turn to wait for it kills the job, and nobody "
+      f"the background ({'run_in_background' if bg_flag else 'nohup / setsid / a trailing &'} here). Ending the turn to wait for it kills the job, and nobody "
       "wakes you; three build cycles were lost that way on 2026-09-06. Run it in the "
       "foreground and wait: bash .tfcore/utils/tf-build.sh [build|test], npx playwright test, or the "
-      "tf-verify-*.sh scripts (a timeout of ten minutes is fine), then act on the result line. Owner rule 2026-09-06 (FR-46).",
+      "tf-verify-*.sh scripts (a timeout of ten minutes is fine), then act on the result line. Longer than ten minutes (a full "
+      "suite): bash .tfcore/utils/tf-long.sh start <name> -- <command>, then tf-long.sh wait <name> until it prints DONE (Sevak TF-061). Owner rule 2026-09-06 (FR-46).",
       file=sys.stderr)
 sys.exit(2)
 PY

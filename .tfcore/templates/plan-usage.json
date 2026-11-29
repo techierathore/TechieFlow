@@ -1,0 +1,6 @@
+{
+  "reset": { "day": "Friday", "time": "10:30", "zone": "Asia/Kolkata", "utc_offset": "+05:30" },
+  "ran_out": [],
+  "plan_models": ["claude"],
+  "record_folders": []
+}

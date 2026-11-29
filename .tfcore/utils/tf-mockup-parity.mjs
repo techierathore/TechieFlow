@@ -1,10 +1,8 @@
 // TechieFlow — mockup-parity gate. Feeds verify-phase §4b2. Driven by tf-mockup-parity.sh; run that, not this.
 //
-// WHAT IT ASKS: "does the built screen carry the structure its approved mockup draws?", at the same
-// viewports, by named structural classes, never pixels (a pixel diff on live data is unusable).
-// Every clause is a measurement compared by code; no model reads either page.
-// Built around TfLens TF-008/009/011/012: a gate reports on what it reaches; reaching nothing is never a pass.
-// It produces FINDINGS and a per-screen verdict; verify-phase §4b2 decides what it means for a REQ.
+// Asks "does the built screen carry the structure its mockup draws?" at the same viewports, by structural
+// classes, never pixels; every clause is a measurement compared by code. Reaching nothing is never a pass
+// (TfLens TF-008/009/011/012). FINDINGS and a per-screen verdict; verify-phase §4b2 decides what they mean.
 
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
@@ -835,10 +833,10 @@ function diff(mock, app, screen, width, skip = null) {
       if (CONTENT_CLAUSES.has(name)) contentGraded++;
       if (r) {
         if (name === 'icon' && iconMoved(key)) continue;   // the same icon, another child
-        const f = { screen, width, class: name, key, ...(appKey !== key ? { app_key: appKey } : {}), detail: r + measured(name, m, a), mockup_text: m.text, app_text: a.text };
+        const f = { screen, width, class: name, key, ...(appKey !== key ? { app_key: appKey } : {}), detail: r + measured(name, m, a) + (name === 'icon' && key.includes(' > ') && m.text ? ` (the box holding "${m.text.slice(0, 40)}")` : ''), mockup_text: m.text, app_text: a.text };
         if (name === 'badge' || name === 'color') f.measured = { mockup: m.look, app: a.look };
         findings.push(f);
-        if (name === 'icon') iconSeen.push({ f, side: m.icon ? m : a });
+        if (name === 'icon') iconSeen.push({ f, r, side: m.icon ? m : a });
       }
     }
   }
@@ -850,7 +848,7 @@ function diff(mock, app, screen, width, skip = null) {
   for (const x of iconSeen) {
     const ids = x.side.icon_ids || [];
     const below = new Set(iconSeen
-      .filter((y) => y !== x && y.f.detail === x.f.detail && (y.side.depth ?? 0) > (x.side.depth ?? 0))
+      .filter((y) => y !== x && y.r === x.r && (y.side.depth ?? 0) > (x.side.depth ?? 0))
       .flatMap((y) => y.side.icon_ids || []));
     if (ids.length && ids.every((i) => below.has(i))) repeat.add(x.f);
   }

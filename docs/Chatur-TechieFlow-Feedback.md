@@ -4,17 +4,13 @@
 |---|---|
 | App | Chatur |
 | Upstream | TechieFlow |
-| Updated | 2026-11-21 (TF-049, TF-050 and TF-051 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-19 (TF-038, TF-039, TF-045, TF-046, TF-047 fixed upstream; ship in TechieFlow v1.4.0, not yet in `.tfcore/`) · 2026-11-14 (TF-026 and TF-028 re-checked and closed; TF-027 reopened for the Board; TF-029 to TF-031 filed) · 2026-11-10, later (TF-023, TF-024 and TF-025 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-10 (TF-023 to TF-025 filed; TF-022 re-checked and closed) · 2026-11-10 (five stale `Status: open` lines corrected: TF-008, TF-009, TF-018, TF-019, TF-021; no new fix) · 2026-11-05 (TF-022 fixed upstream, ships in TechieFlow v1.3.0) |
+| Updated | 2026-11-28 (TF-052 and TF-053 (1) fixed upstream, TF-053 (2) named but not re-created, in this project's `.tfcore/` from the framework update of 2026-11-29) · 2026-11-21 (TF-049, TF-050 and TF-051 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-20 (TF-049 and TF-050 filed) · 2026-11-14 (TF-026 and TF-028 re-checked and closed; TF-027 reopened for the Board; TF-029 to TF-031 filed) · 2026-11-10, later (TF-023, TF-024 and TF-025 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-10 (TF-023 to TF-025 filed; TF-022 re-checked and closed) · 2026-11-10 (five stale `Status: open` lines corrected: TF-008, TF-009, TF-018, TF-019, TF-021; no new fix) · 2026-11-05 (TF-022 fixed upstream, ships in TechieFlow v1.3.0) |
 
 ## Summary
 
-46 entries: 0 open; 22 fixed upstream and not yet re-checked here (TF-008, TF-010, TF-013 to TF-019, TF-021, TF-024, TF-025, TF-037 to TF-039, TF-045 to TF-048, and on 2026-11-21 TF-049, TF-050, TF-051, in `.tfcore/` from the update of the same day), 24 closed.
+49 entries: 2 open and not blocking (TF-053 part (2), TF-054), 19 fixed upstream and not yet re-checked here (TF-008, TF-010, TF-013 to TF-019, TF-021, TF-024, TF-025, TF-037 to TF-039, TF-046 to TF-048, and TF-052 on 2026-11-28 in this project's `.tfcore/` from the framework update of 2026-11-29), 28 closed.
 
-Nothing is blocked. TF-034, TF-035 and TF-036 were re-checked on the running app on 2026-11-16 and closed. TF-037 was found on 2026-11-16: the artifact sweep half-deleted a test project's `.git` folder, and a seed then wrote into Chatur's own repository.
-
-TF-007 was re-checked here on 2026-10-03: no list box on Start, Workbench, Prerequisites, Providers or Corrections reports "app carries an icon the mockup does not" at either width, and Start, Prerequisites, Providers and Corrections now pass mockup parity outright.
-
-TF-006 was re-checked here on 2026-10-03: after the seed, neither table box reports a finding at either width. The three Repository rows still will not reach Verified on mockup parity, though. The rows themselves are paired with the mockup's sample rows by position, and the seeded rows come in a different order of process and hand check-ins than the mockup draws. The TechieFlow side tracks that as MISS-TechieFlow-20261003-02 (see the TF-006 reply).
+Nothing is blocked. TF-052 (21 Nov 2026): late in a long verify the menu walk reads three chat-panel menus as "opens nothing"; they open by hand. TF-053 (23 Nov 2026): the walk clicks a trigger hidden at 390 px, and the mockup check counts icons of sample rows it dropped; REQ-FN-313 waits on the second. TF-054 (27 Nov 2026): TfLens has no gate value for a person's own right-or-wrong mark; Chatur writes `owner-mark`.
 
 ## Entries
 
@@ -568,6 +564,8 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-045 — The mockup check's badge rule flags a Select whose structure matches its mockup exactly
 
+> ✅ **Closed 2026-11-20** — re-checked here: Re-checked 2026-11-20 on :9263 (phase 1 verify of build-phase): tf-mockup-parity.sh on settings-routing and settings-appearance, signed in as test user 1, both PASS with no badge finding at 1280 and 390, light and dark.
+
 - **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** major
 - **Blocks:** yes — REQ-FN-018, REQ-FN-019, REQ-FN-020, REQ-FN-021, REQ-FN-023 (Settings ▸ Routing), REQ-UI-037, REQ-UI-038 (Settings ▸ Appearance) and REQ-UI-053, REQ-FN-058, REQ-UI-054, REQ-FN-059, REQ-FN-060 (Agent workspace: `run-verify-phase > span[0]`, 0px corner on 20px both sides) cannot reach Verified; every other check passes.
@@ -620,6 +618,8 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-049 — "View › Show hidden files does nothing when clicked" when the open project has no hidden file to show
 
+> ✅ **Closed 2026-11-21** — re-checked here: Checked 21 Nov 2026 with only .git in the open project (no dotfile Chatur lists): tf-verify-screens.sh on Workbench, Processes, Requirements board and Agent workspace read render OK; View > Show hidden files reads 'toggled its tick', no 'does nothing' line (tests/.artifacts/verify/screens.json).
+
 - **Status:** fixed upstream 2026-11-21; in Chatur's `.tfcore/` from the framework update of 2026-11-21; not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — the screens were checked again with a hidden file put in the open project, and the finding went away.
@@ -632,6 +632,8 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 - **Reply (TechieFlow team, 2026-11-21):** Fixed upstream in `tf-menus.mjs`, as you suggested. When a tickable menu item (`menuitemcheckbox`, or any item with `aria-checked`) changed nothing the walk could see, the walk opens the menu again and reads the item's tick. A tick that moved counts as an effect, "toggled its tick", and the walk puts it back as it found it. This needs no hidden file in the open project. **Rule that changed:** "does nothing when clicked" for a tickable item. It can only take that finding away, from an item whose tick moves. **Proved** by case `ch_049` (`tests/faults/n21-cases.sh`): a View menu whose "Show hidden files" item flips `aria-checked` and closes the menu, with nothing else on the page changing. On the scripts you have it reads `"View › Show hidden files" does nothing when clicked`; now it reads "toggled its tick" and gives no finding. Control half: a tickable item whose tick never moves, and a plain item that does nothing, are still reported. Not run on Chatur's own head. **Check it here:** the screen check with no dotfile in the open project gives no "does nothing" line for View › Show hidden files, and Workbench, Processes, Process run, Board and Agent workspace are not EMPTY for it.
 
 ### TF-050 — The unit-test leg of `tf-verify-tests.sh` cannot finish inside one 10-minute call, and nothing is kept when it is cut off
+
+> ✅ **Closed 2026-11-21** — re-checked here: Checked 21 Nov 2026: tf-verify-tests.sh --no-browser --filter DisplayName~REQ-UI-04 --from-log tests/.artifacts/build/20261120T070249Z-test-29448.log wrote tests-filter-DisplayName-REQ-UI-04.json (REQ-UI-048 PASS) and built nothing.
 
 - **Status:** fixed upstream 2026-11-21; in Chatur's `.tfcore/` from the framework update of 2026-11-21; not yet re-checked here.
 - **Severity:** minor
@@ -646,6 +648,8 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-051 — The overlap check counts an open side panel's own cover over the page as an overlap
 
+> ✅ **Closed 2026-11-21** — re-checked here: Checked 21 Nov 2026: tf-verify-screens.sh on Settings > Agents with its seed reads render OK, visual OK at 1280 and 390 px in light and dark; no 'subbar overlaps subnav-sheet'; the 390 dark screenshot shows the side panel closed. REQ-UI-072 re-verified in this run.
+
 - **Status:** fixed upstream 2026-11-21; in Chatur's `.tfcore/` from the framework update of 2026-11-21; not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — the row (REQ-UI-072) keeps a named reason until the check is fixed; the app is right.
@@ -657,7 +661,61 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 - **Suggested fix:** in `tf-verify-screens.sh`, close every popup the menu walk opened before the visual check (the `shut()` of `tf-menus.mjs` does not close a `Sheet`), and skip pairs where one element is a `role="dialog"` or `data-state="open"` fixed layer.
 - **Reply (TechieFlow team, 2026-11-21):** Fixed upstream in `tf-dropdowns.mjs`, the first part of your suggestion. The panel was not left open by the menu walk. It was left open by the dropdown walk [Likely, read in the code and in TrBlazeUI's `SheetTrigger`, not run on Chatur]. In the light pass that walk opens every `aria-haspopup="dialog"` trigger once, and TrBlazeUI's SheetTrigger is one. It pressed Escape and moved on without checking. Your Sheet stays open on Escape, so the dark pass measured it over the subbar. That is why the finding said "in dark mode" only. Now a dialog that Escape leaves open is closed by its own Close button. If that fails, the walk clicks beside it, on its backdrop, at a spot with no control under it. A dialog that still stays open is named (`could not close the list of subnav-trigger; … overlap not measured at 390px`), and the overlap check at that width is "not measured", never an overlap, as Sevak TF-043 does for a list. **Not done:** the second part, leaving every open modal layer out of the overlap pairs. A panel that is open when the screen loads is still measured. **Rule that changed:** the dropdown walk now closes a dialog it opened more firmly. It can take away overlap findings caused by a dialog it left open, and it can make the overlap check "not measured" at one width when the dialog will not close. **Proved** by case `ch_051`, shaped like your subbar: a 390 px page with a subbar, an "Open navigation" trigger, and a fixed 256 px sheet with a backdrop that Escape does not close. On the scripts you have it reads `subbar overlaps subnav-sheet … in dark mode`. Now there is none when the sheet closes by its backdrop or by its Close button. A sheet nothing closes is named and gives "not measured". Control half: two buttons that really overlap are still reported. **Check it here:** the screen check on Settings ▸ Agents at 390 px in dark mode gives no `subbar overlaps subnav-sheet`, and REQ-UI-072 can lose its named reason.
 
-## Resolution status (TechieFlow team, 2026-11-21)
+### TF-052 — The menu walk reads a slow-to-open menu as "opens nothing", because its next try clicks the menu shut
+
+- **Status:** fixed upstream 2026-11-28; in this project's `.tfcore/` from the framework update of 2026-11-29; not yet re-checked here.
+- **Severity:** minor
+- **Blocks:** no — every row on the screen has passing tests; the Workbench rows REQ-UI-104 to REQ-UI-106 keep their verdict of the morning and name this entry.
+- **Repro:** `tf-verify-screens.sh --list … --base http://localhost:9263` on Chatur's web harness late in a long verify (many tests have run, static files answer in about 400 ms). The Workbench reads `the menu "history" opens nothing when clicked`, the same for "Claude Opus 5" (`model-pick`) and "Flow master" (`agent-pick`). Driven by hand in the same state, in the same order of pages, each of the three opens on the first click (21 Nov 2026, a Playwright script clicking each `data-testid` and reading its `-pop`).
+- **Expected:** a menu that takes longer than the first wait to draw is read once it is drawn, not clicked again.
+- **Actual:** `open()` in `tf-menus.mjs` clicks the trigger, waits 250 ms and reads the popup 8 times 150 ms apart; when nothing is drawn yet, the next entry of `tries` clicks the trigger's inner button, which toggles the menu that was just opening shut. Early in a run the three menus pass (phase 4 graded them OK); late in a run they fail on every pass.
+- **Encountered in:** `*triage-and-fix Chatur`, 21 Nov 2026 (phase 3 re-verify of REQ-UI-104 to REQ-UI-106).
+- **Workaround:** none in the app (the menus open); the Workbench rows were not re-graded on the screen check that night.
+- **Suggested fix:** before the next try, wait for the popup the trigger names (`aria-controls`, or the mockup's `-pop` id) for up to the render wait, and click again only when the trigger's `aria-expanded` still reads false.
+- **Reply (TechieFlow team, 2026-11-28):** Fixed upstream in `tf-menus.mjs`, as you suggested. The first click on a trigger now waits for the menu for up to the render wait (`--render-wait`, 5 seconds by default), not 1.45 seconds. After that, the walk clicks again only when the trigger does not say it is open (`aria-expanded` is not "true"), so it no longer clicks a menu shut while it is still drawing. A trigger with no `aria-expanded` is clicked again as before. **Rule that changed:** the menu walk waits longer on the first click and never clicks a trigger that reads open. It can take away "opens nothing" findings for slow menus. A menu that really never opens is still reported, about 3.5 seconds later than before. **Proved** by case `ch_052` (in `tests/faults/n28-cases.sh`): a History menu that draws 2 seconds after its click, with `aria-expanded` and `aria-controls` like yours. On the scripts you have it reads "did not open"; now it opens. Control half: a menu that never opens is still "opens nothing". Not run on Chatur. **Also coming with this update, not filed by you (Sevak TF-046):** the screen check now reports text that runs past the edge of a card, badge or bar, or is cut part-way, and text printed over other text. On your own mockups (read only) it finds such text on 2 of 31 mockups at 1280 and 29 of 31 at 390 (for example the menubar's "Palette" 70 px past the menubar at 390), so expect new visual findings at 390 at the next verify. **Check it here:** the screen check on the Workbench late in a long verify no longer reports `history`, `model-pick` or `agent-pick` as opening nothing.
+
+### TF-053 — The menu walk clicks a trigger hidden at that width; the mockup check counts icons of sample rows it dropped
+
+- **Status:** open — part (1) is done on 2026-11-28, in this project's `.tfcore/` from the framework update of 2026-11-29; part (2) was not re-created there, and its finding now names the box.
+- **Severity:** minor
+- **Blocks:** no — every row involved has passing tests; the Workbench passes when both widths are walked in one run; REQ-FN-313 reads "Needs re-verify" on the second point only.
+- **Repro:** (1) `tf-verify-screens.sh … --widths 390` on Chatur's Workbench with an enabled run target: `target` and the Files panel are `display: none` at 390 px, as the mockup's CSS hides them. (2) `tf-mockup-parity.sh --screen measurements-all=/measurements/all` at 390 px.
+- **Expected:** (1) a trigger hidden at this width counts as "not at this width". (2) icons inside `data-tf-sample` rows the app does not draw are taken off every box around them.
+- **Actual:** (1) `findTrigger` in `tf-menus.mjs` returns the hidden element and the finding reads `the menu "TfLens" opens nothing when clicked`. (2) `icon on window > div[1] @390: mockup carries an icon here; the app does not`, naming no element.
+- **Encountered in:** `*build-phase Chatur`, verify of 23 Nov 2026 (REQ-UI-107 to REQ-UI-123, REQ-FN-313).
+- **Workaround:** (1) walk both widths in one run. (2) none.
+- **Suggested fix:** (1) skip a trigger whose `isVisible()` is false. (2) name the element, and remove sample-row icons at every ancestor.
+- **Reply (TechieFlow team, 2026-11-28):** (1) Done upstream in `tf-menus.mjs`: a trigger that is on the page but not visible at this width is now recorded as "trigger not shown at this width" and is not clicked, never "opens nothing". Proved by case `ch_053a`: a Target menu hidden at 390 px by the same kind of rule as your mockup's CSS. On your scripts it reads "did not open"; now "not shown". (2) Not fixed; the finding is now named. **The uncomfortable part first:** I could not re-create your finding. Your mockup's sample rows on Measurements across projects carry no icons, and serving that mockup with its sample rows removed gave no icon finding at 390 [Certain, run on a copy of your mockup folder]. The rule you asked for already holds: the icons of sample rows the app does not draw come off every box around them (case `ch_053b`, which passed before too). What changed in `tf-mockup-parity.mjs`: an icon finding on a box with no `data-testid` now names the box by its text, for example `(the box holding "Measurements across projects")`, and the one-icon-one-finding rule compares the findings without that name, so the boxes above are not reported again. I first also took the icons of a sample row the app draws with its own row off the boxes around it. That broke an older case (`ch_005`: a real row drawn without the mockup's icon must still fail), so I took it out again. **Rule that changed:** only the wording of icon findings on unanchored boxes; no finding comes or goes. Proved by case `ch_053c` (fails on your scripts: no name). **Check it here:** the mockup check on `measurements-all` at 390. If the finding is still there, its text now names the box; please add that line to this entry.
+
+### TF-054 — TfLens's `gate` list has no value for a person's own right or wrong on a run
+
+- **Status:** open
+- **Severity:** minor
+- **Blocks:** no — Chatur writes `owner-mark` in its own schema copy (docs/Chatur-Metrics-Schema.md) and carries on.
+- **Repro:** Chatur's Compare models (BRD-295, BRD-296) lets the owner mark each model's answer right or wrong, and keeps the mark in the project's `docs/metrics/gates.jsonl` with `run_id` = that model's run `started`. `.tfcore/telemetry/SCHEMA.md` §3.2 lists `gate` as build, test-users, acceptance, render, assets, visual, mockup-parity, perf, standards and escaped: each is a check a verify runs. None is a person looking at a result and judging it.
+- **Expected:** a value for a person's own verdict on a run, so TfLens can show it apart from the gates' own catch rates (and never pool it into them).
+- **Actual:** no value fits. Chatur writes `gate: "owner-mark"` on a wrong mark (`verdict: "FAIL"`) and an empty `gate` on a right mark (`verdict: "Verified"`), with `gates_run: ["owner-mark"]`. TfLens's gate catch distribution would count an `owner-mark` failure as a gate of its own until it knows the value.
+- **Encountered in:** `*build-phase Chatur`, 27 Nov 2026 (REQ-UI-133, REQ-FN-330).
+- **Workaround:** none needed in the app; Chatur's own copy of the list carries `owner-mark`.
+- **Suggested fix:** add `owner-mark` (or a name TechieFlow prefers, which Chatur will then write) to §3.2 as "Not a gate: a person's own verdict on a run", reported on its own row like `escaped`.
+
+## Replies from TechieFlow
+
+### Resolution status (TechieFlow team, 2026-11-28)
+
+From `/mnt/c/1MyCode/Chatur/docs/Chatur-TechieFlow-Feedback.md`, read on 2026-11-28 (read only).
+
+Fixed in the TechieFlow repository on 28 Nov 2026; in this project's `.tfcore/` from the framework update of 2026-11-29. The replies were written in the TechieFlow repository's copy of this file and merged into this one at the update. Nothing of this project's was run for them. Each fix has a case in `tests/faults/n28-cases.sh` that fails on the scripts of 27 Nov and passes now, with a control half that shows a real finding is still reported.
+
+| ID | Fix | Case | Check it here |
+|---|---|---|---|
+| TF-052 | The menu walk waits up to the render wait on the first click and never clicks a trigger that reads open. | `ch_052` | the Workbench late in a long verify. |
+
+TF-053 stays open: part (1) is done (case `ch_053a`); part (2) was not re-created, and its finding now names the box (case `ch_053c`). TF-054 is still open.
+
+**The table** for screen and mockup checks: not measured; the changed rules are named in each entry's reply.
+
+### Resolution status (TechieFlow team, 2026-11-21)
 
 From `/mnt/c/1MyCode/Chatur/docs/Chatur-TechieFlow-Feedback.md`, read on 2026-11-21 (read only).
 
@@ -673,7 +731,7 @@ From `/mnt/c/1MyCode/Chatur/docs/Chatur-TechieFlow-Feedback.md`, read on 2026-11
 
 **The table** (`measure-projects.py --base deployed`), your row: rows whose verdict moves: not measured for 90 row(s) with a screen; 0 of 4 without one (the last verify covered 94 of the project's 234 rows; the others are not measured); tests a phase verify stops running: 0 of 287 stop; findings that appear or go: none; build list and next command: same. The screen and mockup checks changed, so a row with a screen reads "not measured" there: the saved records were written by the old checks. What they now do is in the cases above.
 
-## Resolution status (TechieFlow team, 2026-11-19)
+### Resolution status (TechieFlow team, 2026-11-19)
 
 From `/mnt/c/1MyCode/Chatur/docs/Chatur-TechieFlow-Feedback.md`, read on 2026-11-19.
 
@@ -691,8 +749,6 @@ From `/mnt/c/1MyCode/Chatur/docs/Chatur-TechieFlow-Feedback.md`, read on 2026-11
 **One more change that reaches your verify, not filed by you (TfLens TF-060).** A row of phase 2 or later that no screen of its own phase owns is now resolved against the earlier phases' UIDesigns (by the mockup its entry names, its screen's name, or a route its entry names), and that screen is checked for it. On your documents (read only), 65 rows of phase 3 gain a screen (for example REQ-UI-073 on `/`, REQ-FN-084 on `/processes/{id}/run`): their next verify runs the screen and mockup checks they skipped, so a row Verified on its tests alone can move.
 
 **The table** (`measure-projects.py --base v1.3.1`), your row: rows whose verdict moves: not measured for 13 row(s) with a screen; 0 of 0 without one (the last verify covered 13 of the project's 234 rows; the others are not measured); tests a phase verify stops running: 0 of 267 stop; findings that appear or go: none; build list and next command: same. The screen and mockup checks changed, so a row with a screen reads "not measured" there: the saved records were written by the old checks. What they now do is in the cases above, and the earlier-phase screens (TfLens TF-060) are counted from your documents, not from a verify.
-
-## Replies from TechieFlow
 
 ### Resolution status (TechieFlow team, 2026-11-16, afternoon)
 

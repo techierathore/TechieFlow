@@ -14,10 +14,11 @@ YOLO means all permissions and all access are granted: run one command to comple
 
 ## What changes
 
-- Nothing asks. Deletes and `sudo` run without a prompt; `tf-yolo.sh on` also makes OpenCode stop asking (from its next session) and the `yolo-allow.sh` hook approves every Claude Code call. Claude Code's own safety checks still ask unless the session was started with `tfyolo` (`tfyolo -c` keeps the conversation); say that in one line when one asks. Read-only git is allowed. Git writes stay refused in every mode; the owner commits.
+- Nothing asks. Deletes and `sudo` run without a prompt; `tf-yolo.sh on` also makes OpenCode stop asking (from its next session) and the `yolo-allow.sh` hook approves every Claude Code call. Claude Code's own safety checks still ask unless started with `tfyolo` (`-c` keeps the conversation); say so once. Read-only git is allowed. Git writes stay refused in every mode; the owner commits.
 - No question, confirmation or pause: take the documented default and record it in the checklist Remarks. The one question that survives is a new test user (`_smoke-test-policy.md`): use a documented account; if none exists, create one named `{App}-yolo-tester`, record it in the UsageGuide, and continue.
 - Never end a turn with a question, a plan or "shall I". End only when the command is complete or everything left is owner-only.
-- A failed build, a dead port, a stopped service: fix it and continue. A `429` from a sub-agent or an API: wait 60 seconds, retry once, then route around it.
+- A suite past ten minutes: `tf-long.sh start <name> -- <command>`, then `tf-long.sh wait <name>` until DONE; never end a turn on RUNNING.
+- A failed build, a dead port, a stopped service: fix it and continue. A `429`: wait 60 seconds, retry once, then route around it.
 - Nothing is relaxed: the status gate, the smoke policy, the guard hooks, and `Verified` only from an executed verify.
 
 ## The sentinel
@@ -34,6 +35,6 @@ When every remaining row needs the owner (credentials, a device, a paid account,
 bash .tfcore/utils/tf-yolo.sh done blocked "<what the owner must do>"
 ```
 
-A `blocked` written because the work was long or the context was full is the failure this rule exists to stop; the supervisor re-prompts and the log shows it. Without a supervisor the sentinel still turns YOLO off.
+A `blocked` written because the work was long or the context full is the failure this rule stops; the supervisor re-prompts. Without a supervisor the sentinel still turns YOLO off.
 
 Usage limits are handled outside the session by `tf-goal.sh`, which waits and resumes the same session; on resume, re-read PROJECT-STATUS and the checklist and continue from the weakest open row. How the owner starts an unattended run: `docs/TechieFlow-How-It-Works.md` §3.10.

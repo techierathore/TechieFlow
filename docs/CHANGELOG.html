@@ -106,10 +106,12 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout">
   <nav class="side">
     <h1>TechieFlow — Changelog</h1>
-    <div class="sub">Last rendered: 2026-11-08</div>
+    <div class="sub">Last rendered: 2026-11-29</div>
     <div class="group">Contents</div>
     <ol>
-        <li><a href="#unreleased-since-v1-2-4-ships-as-v1-3-0">Unreleased (since v1.2.4) — ships as v1.3.0</a></li>
+        <li><a href="#not-yet-tagged-after-the-last-tag">Not yet tagged (after the last tag)</a></li>
+        <li><a href="#v1-4-0-since-v1-3-1">v1.4.0 (since v1.3.1)</a></li>
+        <li><a href="#v1-3-0-and-v1-3-1-since-v1-2-4">v1.3.0 and v1.3.1 (since v1.2.4)</a></li>
         <li><a href="#v1-2-4-since-v1-2-3">v1.2.4 (since v1.2.3)</a></li>
         <li><a href="#v1-2-3-since-v1-2-1">v1.2.3 (since v1.2.1)</a></li>
         <li><a href="#v1-1-1-and-v1-2-0-since-v1-1-0">v1.1.1 and v1.2.0 (since v1.1.0)</a></li>
@@ -235,12 +237,14 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   </nav>
   <main>
     <h1>TechieFlow — Changelog</h1>
-    <div class="subtitle">Rendered 2026-11-08 &middot; source <code>CHANGELOG.md</code></div>
+    <div class="subtitle">Rendered 2026-11-29 &middot; source <code>CHANGELOG.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
       <ol>
-        <li><a href="#unreleased-since-v1-2-4-ships-as-v1-3-0">Unreleased (since v1.2.4) — ships as v1.3.0</a></li>
+        <li><a href="#not-yet-tagged-after-the-last-tag">Not yet tagged (after the last tag)</a></li>
+        <li><a href="#v1-4-0-since-v1-3-1">v1.4.0 (since v1.3.1)</a></li>
+        <li><a href="#v1-3-0-and-v1-3-1-since-v1-2-4">v1.3.0 and v1.3.1 (since v1.2.4)</a></li>
         <li><a href="#v1-2-4-since-v1-2-3">v1.2.4 (since v1.2.3)</a></li>
         <li><a href="#v1-2-3-since-v1-2-1">v1.2.3 (since v1.2.1)</a></li>
         <li><a href="#v1-1-1-and-v1-2-0-since-v1-1-0">v1.1.1 and v1.2.0 (since v1.1.0)</a></li>
@@ -373,7 +377,125 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <hr>
-<h2 id="unreleased-since-v1-2-4-ships-as-v1-3-0"><a id="unreleased-since-v124--ships-as-v130"></a>Unreleased (since v1.2.4) — ships as v1.3.0<a class="anchor-link" href="#unreleased-since-v1-2-4-ships-as-v1-3-0">#</a></h2>
+<h2 id="not-yet-tagged-after-the-last-tag">Not yet tagged (after the last tag)<a class="anchor-link" href="#not-yet-tagged-after-the-last-tag">#</a></h2>
+<ul>
+<li><strong>Four faults from two private apps and one new command (2026-11-28; Windows). Deployed to Sevak and Chatur on 2026-11-29, replies merged.</strong> Sevak TF-046 (new <code>tf-text-fit.mjs</code>, read by <code>tf-verify-screens.mjs</code>): the screen check reports text that runs past the edge of a box that paints (card, badge, bar) or that a box hiding its overflow cuts part-way, and two pieces of text that print over each other; a scroller, an ellipsis, a reader-only box, and text under a dialog, sticky bar or popup are left out. On the projects' own mockups it finds such text mostly at 390 px (Chatur 29 of 31 mockups, Sevak 25 of 44, TrBlazeUI 11 of 11), real overflows in the designs. It also measures at the sizes the project names under <code>Verify:Screens:Sizes</code> in its test settings (<code>WIDTHxHEIGHT@RATIO</code>), and takes <code>--sizes</code> and <code>--scale</code>. <code>overlayOf</code> moved to the new file; the screen check loads it only when present, so a fixture without it runs as before. Case <code>sv_046</code>. Sevak TF-061 (new <code>tf-long.sh</code>; <code>guard-build.sh</code> message; <code>_yolo-mode.md</code>): <code>start</code> runs a command past ten minutes in a session of its own, <code>wait</code> reads it in the foreground (RUNNING exit 3, then DONE with the verdict line and the command's exit code). Case <code>sv_061</code>. Chatur TF-052 (<code>tf-menus.mjs</code>): the first click on a menu trigger waits up to the render wait (passed from the screen check), and no click goes to a trigger reading <code>aria-expanded="true"</code>. Case <code>ch_052</code>. Chatur TF-053 (<code>tf-menus.mjs</code>, <code>tf-mockup-parity.mjs</code>): a trigger not visible at the width is "not shown"; an icon finding on an unanchored box names it by its text, and the one-icon-one-finding rule compares findings without that name. The icon count Chatur reported was not re-created and not changed (a first change to sample rows the app draws broke regression case <code>ch_005</code> and was taken out). Cases <code>ch_053a</code> to <code>ch_053c</code>. Regression case <code>sv_019</code> copies <code>tf-text-fit.mjs</code> into its fixture (it holds <code>overlayOf</code> now). New command <code>tf-plan-usage.sh</code> (owner's request): output tokens of the plan's models since the weekly reset, each project's and model's share, the pace, and the four weeks before, from Claude Code's and OpenCode's records on the machine (WSL reads the Windows side too); settings in <code>docs/plan-usage.json</code> or <code>~/.techieflow/plan-usage.json</code> (template <code>.tfcore/templates/plan-usage.json</code>); a per-file cache in <code>tests/.artifacts/plan-usage/</code>. Case <code>plan_usage</code>, in both time zones. Usage guide section "Plan usage". <code>scripts/measure-projects.py</code> counts <code>tf-text-fit.mjs</code> as a screen-side script. Comments in <code>tf-verify-screens.mjs</code>, <code>tf-menus.mjs</code> and <code>tf-mockup-parity.mjs</code> were shortened by as much as the code added.
+</li>
+</ul>
+<h2 id="v1-4-0-since-v1-3-1"><a id="v140-since-v131"></a>v1.4.0 (since v1.3.1)<a class="anchor-link" href="#v1-4-0-since-v1-3-1">#</a></h2>
+<p>v1.3.1 is the tag at <code>15b61bb</code> (v1.3.0 is <code>96bea45</code>). What follows is in no tag yet and goes out as <strong>v1.4.0</strong>,
+not v1.3.2: besides the fixes it adds a flag and a mode (<code>*develop-end-to-end --no-git</code>, an existing app, every
+phase), a settings key (<code>buildCopy:</code>) and an estimate method, nothing removed (Release Guide §1). The release notes
+to paste are <code>docs/TechieFlow-Release-Notes-v1.4.0.md</code>.</p>
+<ul>
+<li><strong>Three Chatur faults, one AstroLyfe fault and a test case (2026-11-21, later; Windows). Deployed nowhere.</strong> Chatur TF-049 (<code>tf-menus.mjs</code>, MISS-TechieFlow-20261121-04): a tickable menu item that changed nothing the walk could see is read again from the menu reopened; a tick that moved is "toggled its tick" and is put back. Case <code>ch_049</code>. Chatur TF-050 (<code>tf-verify-tests.sh</code>, -05): <code>--no-build</code> goes to <code>dotnet test</code>; <code>--from-log &lt;log&gt;</code> only parses a finished log (refused while it has no end-of-run line); the unit run first prints how to read its log if the call is cut off; <code>verify-phase.md</code> step 3 says so. Case <code>ch_050</code>. Chatur TF-051 (<code>tf-dropdowns.mjs</code>, -06): a dialog the dropdown walk opened and Escape left open (TrBlazeUI's Sheet) is closed by its Close button, then by a click beside it on a spot with no control; one still open is named and that width's overlap is not measured. Case <code>ch_051</code>. AstroLyfe TF-065 (<code>tf-theme.mjs</code>, one line each in <code>tf-verify-screens.mjs</code> and <code>tf-mockup-parity.mjs</code>, -07): a page whose meta, <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code> colour scheme still say light only once dark is put on has no dark theme, in auto mode and under <code>--themes light,dark</code>. Case <code>as_065</code>. MISS-TechieFlow-20261121-03 closed: case <code>lk_046c</code> runs the scripts from its fixture's own <code>.tfcore</code>, so a command running in this repository no longer fails it. Every touched script at its size ceiling had comments shortened by as much as the code added.
+</li>
+<li><strong>Two check faults and two document lines (2026-11-21; Windows). Deployed nowhere.</strong> TrStudio TF-011 (<code>tf-mockup-parity.mjs</code>, MISS-TechieFlow-20261121-01): a mockup's drawn slider (a textless box of class <code>slider</code>, a range input, or a library's <code>role="slider"</code> handle and the textless box around it) is a slider and nothing in it a badge; the two sides are matched by count under the same parent, and a slider the app does not draw is a <code>missing</code> slider. A mockup box with no text, no icon and no class saying badge, pill, chip, tag or dot is no longer reported as a missing badge; <code>tf_059</code>'s control half changed with it (its unnamed track is no longer reported where the app draws no switch; its dot now carries class <code>dot</code>). Case <code>ts_011</code>. The script is at its size ceiling, so comments were shortened by as much as the code added. TfLens TF-061 (<code>tf_signin.py</code>, new; <code>tf-verify-verdict.py</code>, <code>tf-verify-emit.py</code>; MISS-TechieFlow-20261121-02): when <code>screens.json</code> says the sign-in failed, a row whose screen was sent to the sign-in page or whose test failed waiting for an address is <code>NOT-MEASURED</code>, keeps its Status and % exactly (a Verified row too, with or without an earlier PASS on record) and gets no gate record and no miss; the same when no screen check signed in and a test stopped on the sign-in path. Not covered on purpose: the Sign-in screen's own rows, and a test stopping on the sign-in path in a run whose screen check did sign in. Case <code>tf_061</code> (three halves). Both cases are in <code>tests/faults/n21-cases.sh</code>. README "Watching a long run": one line on <code>instanceIdleTimeout=-1</code> under <code>[general]</code> in <code>.wslconfig</code>. <code>docs/TechieFlow-How-It-Works.md</code> no longer names a version in its two "added 2026-11-08" notes; <code>WorkFlow-Context.md</code> lost its two as well. Replies are in this repository's copies of the TrStudio and TfLens feedback files only.
+</li>
+<li><strong>Deployed (2026-11-20; Windows).</strong> <code>update-framework.sh</code> on AstroLyfe, Chatur, Sevak, TfLens, TechieRag and Lekhak, then AppManager once its agent had finished (not TrStudio, which the Mac pulls); each <code>.tfcore</code> now matches this tree byte for byte. Earlier replies were already in every app; AstroLyfe got one new resolution section (the TF-062 follow-ups), by insertion only. Its stopped develop run is not resumed, and <code>tf-develop.sh --mode</code> in a plain session there says <code>off</code>.
+</li>
+<li><strong>The develop run documented end to end, and its two open misses fixed (2026-11-19, night; Windows).</strong> README: rows for <code>*develop-status</code>, <code>--follow</code>, <code>--stop</code>, <code>--resume</code> and <code>--model</code> in both harness columns, and a section "Watching a long run" (where the run runs, how the launching window follows it, other windows, a closed window, sleep, restart and WSL shutdown, stop and resume, log and Build Report, the model). The same facts in <code>docs/TechieFlow-How-It-Works.md</code> §3.11, <code>docs/OpenCode-Deployment-Guide.md</code> §8, <code>WorkFlow-Context.md</code> §2 item 9 (open items trimmed to stay under 3,000 words) and the flow-master <code>*help</code> table. MISS-TechieFlow-20261119-04: develop mode, and the database container it unlocks, now hold only in processes carrying the run's own <code>TF_DEVELOP_RUN</code> (<code>tf-develop.sh --mode</code>; <code>guard-verify-deps.sh</code>); a stopped run's <code>develop.json</code> no longer turns a new session into develop mode. Case <code>dev_mode</code>; regression <code>dev_002</code> now sets the mark. MISS-TechieFlow-20261119-03: the Build Report takes each attempt's tokens from the goal cycles' own output (<code>.tfcore/.session/develop-tokens.json</code>), saved at the step's end, rescued from the cycle files before a resume or <code>--report</code>, and moved aside at the next step's start instead of being picked by file time (a file on a Windows drive can read a second early). On a copy of AstroLyfe's run the report reads 29,314 tokens out instead of 4,763. Case <code>dev_tokens</code>. Deployed nowhere.
+</li>
+<li><strong>AstroLyfe TF-062: a develop run can be followed, checked and stopped, and runs on the launching session's model (2026-11-19, evening; Windows).</strong> The run started on AstroLyfe at 17:48 could not be seen: the launching window ended its turn, <code>develop.log</code> had one line per step, nothing said whether it was alive, and it ran on Sonnet (the routing default) from an Opus window. A new <code>tf-develop-watch.py</code> and five switches of <code>tf-develop.sh</code>: <code>--follow [--next]</code> (the launching window follows the run to its end: Monitor in Claude Code, a background command in OpenCode), <code>--status</code> (<code>*develop-status {App}</code>: pid and host checked, never assumed), progress inside a step (each goal cycle and each verify, into <code>develop.log</code>), the model (<code>--model</code>, else the launching session's, read from its Claude Code transcript or OpenCode store, else refused; passed with <code>--no-fallback</code>), and <code>--stop</code> (every process carrying the run's <code>TF_DEVELOP_RUN</code> mark, the step recorded for <code>--resume</code>). Cases <code>dev_follow</code>, <code>dev_follow_next</code>, <code>dev_status</code>, <code>dev_progress</code>, <code>dev_model</code>, <code>dev_stop</code> in <code>tests/develop/run.sh</code> fail on the morning's scripts and pass now. Deployed to AstroLyfe only; its run is not resumed.
+</li>
+<li><strong>Chatur TF-048 and the deploy (2026-11-19, morning; Windows).</strong> Case <code>ch_048</code> in <code>tests/faults/n19-cases.sh</code> fails on the scripts of the night before and passes now. Chatur's copy was a Windows path (<code>C:\ChaturRuns\fix-20261118-night</code>), which <code>tf-doc-tests.sh</code> could not see on WSL, so <code>--root</code> or <code>buildCopy</code> named that way read "does not exist"; with no copy named the step built in the repository without a word. A Windows path is now read through <code>wslpath</code>, the step prints a <code>note</code> first when it builds here, and the status gate's step 4 and <code>*amend-docs</code> step 11 say to pass <code>--root &lt;copy&gt;</code> (step 4 reworded to keep the shared rules at 3,000 words). Miss MISS-TechieFlow-20261119-01 (weak-check). Then <code>update-framework.sh</code> ran on Chatur, Sevak, TfLens, AstroLyfe, AppManager and Lekhak (not TechieRag, TrStudio or TrBlazeUI); each now holds this working tree byte for byte. The night's replies were merged into each app's own feedback file under their entries (never copied over), with the entries' Status lines; AppManager had none.
+</li>
+<li><strong>The faults of 17 and 18 Nov from five projects, and the owner's two metrics faults (2026-11-19, night; Windows; deployed nowhere).</strong> Sevak and Chatur were running their own fix runs, so no app folder was written, run in or updated; every app file was read only, and the replies are in this repository's copies of the feedback files. Each fault has a case in <code>tests/faults/n19-cases.sh</code> (or <code>n19-metrics-cases.sh</code>), sourced by <code>tests/faults/run.sh</code>, that fails on the scripts the projects had on 18 Nov (the working tree of 16 Nov) and passes now, with a control half.
+<ul>
+<li>Chatur TF-045 (<code>ch_045</code>), my own slip of 16 Nov: the Sevak TF-042 rule read "a control one element away" on one side only, so two wrappers measuring alike (0 px on 28 px, no fill, no ring) were "a badge on one side". Two anchors that measure alike now agree. The page passes on <code>4659972</code>, so the 16 Nov change was the cause.
+</li>
+<li>TfLens TF-059 (<code>tf_059</code>): a mockup switch's empty track was a missing badge where the app draws a library switch (which the badge count leaves out). It is now that switch's track. The same page fails on every version since 11 Nov, so the 16 Nov change is not the cause; why TfLens passed on 12 Nov is not known.
+</li>
+<li>TfLens TF-060 (<code>tf_060</code>): a later phase's row no screen of its own phase owns is resolved against the earlier phases' UIDesigns (its mockup, its screen's name, or a route its entry names). On the projects' documents, 274 later-phase rows in 6 projects (AstroLyfe 7, Chatur 65, Lekhak 18, Sevak 56, TfLens 57, TrStudio 71) gain a screen and will be screen- and mockup-checked from their next verify.
+</li>
+<li>Chatur TF-039 (<code>ch_039</code>): <code>tf-register-test-users.mjs</code> sends and needs <code>ApplicationId</code> only with no API key.
+</li>
+<li>Chatur TF-046 (<code>ch_046</code>, filed during the run): <code>tf-build.sh</code> counts any error on a line of a <code>.cs</code>, <code>.razor</code>, <code>.xaml</code> or <code>.cshtml</code> file as a code error on the first rung (CsWinRT1032 was tried on every rung, then "host issue").
+</li>
+<li>Chatur TF-047 (<code>ch_047</code>, filed during the run): <code>tf-menus.mjs</code> compares the browser's page targets before and after a click that changed nothing else, so a second web view opened by a menu item is "opened a window". Proved over CDP with a page in a browser context of its own; not on a WebView2 head.
+</li>
+<li>Chatur TF-038 (<code>ch_038</code>): a verify run from a separate copy writes its checklist cells, ledger and records into the project the session names, when that project holds the checklist (verdicts.json <code>home</code>).
+</li>
+<li>Sevak TF-045 (<code>sv_045</code>): <code>buildCopy:</code> in <code>core-config.yaml</code> (or <code>tf-doc-tests.sh --root</code>) makes the gate's doc tests build and run in that copy; a missing copy is NOT-RUN, never a build in the repository.
+</li>
+<li>Lekhak TF-046 (<code>lk_046</code>, <code>lk_046c</code>): <code>tf-fix-close.sh</code> leaves a run record with no start out of its follow-up and names it; with no start at all it writes no run record (the source of Lekhak's six).
+</li>
+<li>TrStudio TF-008 (<code>ts_008</code>): the status facts shorten a long phase name so <code>current_phase</code> fits the guard's 120.
+</li>
+<li>TrStudio TF-009 (<code>ts_009</code>): <code>&lt;CodesignProvision&gt;</code> counts as a profile. TrStudio's own project: WARN to OK.
+</li>
+<li>TrStudio TF-010 (<code>ts_010</code>): a select at opacity 0 is not graded; the label under it is, when it cuts sideways.
+</li>
+<li>Owner: a Claude Code reply was counted once per content block (<code>tokens_once</code>); TechieBlog's estimate-phase of 16 Nov recorded 772,297 output tokens for 20,193. Most older records are 2 to 5 times high and stay as written.
+</li>
+<li>Owner: <code>tf-estimate.sh</code> charged every row one verify and one fix pass (<code>estimate_phases</code>); history is now counted per finished phase. Over 28 built phases the old method gave verify 0.15 and fix 4.5 times what was spent; the new one 0.99 and 0.99 (SCHEMA §2.8, new field <code>basis_phases</code>).
+</li>
+<li><code>*develop-end-to-end</code> for an existing app (owner's option A): a new <code>tf-develop-plan.py</code> skips a Day-1 stage whose documents exist (or writes only the missing ones), runs every row of a Large app's Phases table in order (<code>build-pN</code> with <code>appPhase</code> set, then <code>handoff-pN</code>), and <code>--no-git</code> leaves git to the owner; <code>--dry-run</code> prints the plan. Cases in the new <code>tests/develop/run.sh</code>; a dry run on a scaffolded two-phase Large app. A second dry run, on a scratch copy of AppManager's documents (Large, two phases), first planned to write a second usage guide (AppManager's is <code>-Usage-Guide.md</code>) and a UIDesign for its finished phase 1; the plan now accepts every name the readers accept and wants a design only for a phase still to build (<code>dev_names</code>). It now plans phase 2's missing UIDesign, skips phase 1, then builds and hands off phase 2.
+</li>
+<li><code>sv_015d</code> expected <code>applicationId</code> beside a key; it now expects what Chatur TF-039 asks.
+</li>
+</ul>
+</li>
+<li><strong>Chatur TF-037 and Sevak TF-040 to TF-044 (2026-11-16, afternoon; Windows).</strong> First, the Mac commit <code>4659972</code> was run here before any change: <code>tests/faults</code> 119 ok, none skipped (Playwright from TrBlazeUI); <code>tests/regression</code> 449 ok, 1 skipped (<code>lk_032</code>, a Mac), on a whole copy of <code>4659972</code>: nothing failed on Windows. Each fault below has a case in <code>tests/faults/n16-cases.sh</code> (sourced by <code>run.sh</code>), built from the project's own page or state, that fails on the scripts of <code>4659972</code> and passes now, with a control half.
+<ul>
+<li>Chatur TF-037 (<code>ch_037</code>): the sweep deleted old files one by one, so a test repository under <code>tests/.artifacts/</code> kept HEAD and index and lost its objects and refs; git then found Chatur's own repository, and a seed wrote four check-ins and three branches onto Chatur's main. <code>sweep-artifacts.sh</code> now takes a folder holding <code>.git</code> whole (once its newest file is old) or leaves it whole. And a new <code>tf-test-guard.sh</code> runs under every seed (<code>tf-verify-screens.mjs</code>), every browser test run (<code>tf-verify-tests.sh</code>), every unit-test run (<code>tf-build.sh test</code>) and every app <code>tf-verify-boot.sh start</code> runs on this side (Chatur's app runs <code>git</code> by name): a <code>git</code> put first on PATH refuses any write to the project's own repository, whatever state the test folder is in; for a seed, git also cannot climb out of the test folder (<code>GIT_CEILING_DIRECTORIES</code>). Proved with the test folder half deleted. Not covered: git called by full path, a library reading <code>.git</code> itself, and git on the Windows side of <code>tf-build.sh</code>'s cmd.exe and PowerShell rungs.
+</li>
+<li>Sevak TF-040 (<code>sv_040</code>): a gradient's stops are each seen over what is behind them before the mean is taken.
+</li>
+<li>Sevak TF-041 (<code>sv_041</code>): a textless box in a progress bar, or as tall as a track that clips it, is a fill, never a badge (HTML elements only: an SVG's insides are no fill).
+</li>
+<li>Sevak TF-042 (<code>sv_042</code>, <code>sv_042c</code>, <code>sv_042d</code>): when either side draws the box as a control (or <code>role="tab"</code>), or the element one away is one (Sevak anchors a <code>&lt;span&gt;</code> around TrBlazeUI's tab button), both sides are judged by the control's pill rule. The span shape was missed by the first version and found by reading Sevak's running copy.
+</li>
+<li>Sevak TF-043 (<code>sv_043</code>): the dropdown check closes whatever its click opened (the trigger, Escape, then a click on a spot with nothing under it). One that stays open is named, not opened again on that route, and that width's overlap check is left out.
+</li>
+<li>Sevak TF-044 (<code>sv_044</code>): when the hop away comes back to the screen by itself, the screen is open: it has arrived when half its controls are on the page.
+</li>
+<li><code>tf-mockup-parity.mjs</code> took out as many bytes as it gained (comments shortened); <code>tf-verify-tests.sh</code> stays at 600 lines.
+</li>
+<li>Found in the full run here: <code>tests/requirements</code> kept <code>CLAUDE_PROJECT_DIR</code>, so under Claude Code <code>fr_35</code> and <code>fr_55</code> wrote two <code>Fx</code> run records into this repository's <code>runs.jsonl</code> and failed (the 18 Oct fix covered <code>tests/regression</code> only). It now clears it as the other suites do; the two records are voided (MISS-TechieFlow-20261116-10).
+</li>
+</ul>
+</li>
+<li><strong>TrStudio TF-003 to TF-007 (2026-11-16, Mac; deployed to TrStudio only).</strong> Each fault has a case that fails on the scripts of <code>572b111</code> and passes now, with a control half; the new cases live in <code>tests/faults/ts-cases.sh</code>, which <code>tests/faults/run.sh</code> sources (it is near the test-file size cap), against a stand-in mac2 server, <code>tests/faults/fake-mac2.mjs</code>. Then checked on TrStudio's running app.
+<ul>
+<li>TF-003 (<code>ts_003</code>): a later phase's box the app already draws is no other state. <code>laterReached</code> in <code>tf-theme.mjs</code> unmarks it on the mockup when the app holds its anchor, or with none its tag and text under the same anchor, so both sides number their siblings alike. On the app: Login's and Setup required's shifted-box findings are gone.
+</li>
+<li>TF-005 (<code>ts_005</code>): rows are counted from the text nodes' line boxes, a new row when a box's bottom sits more than half a box below the row's. A fixed-height button is one row; <code>am_015</code>'s padded wrap still shows.
+</li>
+<li>TF-004 (<code>ts_004</code>): the click-path code moved to <code>tf_nav.py</code>. A page's own links count, the screen nothing in the menu reaches gets <code>nav_from</code>, and list.json carries the link graph (<code>links</code>). The Mac checker tells the screen on view by its own links (not menu labels) and plans from there.
+</li>
+<li>TF-006 (<code>ts_006</code>): a C# call whose first two arguments are a label and a route is a menu link; a wholly computed href is no link (it matched every one-segment route); a label not on view is looked for again after a "Switch to …" control.
+</li>
+<li>TF-007 (<code>ts_007</code>, <code>ts_007c</code>, <code>ts_007e</code>): a control is scrolled into the window first (aimed at the web view, by the full distance: mac2's delta is in points, and aimed at the window TrStudio's page moved 19 points); a click that changes nothing is no step, unless the window already shows that screen. Found on the real app and fixed: "Account" matched "Create an account" (labels now match only with icons or punctuation around them), and the sign-in typed nothing holding "@" or "!" (<code>tf-appium.mjs</code> reads the field back and types again with <code>macos: keys</code>).
+</li>
+<li><code>tests/maccatalyst/make-hybrid.sh</code>: Manage Crowd is driven before Broken. After Broken's unhandled error the web view stops, and the old expectation passed on a window the click had not changed.
+</li>
+<li>On the app (16 Nov): Mac head, signed out, four screens reached at 1280 and 390; signed in, the seven admin screens. Not reached: Character library, Comparison, Account, because both configured test users land on the management surface with no switch (TrStudio's data). TF-001 seen on its no-password branch only.
+</li>
+</ul>
+</li>
+<li><strong>Nine faults of 15 Nov from four projects (2026-11-15, night; deployed to Chatur, Sevak, Lekhak, TfLens, AppManager, AstroLyfe and TechieRag; not TrStudio, which was being worked on from the Mac).</strong> Each fault that needed code has a case in <code>tests/faults/run.sh</code> that fails on the scripts of <code>15b61bb</code> and passes now, with a control half. Proved on fixtures, and the first on this machine's real cmd.exe, PowerShell and dotnet 10.
+<ul>
+<li>Lekhak TF-044 (<code>lk_044</code>): cmd.exe split a test filter at its space; dotnet refused it (MSB1008) and the next rungs were tried. On the script Lekhak had on 14 Nov those rungs cut the command at the <code>;</code> of the logger argument and ran every test, twice (reproduced here with a throw-away project). Now, when an extra argument holds anything but plain characters, the Windows rungs get the extra arguments in a file, one a line (<code>dotnet test &lt;target&gt; @file</code>): a space, <code>|</code>, <code>~</code>, <code>'</code> and <code>"</code> arrive whole. A <code>"</code> in a filter goes as <code>%22</code>, because dotnet itself breaks on it (MSB4177). Arguments dotnet refuses are one <code>FAIL</code> line and no other rung is started; <code>tf-verify-tests.sh</code> then exits 2.
+</li>
+<li>Chatur TF-034 (<code>ch_034</code>, <code>measure_rows</code>): since 14 Nov a control is a pill only when fully rounded, but the box around a text field was still a pill at 6 px, so Sign in and Register kept failing. The box around a text field is judged as the field is. And <code>measure-projects.py</code> said "0 rows move": it replays the grading step over records the old mockup check wrote, for the rows of the last verify only. A row with a screen now reads "not measured" when a script that measures screens differs, and the cell says how many of the project's rows the last verify covered.
+</li>
+<li>Chatur TF-035 = Lekhak TF-045 (<code>ch_035</code>): one waiting rule for the screen check and the mockup check, <code>waitLoaded</code> in <code>tf-login.mjs</code>. Loaded: no loading sign, half of the mockup's controls on the page, that count quiet for 300 ms. It waits up to <code>--render-wait</code>, once more while a loading sign shows. A screen still loading is "not measured" in the mockup check; the screen check grades it as it stands and says so.
+</li>
+<li>Chatur TF-036 = Sevak TF-039 (<code>ch_036</code>): which <code>look</code> mark a finding belongs to is one rule in <code>tf_looks.py</code>, by the order of the calls or the mark <code>--look</code> names. Rows logged together right after one mark: the first carries the time and the others name it. Two marks open and none named: not measured, with the reason. A wrong figure already recorded is marked with <code>tf-emit.sh --amend &lt;miss&gt; discovery_scope not-measured "&lt;why&gt;"</code>.
+</li>
+<li>Lekhak TF-040: nothing owed. Lekhak found both symptoms were its own app's; the mockup half is TF-045.
+</li>
+<li>TrStudio TF-001 (<code>ts_001</code>): the Mac boot matched "REQUIRES user authentication" in capitals only; macOS 27.2 prints it in small letters. The host checks moved to <code>tf-mac-host-check.sh</code>, which stops the boot before the driver starts and names the one-time <code>sudo</code> command, also when the driver's helper timed out enabling Automation Mode. The boot script shrank by 26 lines.
+</li>
+<li>TrStudio TF-002 (<code>ts_002</code>): a gradient is a fill. The mean of its colour stops is read on both sides.
+</li>
+<li>Not measured on any running app: the three mockup and screen rules above. <code>measure-projects.py</code> says so per project.
+</li>
+</ul>
+</li>
+</ul>
+<h2 id="v1-3-0-and-v1-3-1-since-v1-2-4"><a id="v130-and-v131-since-v124"></a>v1.3.0 and v1.3.1 (since v1.2.4)<a class="anchor-link" href="#v1-3-0-and-v1-3-1-since-v1-2-4">#</a></h2>
 <p>v1.2.4 is the tag at <code>4699d14</code>. What follows is in no published package yet and goes out as <strong>v1.3.0</strong>, not
 v1.2.5: besides the bug fixes it adds a feature, effort estimates in tokens with a new command, a new script and
 a new telemetry stream, so a minor version (owner, 2026-11-08).</p>
@@ -399,6 +521,158 @@ a new telemetry stream, so a minor version (owner, 2026-11-08).</p>
 <li><strong>Known bias, stated:</strong> a row's QA figure is one verify pass and one fix pass. On Sevak phase 3, the first reconciliation, verify ran 40 times over the phase's rows and its actual sits far above the estimate.
 </li>
 <li>Suite: <code>tests/estimate/run.sh</code> (19 cases: enough history, family fallback, no precedent, the refusals, the model, the reconciliation). DECISIONS.md 2026-11-08 says why estimates have their own stream.
+</li>
+</ul>
+</li>
+<li><strong>Ten faults of 14 Nov from three projects, and the failed Linux CI of <code>0c8158f</code> (2026-11-14, evening; deployed to Chatur, Sevak, TfLens, AppManager, AstroLyfe and TechieRag; not Lekhak, where a session was running, nor TrStudio).</strong> Each fault has a case in <code>tests/faults/run.sh</code> that fails on the scripts of the last commit and passes now, with a control half. Proved on fixtures; <code>scripts/measure-projects.py --base HEAD</code>: no row verdict, test or document finding moves in 13 projects; the browser-side scripts that changed need a running app and were not measured.
+<ul>
+<li>Lekhak TF-042 (<code>lk_042</code>): the check draws the app in the mockup's site theme; Lekhak's mockups say fluent-modern, the app runs minimal, so its buttons had a 6 px corner there. A button or link is now a pill only when fully rounded; every shape and colour finding prints both measured values and the site theme the app was drawn in. No model reads either page; the clause rules are fixed code rules.
+</li>
+<li>Chatur TF-030 / TF-027 reopened (<code>ch_030</code>, the Board's own shape): a box's controls inside another state (a mockup's open list) or <code>aria-hidden</code> are not counted when deciding trigger or picker. <code>ch_027</code> had drawn the popwrap without its open list.
+</li>
+<li>Chatur TF-029 = Sevak TF-037 (<code>ch_029</code>): <code>tf-build.sh</code> escapes extra arguments for cmd.exe (<code>^</code>) and quotes them for PowerShell and winrun; a shell that cuts one is reported, no other rung tried; a WSL rung on a tree the Windows side builds removes the restore files it wrote. Proved on this machine's real cmd.exe and powershell.exe.
+</li>
+<li>Chatur TF-031 (<code>ch_031</code>), Lekhak TF-041 (<code>lk_041</code>), Sevak TF-038 (<code>sv_038</code>): <code>tf-dropdowns.mjs</code> grades wrapped options in a list narrower than the window, opens menu-built pickers outside a menu bar, measures every native select (Lekhak's <code>cutSelects</code> rule), opens <code>aria-haspopup="dialog"</code> triggers and grades the pickers inside, names mockup pickers in another state that no click reached, and each screen's JSON and line say how many lists were opened.
+</li>
+<li>Lekhak TF-040 (<code>lk_040</code>): a screen failed on console errors alone is opened again and charged only the errors that come back (<code>console_once</code> keeps the rest); an EMPTY screen on a desktop head is measured once more. The cause on the head was not found; Chromium's console replay (Lekhak's guess) is not reproduced by stock Chromium. The mockup check's half of TF-040 is still open.
+</li>
+<li>Sevak TF-036 (<code>sv_036</code>): <code>miss_class</code> is replaced by a correction with a reason (SCHEMA §5.5.7); the amend check moved to <code>tf-amend.py</code>; <code>--open-miss</code>, the report and the miss list read the corrected class.
+</li>
+<li>Owner item 9 (<code>find_cost</code>; Lekhak TF-043, Chatur TF-032): the status gate (<code>tf-discovery-gate.py</code>, Stop hook check 6) names every miss of the closing command whose finding cost is "not measured" until the closing message says so. Chosen over an automatic mark: no script sees when an agent moves to the next problem.
+</li>
+<li>Owner item 10 (<code>verify_mark</code>; Chatur TF-033): <code>tf-verify-list.sh</code> marks a verify that skipped step 0; the emit records from that mark and ends it; a verify with no mark gets no run record. Its program moved to <code>tf-verify-emit.py</code>.
+</li>
+<li>Size limits held by moving code, not raising ceilings: theme and mockup helpers to <code>tf-theme.mjs</code>, the duplicate render wait to <code>tf-login.mjs</code>, the amend check and the verify emit program to their own files.
+</li>
+<li><strong>CI of <code>0c8158f</code></strong>: the Linux job's only real failure was <code>ch_010</code>. <code>dotnet run -p:TargetFramework=net&lt;N&gt;.0</code> restores for the project file's <code>net10.0</code> and then cannot build net&lt;N&gt;.0 (NETSDK1005), so the case passed only where the newest SDK is 10; the runner's is older. The case now writes the target into its copied project. FR-69, 72 to 77 and 85 failed with it because <code>tests/requirements</code> grades every line whose check names <code>tests/regression/run.sh</code> by one run of the whole regression suite. Skip lines in the regression and faults suites now read <code>skipped: &lt;case&gt; — needs &lt;what&gt;</code> and each suite ends with the count of skipped cases.
+</li>
+<li>Found while reproducing CI: <code>tests/requirements/run.sh</code> ran each check with the FR list still on its stdin, and the regression suite read it, so FR-27 to FR-72 were never graded or printed. Checks now get no stdin, and the runner fails when it reports fewer FR lines than the document has. <code>sv_005</code>'s fixture gets the start mark step 0 writes (it had none, which the verify's own mark of item 10 now notices); its assertion is unchanged.
+</li>
+</ul>
+</li>
+<li><strong>Ten faults of 13 Nov from five projects (2026-11-14; deployed to Chatur, Sevak, Lekhak, TfLens, AppManager, AstroLyfe and TechieRag).</strong> Each has a case in <code>tests/faults/run.sh</code> that fails on the scripts of the last commit and passes now, with a control half that shows a real finding is still reported. Proved on fixtures; <code>scripts/measure-projects.py --base HEAD</code>: no row verdict, test or document finding moves in 13 projects; the browser-side changes (parity, menus, dropdowns) need a running app and were not measured.
+<ul>
+<li><strong>Chatur TF-027</strong> (<code>ch_027</code>): a picker's own arrow counts as an icon on neither side. A trigger (a button, or a box with one) paired with the app's <code>[role=combobox]</code> or native select gives up its icons, as the app's arrow always did; a plain <code>&lt;span&gt;</code> with a chevron is still compared (<code>tf_046</code>); the date-box rule of Sevak TF-027 runs through the same lines (<code>pick</code> in the in-page signature). Held 32 Chatur rows. <code>sv_025</code> to <code>sv_032</code> pass unchanged beside it.
+</li>
+<li><strong>Chatur TF-026</strong> (<code>ch_026</code>): the menu walk notes the submenu row whose label the page shows outside the menus (the open project's name) and clicks it again after the rows, so later screens and seeds run on the project the walk found. <code>tf-menus.mjs</code>'s submenu path is one helper now (<code>toChild</code>).
+</li>
+<li><strong>Chatur TF-028</strong> (<code>ch_028</code>): run records gain <code>checks_provider</code> and <code>checks_model</code> (SCHEMA.md §2.5c), the provider and model the app under test called, read by the new <code>tf-checks-model.py</code> from the test settings and written by <code>tf-verify-emit.sh</code> and <code>tf-fix-close.sh</code>. Optional; never the key; TfLens reads them beside <code>model</code>.
+</li>
+<li><strong>TfLens TF-058</strong> (<code>tf_058</code>): the new <code>tf-dropdowns.mjs</code>, run by the screen check at every width, opens each <code>[role=combobox]</code> / <code>[aria-haspopup=listbox]</code> list once: an option cut short or a list outside the window is a visual finding. A native select is left out. Adds findings.
+</li>
+<li><strong>Sevak TF-033 to TF-035</strong> (filed here from the owner's report): <code>tf-log-miss.py</code> takes a miss's discovery window from the latest <code>tf-triage.sh look</code> mark (<code>sv_033</code>); a miss-fix carries every part of a fix recorded around chained verifies, not the first (<code>sv_034</code>; 26 Sevak records had 61 s of a 111-minute fix); <code>--amend</code> with a reason is a correction that replaces a set value or clears it with <code>none</code>, recorded on the stream and applied by <code>tf-metrics.sh</code> and <code>tf-misses-md.py</code> (<code>sv_035</code>, SCHEMA.md §5.5.7).
+</li>
+<li><strong>AstroLyfe TF-001</strong> (<code>as_001</code>; the file was started here): <code>tf-verify-tests.sh</code> writes the boot address into <code>tests/verify/testsettings.Local.json</code> as <code>Verify:BaseUrl</code> / <code>Verify:CdpUrl</code> for the run and puts the keys back after (<code>tf-verify-settings.py</code>); <code>BASE_URL</code> and <code>CDP_URL</code> stay set until v1.5. The test-users check also reads <code>docs/&lt;App&gt;-TestNUsageDoc.md</code>, a section running to the next heading of its level.
+</li>
+<li><strong>AppManager TF-031</strong> (<code>am_031</code>): <code>tf-verify-list.py</code> printed the guide's Password column; it prints <code>password: set|not set</code> now and keeps no value in <code>list.json</code>. <code>tests/faults/secrets/scan.py</code> runs every script in <code>.tfcore/utils</code> four ways against a project of fake secrets and fails on any that appears.
+</li>
+<li><strong>AppManager TF-032</strong> (<code>am_032</code>): <code>tf-brd-status.py</code> without <code>--phase</code> refreshes every phase whose checklist is newer than its BRD, the status gate's own test.
+</li>
+<li>Over-limit files took out what they added (<code>tf-emit.sh</code> 1832 → 1822 lines, <code>tf-menus.mjs</code>, <code>tf-mockup-parity.mjs</code>, <code>tf-verify-screens.mjs</code>); the ceilings were lowered.
+</li>
+</ul>
+</li>
+<li><strong>Sevak TF-031 and TF-032, TfLens TF-057 (2026-11-12, evening; deployed to Sevak, Chatur and TfLens only).</strong> Each has a case in <code>tests/faults/run.sh</code> that fails on the scripts of the last commit and passes now, with a control half that shows a real finding is still reported.
+<ul>
+<li><strong>TF-032</strong> (<code>sv_032</code>): <code>tf-mockup-parity.mjs</code> listed at most 200 anchors inside a box, so the rows that repeat a mockup sample row (same anchor, or the same with other numbers) past the 200th kept their icons on the box: Sevak's Assistant conversation with about 95 answers read "app carries an icon the mockup does not". The list is complete now; the rule is unchanged. It cannot meet TF-029's: that one decides which clauses compare the one element paired with the sample, this one which icons count on the boxes around.
+</li>
+<li><strong>TF-031</strong> (<code>sv_031</code>): a test tagged <code>@boot:&lt;kind&gt;</code> runs only on the run of <code>list-&lt;kind&gt;.json</code>, alone of its row, and the main run leaves every <code>@boot:</code> test out (<code>tf_boot_grep</code> in <code>tf-verify-around.sh</code>). Untagged, the other boot runs every test of the row as before and says so. No project carries the tag yet.
+</li>
+<li><strong>TF-057</strong> (<code>tf_057</code>): <code>tf-phase.sh end</code> inside a nested command gives the marker back to the outer command, its start unchanged, instead of deleting it. Ending the outer one, or a lone command, removes it.
+</li>
+</ul>
+</li>
+<li><strong>Sevak TF-026 to TF-030 and the set-up rule (2026-11-12; deployed to Sevak, Chatur and TrStudio only).</strong> Each has a case in <code>tests/faults/run.sh</code> that fails on the scripts of the last commit and passes now.
+<ul>
+<li><strong>TF-028</strong> (<code>sv_028</code>): <code>tf-mockup-parity.mjs</code> no longer counts an icon nobody sees, one with no box at all (<code>hidden</code>, <code>display:none</code> or under one), as an icon of the boxes around it, on either side. Sevak keeps its other tab panels mounted and hidden. On the mockups of all projects this takes 75 hidden icons out of the count (closed dropdown menus, the other theme's toggle icon, hidden empty states and alerts).
+</li>
+<li><strong>TF-029</strong> (<code>sv_029</code>): an anchor inside a mockup sample box (<code>data-tf-sample</code>) that shows another value than the sample is not compared by colour or badge; with the same value it still is. Before, only the box's unanchored children were spared.
+</li>
+<li><strong>TF-027</strong> (<code>sv_027</code>): a native date, time, month or week box in the mockup is not compared by its icon, and the icons the app draws at its place (a picker's calendar) are no box's icon, as TF-025 did for a select.
+</li>
+<li><strong>TF-030</strong> (<code>sv_030</code>): <code>tf-login.mjs openFresh</code> makes the hop away a second time, to a route no page answers, when the first one leaves the address on the screen or every one of its controls in place: the screen the app's root opens can now be measured at its second width.
+</li>
+<li><strong>TF-026</strong> (<code>sv_026</code>): a row whose checklist entry says <code>needs-boot: relaunch</code> (or <code>install</code>) is listed by <code>tf-verify-list.py</code> under "Rows on another boot", with a list file and the line that runs and merges it. While the browser tests run, <code>tf-verify-tests.sh</code> restores the desktop head's window whenever it is minimized (<code>tf-login.mjs keepDrawing</code>), and it does not build the unit tests while a desktop head is up; <code>verify-phase.md</code> runs them before the boot and merges them.
+</li>
+<li><strong>Set-up tests (owner, 2026-11-11 19:07)</strong> (<code>setup_first</code>): a test tagged <code>@setup</code> runs first in every phase verify, is graded against no row and is not listed as "no row id". New file <code>.tfcore/utils/tf-verify-around.sh</code>; <code>measure-projects.py</code> no longer counts such a test as left out.
+</li>
+<li><code>tf-mockup-parity.mjs</code> and <code>tf-verify-tests.sh</code> took out as many lines as they gained (size rule).
+</li>
+</ul>
+</li>
+<li><strong>The per-fix routine runs the portability scan and the installer test on every fix (owner, 2026-11-11).</strong> Not only before a release: main went red on 10 Nov because a fix skipped both. <code>WorkFlow-Context.md</code> §7 item 4, the Release Guide and the header of <code>tests/regression/run.sh</code> say so.
+</li>
+<li><strong>Code review of 2026-11-10: its faults fixed, a size rule, and a table of what a change does to every project (2026-11-11, after the v1.3.0 tag; deployed to Sevak and Chatur that evening, nowhere else).</strong> <code>docs/TechieFlow-Code-Review-2026-11-10.md</code> is the review.
+<ul>
+<li><strong>The Validate workflow was red on main since <code>d12f51c</code> (run 42866216408).</strong> Two causes, both from the 10 Nov change that makes the updater keep other packages' <code>.codex</code> files. The install test's stand-in for the retired adapter's <code>config.toml</code> did not name TechieFlow, so the updater now kept it and "the retired adapter is removed by both routes" failed. And the new case <code>codex_keep_empty</code> put <code>mktemp</code> and <code>mkdir -p</code> on one line, which the portability rule reads as GNU <code>mktemp -p</code>; that one finding failed the validator, the portability step and, because <code>tests/portability/run.sh</code> is one of <code>tests/*/run.sh</code>, both every-suite steps on both jobs. Fixed in <code>scripts/test-install.mjs</code> (the fixture) and <code>tests/regression/run.sh</code> (the line).
+</li>
+<li><strong>Faults found by reading, each with a case in the new <code>tests/faults/run.sh</code> that fails on the old script.</strong> <code>guard-status.sh</code> refused any python or node command naming <code>PROJECT-STATUS.md</code>, a read included, and missed a one-liner with a <code>;</code> before the path; it now refuses those only when they write (<code>status_read</code>). <code>tf-emit.sh</code>, <code>tf-test-users-check.py</code> and <code>tf-register-test-users.mjs</code> used a command marker of any age; they now ignore one older than 24 hours, as <code>tf-phase.sh</code> says (<code>marker_age</code>). <code>tf-emit.sh</code> reads <code>TF_PROJECT_DIR</code> (<code>emit_root</code>) and <code>TF_YOLO_TTL_HOURS</code> (<code>yolo_ttl</code>). <code>tf-doc-check.py</code> reads a checklist row whose id is in backticks (<code>backtick_row</code>). <code>tf-build-list.py</code> no longer hands an <code>Owner-UAT</code> row to a builder (<code>owner_uat</code>). Seven scripts read <code>appPhase: "2"</code> as phase 1 (<code>quoted_phase</code>). <code>tf-assets.sh</code> takes the sign-in from the test settings as the screen check does (<code>assets_login</code>).
+</li>
+<li><strong><code>handoff-phase.md</code> told the model to write what <code>tf-doc-check.py</code> fails</strong> (<code>handoff_prose</code>): four usage-guide sections the template does not have, one bare next-command line, seven feedback fields of eight, a Summary with no blocking count. It now names the template's sections and points at the scripts that print the rest. It and <code>productguide.md</code> start the command marker like every other command.
+</li>
+<li><strong>Sevak TF-025.</strong> A select (<code>&lt;select&gt;</code> or <code>role="combobox"</code>) is no longer compared by its icon, and the chevron inside one is no icon of the boxes around it, the way TF-023 treats a checkbox. Case <code>sv_025</code>.
+</li>
+<li><strong>Not reproduced as faults, code left alone:</strong> the fix close writing <code>Needs re-verify</code> for a held Blocked row (the miss vocabulary has no Blocked value and the miss stays open either way); the phone-height threshold, 600 px in the screen check and 700 in the mockup check (no project measures at a width between).
+</li>
+<li><strong>New: <code>scripts/measure-projects.py</code>.</strong> Before a deploy or release it runs the old and the new scripts over a copy of every project's documents, spec files and saved verify records and prints per project the rows whose verdict moves, the tests a phase verify stops running, and the findings that appear or go. Read only. Project folders come from <code>~/.techieflow/project-roots.txt</code>. The maintenance contract asks for its table in every fix reply (<code>WorkFlow-Context.md</code> §7, 4b).
+</li>
+<li><strong>New: the size rule</strong> (<code>tests/mirror/size-check.py</code>, ceilings in <code>size-ceilings.txt</code>): 600 lines and 40,000 bytes a script, 30 lines a python or node block inside bash, 1,500 lines a test file. A file already over is listed with its size and may not grow. Nine scripts, 27 files with long blocks and the regression file are listed; nothing had to shrink.
+</li>
+<li><strong>Cuts that change no result.</strong> Defect history out of the body comments of the six check scripts (the headers and docstrings print as help and were left). Unused: two imports each in <code>tf-mockup-parity.mjs</code> and <code>tf-verify-screens.mjs</code>, <code>tests_ran</code> in the verdict, <code>glob</code> in <code>tf-status-facts.py</code>. Thirteen flags no task, test or project passes: <code>tf-verify-boot.sh --probe-path</code> and <code>adopt --url</code>/<code>--log</code>; <code>tf-goal.sh --default-wait-min</code>, <code>--probe-max-hours</code>, <code>--stall-min</code>; <code>tf-mockup-parity.mjs --max-findings</code>, <code>--thin-ratio</code>; <code>tf-assets.sh --min-bytes</code>; <code>tf-perf.sh --warmup</code>; <code>tf-status-evidence.sh --no-build</code>; <code>tf-verify-emit.sh --mode</code>. Kept: <code>tf-verify-boot.sh --config</code> (TfLens's documents use it), <code>tf-assets.sh --include-external</code> (the script's own output names it), <code>tf-routing.sh</code> (the README and the Routing Guide name it), and the two mockup marks of 10 Nov.
+</li>
+</ul>
+</li>
+<li><strong>Chatur TF-023, TF-024 and TF-025 (2026-11-10, third run).</strong>
+<ul>
+<li><code>tf-menus.mjs</code> (TF-023): a way in that "opened its submenu" stands for the rows of that submenu, so a screen opened by one of them is reached, and the line names the whole path. Start was UNREACHABLE and six rows were held: the mockup links "Recent projects ▸" and the app opens Start from that row's last child. Case <code>ch_023</code>, from the click records in the entry.
+</li>
+<li><code>tf-menus.mjs</code> (TF-025): a one-of choice the walk moved is chosen back. When a menu opens with exactly one ticked item that is not a checkbox and a click on another item took effect, the item ticked at the start is chosen again at the end (<code>put_back</code> in <code>screens.json</code>). The walk had left Chatur's fixture on the last branch it clicked. Case <code>ch_025</code>, whose app reports every checkout to its server. A one-of choice inside a submenu is not put back yet.
+</li>
+<li><code>tf-build.sh</code> (TF-024): on WSL a WSL-side rung that fails with a Razor (RZ) error shuts the build servers down and runs once more before it reports; the PASS or FAIL line says it did. C# errors alone are reported at once. Case <code>ch_024</code>, with a stand-in dotnet; the real stale server was not reproduced.
+</li>
+<li><code>tf-login.mjs</code> (<code>lk_037b</code>, the real cause): the case failed again in this run's first full regression, so the cause given in the second run, a one-second wait margin, was wrong. A screen counted as arrived as soon as one control it had not seen before was attached, a control every screen shares included. A page drawn late by an earlier move then passed for the next screen, and every screen was read one page behind. Arrival now needs a new control and at least half of the screen's own controls; when the wait runs out, a first view that draws fewer than half still counts if one new control is there. Case <code>lk_037d</code> gives the wrong "PASS, compared 1 of the app's 2 controls" on the script before the fix. <code>lk_037</code> also lets the stand-in app finish drawing between its two tool runs. Five runs in a row pass. A sparse first view on a desktop head now takes the whole wait (5 s) before it is read.
+</li>
+<li>Misses <code>MISS-TechieFlow-20261110-16</code> to <code>-19</code>, the last for that wrong diagnosis. Deployed to Chatur and Sevak.
+</li>
+</ul>
+</li>
+<li><strong>Every open feedback entry, and five faults of the framework's own (2026-11-10, second run).</strong> Found first: 19 projects carry <code>.tfcore/</code>, 9 have a TechieFlow feedback file, and 5 entries were open (Sevak TF-017, TF-018, TF-019, TF-022 and a day-one project's TF-001). Five Chatur entries and TechieRag TF-009 read open to the owner and were not: each was fixed, in the framework and in the project's own <code>.tfcore/</code>; the entry's own <code>Status: open</code> line had never been changed.
+<ul>
+<li><code>tf-verify-verdict.py</code> (Sevak TF-017): a <code>Blocked</code> row keeps its Status, its % and its reason whatever the run found. The finding is appended after the reason, no gate record or miss is written, and a second run replaces the appended finding, so the Remark does not grow. Case <code>sv_017</code>.
+</li>
+<li><code>tf-theme.mjs</code>, <code>tf-verify-screens.mjs</code>, <code>tf-mockup-parity.mjs</code>, <code>mockups.md</code> (Sevak TF-018): a mockup control that a later phase builds carries <code>data-tf-phase="&lt;n&gt;"</code>, on it or on a box around it. Both checks read it as another state while the phase graded is lower than n, and as nothing from phase n on. The phase comes from <code>--phase</code>, the list, or <code>appPhase</code>. Case <code>sv_018</code>.
+</li>
+<li><code>tf-verify-screens.mjs</code>, <code>mockups.md</code> (Sevak TF-019): a control the mockup marks <code>data-tf-overlay</code> (an edge grab handle, a floating button) is left out of the overlap check. Case <code>sv_019</code>.
+</li>
+<li><code>tf-verify-boot.sh</code> (Sevak TF-022): another Windows head counts only while a process its boot record names is running under the same program name (one <code>tasklist.exe</code> call). A record whose app is gone is marked stopped, and the line names the ports it counted. New <code>heads [--port N]</code> prints the count. On Sevak's real records: 10 → 0, one of them a process id that now belongs to a browser. Case <code>sv_022</code>.
+</li>
+<li><code>SCHEMA.md</code> (a day-one project's TF-001): the run record's <code>mode</code> row names <code>stage1</code>, <code>stage2</code>, <code>launch</code> and <code>reconcile</code> beside <code>build</code> and <code>fix</code>. Case <code>md_001</code> reads every task for a mode the row does not name.
+</li>
+<li><code>tf_feedback.py</code>: an entry that is fixed or closed while its own Status line still says open is named by <code>tf-feedback.sh &lt;App&gt;</code>, and no feedback file kept here may hold one. Case <code>status_stale</code>. The five Chatur lines were corrected in Chatur's file and here.
+</li>
+<li><code>update-framework.sh</code>, <code>scripts/install.mjs</code>: the retired Codex adapter is removed file by file: its rules file, a config or hooks file that names TechieFlow, an agent wrapper whose description begins "TechieFlow". Anything else under <code>.codex/</code> stays; the folder goes only when empty. The whole folder used to go, and with it the two agent files the TechieRag and TrBlazeUI packages install (Sevak, Chatur, TechieBlog and Lekhak hold them). Case <code>codex_keep</code> runs both routes for real.
+</li>
+<li><code>tf-verify-tests.sh</code>, <code>tf-verify-verdict.py</code>: a phase verify lists every test whose title carries no row id before it runs, prints each as <code>NOT RUN (no row id) &lt;file&gt; — "&lt;title&gt;"</code> under a FINDING line, keeps them in <code>tests.json</code> (<code>unnumbered_not_run</code>, carried through <code>--merge</code>), and the verdict repeats them under its table. On Sevak's tree: 3 of 194 tests. Cases <code>sv_021f</code> and <code>sv_021g</code>. One more Playwright call (<code>--list</code>), 14 s on Sevak.
+</li>
+<li><code>tf-login.mjs</code> (the cause of <code>lk_035a</code>'s one failure): a page load cut off by a change of the machine's network (<code>net::ERR_NETWORK_CHANGED</code>) is tried again, three tries in all; any other failure is reported at once. Case <code>lk_035c</code>, on a stand-in page, with no network.
+</li>
+<li><code>tf-mockup-parity.mjs</code> (the cause of <code>lk_037b</code>'s one failure): when a desktop app had not moved to the screen within the wait, the page still on view was compared and passed on the shared top bar. It is now NOT-MEASURED with the reason. <code>--render-wait &lt;ms&gt;</code> is accepted, as the screen check takes it. Case <code>lk_037c</code> (9 s late against a 5 s wait) gives the wrong PASS on the script before the fix; <code>lk_037a</code> and <code>lk_037b</code> now wait 20 s for a page that draws 4 s late, where the margin was 1 s.
+</li>
+<li><code>tf-goal.sh</code>, <code>tests/goal/run.sh</code>: a goal run pins <code>CLAUDE_PROJECT_DIR</code> and <code>TF_PROJECT_DIR</code> to the app for everything it starts. Started from inside a TechieFlow session, the goal suite's stand-in harness had written a sentinel into the framework's own <code>.tfcore/.session/</code>, removed the session's YOLO flag and rewritten <code>.opencode/opencode.jsonc</code>, and three checks failed. The suite also starts without the session's variables and compares that folder before and after (check 37). Case <code>goal_guard</code>.
+</li>
+<li>Fifteen misses, <code>MISS-TechieFlow-20261110-01</code> to <code>-15</code>, the last for the morning run leaving out its own misses, run record and briefing refresh. Deployed to Sevak only.
+</li>
+</ul>
+</li>
+<li><strong>Sevak TF-020, TF-021, TF-023 and TF-024 (2026-11-10): three checks that failed rows for no fault of the app.</strong>
+<ul>
+<li><code>tf-mockup-parity.mjs</code> (TF-023): a checkbox, radio or switch is no longer compared by its fill, its tick or its pill shape. Chromium paints a native checked box itself, so it read "no fill, no icon" beside a library's <code>role="checkbox"</code> button holding an svg tick: an icon and a colour finding on Sevak's Import at both widths and themes, nine rows held at Needs re-verify. The icon, colour and badge clauses are not applicable to a toggle, and what is drawn inside one is no icon or badge of the box around it. The checked state is not compared, because the tick follows the app's data.
+</li>
+<li><code>tf-verify-list.py</code>, <code>tf-verify-tests.sh</code>, <code>verify-phase.md</code> (TF-021): <code>list.json</code> names the phases that have a checklist. On a project with several, scope <code>ui</code>, <code>functional</code> or <code>all</code> keeps only the browser tests carrying the graded phase's row ids, as a list of ids already did, and prints the spec files that ran. <code>--all-specs</code> still runs everything, and a project with one checklist is unchanged. <code>--phase all</code> now boots once per phase (steps 1 and 3 to 7 per phase) instead of sharing one boot. On Sevak's files, read only: phase 4's 80 ids keep 47 tests under <code>tests/verify/p4</code> and none of the 145 under <code>p1</code> to <code>p3</code>.
+</li>
+<li><code>tf-verify-screens.mjs</code> (TF-020, TF-024): a control inside a box with <code>display: none</code> is not visible. It was graded "visible, zero width" because only the control's own style was read. <strong>Not changed:</strong> a control the app hides where its mockup shows it is still not a finding of this check, whether the control or a box around it is hidden.
+</li>
+<li>Cases <code>sv_021</code> (5 checks, 3 fail on the scripts before the fix), <code>sv_023</code> (2 checks, 1 fails) and <code>sv_024</code> (2 checks, both fail). Not measured on the other projects' running apps: none was booted.
 </li>
 </ul>
 </li>

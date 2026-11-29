@@ -4,7 +4,7 @@
 # --- not shell: the word sits inside embedded Python or JavaScript
 # guard-build.sh's Python looks for `setsid` in the command it is judging; it does not run it.
 setsid .tfcore/hooks/guard-build.sh re.search(r"\b(nohup|setsid|disown)\b", bare)
-setsid .tfcore/hooks/guard-build.sh "nohup / setsid / a trailing &"
+setsid .tfcore/hooks/guard-build.sh 'nohup / setsid / a trailing &'
 # Python regexes naming the SQL verb TRUNCATE and the truncate command they block; not calls.
 gnu-only-tool .tfcore/hooks/guard-db.sh WRITE_VERBS = r"\b(insert|update|delete|create|alter|drop|truncate|
 gnu-only-tool .tfcore/hooks/guard-metrics.sh r"|(\b(truncate|dd)\b[^|;&]*" + STREAM + r")",
