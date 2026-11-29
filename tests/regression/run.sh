@@ -815,10 +815,9 @@ EOF
   local rc; ( cd "$p/src/deep" && PATH="$d/bin:$PATH" bash -c "source '$d/home/.bashrc'; tfyolo -c" >/dev/null 2>&1 ); rc=$?
   local seen; seen="$(tr '\n' ' ' < "$d/seen" 2>/dev/null)"
   local after=bad; [[ ! -f "$p/.tfcore/.session/yolo.json" ]] && cmp -s "$p/.opencode/opencode.jsonc" "$d/oc.before" && after=restored
-  # outside any project: a fresh folder under the system's temp, not inside this repository
-  local aw; aw="$(mktemp -d 2>/dev/null || echo /tmp)"
-  local away; ( cd "$aw" && PATH="$d/bin:$PATH" bash -c "source '$d/home/.bashrc'; tfyolo" >/dev/null 2>&1 ); away=$?
-  [[ "$aw" != /tmp ]] && rmdir "$aw" 2>/dev/null
+  # outside any project: the root folder, which no project is above, and nothing is created
+  # outside this repository (owner, 2026-11-29: the temp folder this used was one)
+  local away; ( cd / && PATH="$d/bin:$PATH" bash -c "source '$d/home/.bashrc'; tfyolo" >/dev/null 2>&1 ); away=$?
   TF_HOME="$d/home" bash "$UTILS/tf-yolo-alias.sh" remove >/dev/null
   local left; left="$(grep -c 'tfyolo' "$d/home/.bashrc")"
   [[ "$seen" == "args=--permission-mode bypassPermissions -c cwd=$p yolo=on opencode=never-asks " && $rc -eq 7 ]] \

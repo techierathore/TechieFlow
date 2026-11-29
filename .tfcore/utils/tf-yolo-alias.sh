@@ -14,6 +14,8 @@
 # to it reaches the profile by running install again. Profiles: ~/.zshrc when the login shell is zsh
 # or the file exists (macOS), ~/.bashrc when the login shell is bash or the file exists (WSL, Linux).
 # A new terminal picks it up; an open one needs `source ~/.bashrc` (or ~/.zshrc). Exit 0; 2 bad use.
+# The block also puts ~/.opencode/bin on PATH when it exists, so `opencode --auto` answers (2026-11-29).
+# TF_PROFILE=<file> writes that one profile only; setup-machine.sh at the framework root sets it.
 
 set -u
 BEGIN="# >>> TechieFlow tfyolo >>>"
@@ -36,11 +38,16 @@ tfyolo() {
   bash "$_tf_d/.tfcore/utils/tf-yolo-start.sh" "$@"
   _tf_rc=$?; unset _tf_d; return $_tf_rc
 }
+# OpenCode's own folder ahead of the rest, so `opencode --auto` is the native build (on WSL the
+# Windows npm shim wins otherwise). Only when the folder exists and is not on PATH already.
+case ":$PATH:" in *":$HOME/.opencode/bin:"*) ;; *) [ -d "$HOME/.opencode/bin" ] && PATH="$HOME/.opencode/bin:$PATH" ;; esac
 # <<< TechieFlow tfyolo <<<
 FN
 }
 
 profiles() {
+  # setup-machine.sh names the one profile for this machine's shell (2026-11-29)
+  if [[ -n "${TF_PROFILE:-}" ]]; then echo "$TF_PROFILE"; return 0; fi
   local sh; sh="$(basename "${SHELL:-}")"
   [[ "$sh" == zsh || -f "$HOME_DIR/.zshrc" ]] && echo "$HOME_DIR/.zshrc"
   [[ "$sh" == bash || -f "$HOME_DIR/.bashrc" ]] && echo "$HOME_DIR/.bashrc"
@@ -66,7 +73,7 @@ case "${1:-status}" in
     done < <(profiles)
     ;;
   remove)
-    for p in "$HOME_DIR/.bashrc" "$HOME_DIR/.zshrc"; do
+    for p in "$HOME_DIR/.bashrc" "$HOME_DIR/.zshrc" "$HOME_DIR/.bash_profile"; do
       [[ -f "$p" ]] && grep -qxF "$BEGIN" "$p" || continue
       tmp="$p.tftmp.$$"; strip "$p" > "$tmp"; cat "$tmp" > "$p"; rm -f "$tmp"
       echo "tfyolo: removed from $p"
@@ -74,7 +81,7 @@ case "${1:-status}" in
     ;;
   status)
     found=0
-    for p in "$HOME_DIR/.bashrc" "$HOME_DIR/.zshrc"; do
+    for p in "$HOME_DIR/.bashrc" "$HOME_DIR/.zshrc" "$HOME_DIR/.bash_profile"; do
       [[ -f "$p" ]] && grep -qxF "$BEGIN" "$p" && { echo "tfyolo: in $p"; found=1; }
     done
     [[ $found -eq 1 ]] || echo "tfyolo: not installed (bash .tfcore/utils/tf-yolo-alias.sh install)"

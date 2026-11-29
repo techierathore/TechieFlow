@@ -161,7 +161,9 @@ sv_061() {
   local d="$SCRATCH/sv061" out me run w1 r1 w2 r2 a b c
   rm -rf "$d"; mkdir -p "$d"
   out="$(cd "$d" && bash "$UTILS/tf-long.sh" start unit -- bash -c 'echo building; sleep 4; echo "PASS  tested on wsl — 2,778 passed"; exit 0' 2>&1)"
-  me="$(ps -o sid= -p $$ | tr -d ' ')"; run="$(ps -o sid= -p "$(cat "$d/tests/.artifacts/long/unit/pid" 2>/dev/null)" 2>/dev/null | tr -d ' ')"
+  # the session id through python: `ps -o sid=` is procps only, and macOS's ps prints its keyword list instead (2026-11-29)
+  sid() { python3 -c 'import os,sys; print(os.getsid(int(sys.argv[1])))' "$1" 2>/dev/null; }
+  me="$(sid $$)"; run="$(sid "$(cat "$d/tests/.artifacts/long/unit/pid" 2>/dev/null)")"
   w1="$(cd "$d" && bash "$UTILS/tf-long.sh" wait unit --max 1 2>&1)"; r1=$?
   w2="$(cd "$d" && bash "$UTILS/tf-long.sh" wait unit 2>&1)"; r2=$?
   [[ "$out" == STARTED* && -n "$run" && "$run" != "$me" && $r1 -eq 3 && "$w1" == RUNNING* && $r2 -eq 0 ]] && grep -q '^DONE unit exit 0' <<<"$w2" && grep -q '^PASS  tested on wsl' <<<"$w2" \

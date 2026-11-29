@@ -197,11 +197,16 @@ for f in "$ROOT/scaffold-brownfield.sh" "$ROOT/scaffold-greenfield.sh" "$ROOT/up
   fi
 done
 [[ $paths -eq 0 ]] && ok "FR-42: no delivery script carries a Codex code path"
-for leftover in "$ROOT/.codex" "$ROOT/.agents" "$ROOT/WORKFLOW.html" \
+for leftover in "$ROOT/.codex" "$ROOT/.agents" \
                 "$ROOT/.tfcore/hooks/codex-adapter.py" "$ROOT/.tfcore/utils/tf-codex-bind.py"; do
   [[ -e "$leftover" ]] && bad "FR-42: $(basename "$leftover") is still on disk"
 done
-[[ ! -e "$ROOT/.codex" && ! -e "$ROOT/WORKFLOW.html" ]] && ok "FR-42/FR-62: .codex/, .agents/ and WORKFLOW.html are gone from the framework"
+[[ ! -e "$ROOT/.codex" && ! -e "$ROOT/.agents" ]] && ok "FR-42: .codex/ and .agents/ are gone from the framework"
+# WORKFLOW.html came back on 2026-11-29 (owner), but only as the page scripts/workflow-page.mjs builds
+# from the command files; the hand-written one removed on 2026-09-07 must not return.
+if [[ ! -e "$ROOT/WORKFLOW.html" ]] || grep -q 'Built by scripts/workflow-page.mjs' "$ROOT/WORKFLOW.html"; then
+  ok "FR-62: WORKFLOW.html, when present, is the page built from the command files"
+else bad "FR-62: WORKFLOW.html is not the built page (rebuild it: node scripts/workflow-page.mjs)"; fi
 
 # 6. size limits: 600 lines and 40,000 bytes a script, 30 lines a python or node block inside
 #    bash, 1,500 lines a test file. A file already over is listed with its size and may not grow.

@@ -129,6 +129,8 @@ Replace the placeholders with the package owner's values. The token is stored on
 
 **Run this once per Mac.** The native equivalent of §0: everything the agents need to build, run, and *see* your apps on macOS. There is no `winrun` bridge to install — `dotnet`, Playwright, and Appium all run natively — but the machine still needs its toolchain once.
 
+**First, on any new machine (Mac, WSL or Linux):** run `/path/to/TechieFlow/setup-machine.sh` once. It puts `tfyolo` and the OpenCode folder (for `opencode --auto`) into your login shell's profile (`~/.zshrc` for zsh, `~/.bash_profile` for bash on a Mac, `~/.bashrc` on WSL and Linux), inside one marked block that a second run replaces, and prints one line for each of node, dotnet, claude and opencode saying whether it is there and how to get it if not. It installs nothing and changes nothing else.
+
 ```bash
 # 1. Xcode Command Line Tools — provides git AND python3 (the framework's
 #    guard-status/guard-verify hooks silently fail open without python3)

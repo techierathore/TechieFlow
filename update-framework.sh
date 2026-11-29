@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# Run under bash, whichever shell started this file (owner, 2026-11-29). On a Mac the owner's shell
+# is zsh: `zsh <this file>` has no BASH_SOURCE, so the template folder came out wrong and the run
+# stopped with a misleading message; `sh <this file>` is bash in POSIX mode, which refuses the
+# process substitutions below. Both now restart the file under bash. Sourcing it is refused.
+if [ -n "${ZSH_VERSION:-}" ]; then
+  case "${ZSH_EVAL_CONTEXT:-}" in *:file*) echo "Run this script, do not source it: bash $0" >&2; return 2 ;; esac
+fi
+if [ -z "${BASH_VERSION:-}" ] || case ":${SHELLOPTS:-}:" in *:posix:*) true ;; *) false ;; esac; then
+  exec /usr/bin/env bash "$0" "$@"
+fi
 # update-framework.sh — Refresh the TechieFlow v4 framework in an ALREADY-SCAFFOLDED
 # project, without touching any of your work product.
 #
@@ -110,7 +120,9 @@ done
 TARGET="${TARGET:-$PWD}"
 TARGET="$(tf_realpath "$TARGET")"
 
-if [[ "$TARGET" == "$TEMPLATE" || "$TARGET" == "$TEMPLATE"/* ]]; then
+# A throw-away project under the template's own tests/.artifacts/ (ignored, swept) is allowed:
+# the tests run all three scripts there, as the owner types them (2026-11-29).
+if [[ ( "$TARGET" == "$TEMPLATE" || "$TARGET" == "$TEMPLATE"/* ) && "$TARGET" != "$TEMPLATE"/tests/.artifacts/* ]]; then
   echo "Refusing to update the reference template itself." >&2
   exit 1
 fi
@@ -777,20 +789,10 @@ for f in trblazeui.md techierag.md; do
 done
 
 # --------------------------------------------------------------------------
-# 4. WORKFLOW.html — DROPPED 2026-09-07. It was a second full description of the
-# process, revised last before the reset, and it still taught commands that no
-# longer exist. What it said is now in the framework's README and in the documents
-# under docs/. A project keeps no copy, because a stale copy is worse than none.
-# --------------------------------------------------------------------------
-if [[ -f WORKFLOW.html ]]; then
-  if [[ $DRY_RUN -eq 1 ]]; then
-    echo "  WOULD remove WORKFLOW.html — superseded by the README and docs/"
-  else
-    rm -f WORKFLOW.html
-    echo "  removed WORKFLOW.html — superseded by the README and docs/"
-  fi
-fi
-
+# 4. WORKFLOW.html — never removed (owner, 2026-11-29). It was dropped on 2026-09-07 as a
+# hand-written second description that went stale. It is back at the framework's root as a page
+# that scripts/workflow-page.mjs builds from the command files, and a project's own copy,
+# if it has one, is the owner's: the updater leaves it where it is.
 # --------------------------------------------------------------------------
 # 5. NuGet persona shims — LEGACY RESCUE ONLY, never an overwrite.
 #    Written when both libraries deployed their Claude persona to .claude/<lib>.md,

@@ -36,6 +36,13 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const installer = join(root, "scripts", "install.mjs");
 const keepSandbox = process.argv.includes("--keep");
+// The sandbox must be outside this repository (2026-11-29): `npm install` in a folder with no
+// package.json walks up to the nearest one, so a sandbox under this repository (TMPDIR pointed into
+// tests/.artifacts/) installed the tarball into the framework's own package.json and node_modules/.
+if (resolve(tmpdir()) === root || resolve(tmpdir()).startsWith(root + (process.platform === "win32" ? "\\" : "/"))) {
+  console.error(`test-install: the temporary folder ${tmpdir()} is inside this repository, where npm would install into the framework's own package.json. Run it with TMPDIR outside the repository.`);
+  process.exit(2);
+}
 const sandbox = mkdtempSync(join(tmpdir(), "techieflow-install-"));
 const failures = [];
 const notes = [];
@@ -191,8 +198,8 @@ function perturbInstalledProject(dir) {
   writeFileSync(join(dir, ".claude", "commands", "trblazeui.md"), "# NuGet persona v2\n");
   rmSync(join(dir, ".claude", "commands", "TechieFlow", "tasks", "verify-phase.md"));
   writeFileSync(join(dir, ".claude", "commands", "TechieFlow", "tasks", "old.md"), "stale mirror file\n");
-  // What a project scaffolded before 2026-09-07 still carries. Both routes must remove it:
-  // the Codex adapter was retired (D-14, FR-42) and WORKFLOW.html was dropped.
+  // What a project scaffolded before 2026-09-07 still carries. Both routes must remove the Codex
+  // adapter (D-14, FR-42) and keep WORKFLOW.html (back since 2026-11-29).
   mkdirSync(join(dir, ".codex", "rules"), { recursive: true });
   writeFileSync(join(dir, ".codex", "config.toml"), "# TechieFlow adapter (retired)\n");
   writeFileSync(join(dir, ".codex", "rules", "techieflow.rules"), "retired\n");
@@ -232,7 +239,9 @@ function stageCleanTemplate() {
   run("tar", ["-xzf", tarball, "-C", template, "--strip-components=1"]);
   for (const script of ["scaffold-brownfield.sh", "scaffold-greenfield.sh", "update-framework.sh"]) {
     copyFileSync(join(root, script), join(template, script));
-    chmodSync(join(template, script), 0o755);
+    // the repository's own mode, never a fresh 0o755: forcing it hid that the two scaffold scripts
+    // were not executable, so `/path/to/scaffold-greenfield.sh` failed on the owner's Mac (2026-11-29)
+    chmodSync(join(template, script), statSync(join(root, script)).mode & 0o777);
   }
   return { template, tarball };
 }
@@ -348,11 +357,13 @@ try {
   shell(join(template, "update-framework.sh"), [updateShell]);
   node([installer, "update", `--target=${updateNpm}`]);
   check("update: installer result equals update-framework.sh result", () => assertSameTree(updateShell, updateNpm));
-  check("update: the retired Codex adapter and WORKFLOW.html are removed by both routes", () => {
+  check("update: the retired Codex adapter is removed and WORKFLOW.html kept by both routes", () => {
     for (const dir of [updateShell, updateNpm]) {
-      for (const path of [".codex", ".agents/skills", "WORKFLOW.html"]) {
+      for (const path of [".codex", ".agents/skills"]) {
         assert(!existsSync(join(dir, path)), `${path} survived the update in ${basename(dir)}`);
       }
+      // the page is back (owner, 2026-11-29): an update never deletes it
+      assert(existsSync(join(dir, "WORKFLOW.html")), `WORKFLOW.html was deleted by the update in ${basename(dir)}`);
     }
   });
 
@@ -459,7 +470,7 @@ try {
   });
   check("uninstall --force removes the framework and keeps the project", () => {
     node([installer, "uninstall", "--force", `--target=${uninstallDir}`]);
-    for (const path of [".tfcore", ".claude/commands/TechieFlow", ".claude/commands/generate-html.md", ".claude/settings.json", ".opencode", ".codex", ".agents", "WORKFLOW.html", "opencode.jsonc", ".tf-scaffold-note.txt", ".git/hooks/pre-commit"]) {
+    for (const path of [".tfcore", ".claude/commands/TechieFlow", ".claude/commands/generate-html.md", ".claude/settings.json", ".opencode", ".codex", ".agents", "opencode.jsonc", ".tf-scaffold-note.txt", ".git/hooks/pre-commit"]) {
       assert(!existsSync(join(uninstallDir, path)), `${path} still present after uninstall`);
     }
     for (const path of ["docs/notes.md", "docs/metrics/runs.jsonl", "docs/metrics/README.md", "src/App/App.csproj", ".claude/trblazeui.md", ".claude/commands/trblazeui.md", ".gitattributes"]) {

@@ -227,7 +227,10 @@ function tidyDependencyInstall() {
 }
 
 function ensureSafeTarget() {
-  if (target === sourceRoot || target.startsWith(`${sourceRoot}${sep}`)) throw new Error("Refusing to install into the framework itself. Pass --target=<your project folder>.");
+  // A throw-away project under the framework's own tests/.artifacts/ (ignored, swept) is allowed, as
+  // in the three shell scripts (2026-11-29), so the tests can run inside this repository.
+  const scratch = join(sourceRoot, "tests", ".artifacts") + sep;
+  if ((target === sourceRoot || target.startsWith(`${sourceRoot}${sep}`)) && !target.startsWith(scratch)) throw new Error("Refusing to install into the framework itself. Pass --target=<your project folder>.");
   if (target === resolve("/") || target === resolve(homedir())) throw new Error("Refusing to install into the filesystem root or your home folder.");
   if (existsSync(target) && lstatSync(target).isSymbolicLink()) throw new Error(`Refusing a target that is a symbolic link: ${target}`);
 }
@@ -553,11 +556,11 @@ function deployOpenCodeBridge() {
   writeText(join(target, ".opencode", "opencode.jsonc"), openCodeConfigCopy());
 }
 
-// The Codex adapter was removed on 2026-09-07 (D-14, FR-42) and WORKFLOW.html was dropped the
-// same day: it was a second full description of the process, last revised before the reset, and
-// it still taught commands that no longer exist. Both are taken out of a project that has them.
-// Nothing here is project content: .codex/ held a config file plus generated bindings,
-// .agents/skills/ was generated in full from .tfcore/tasks/, and WORKFLOW.html was a copy.
+// The Codex adapter was removed on 2026-09-07 (D-14, FR-42) and is taken out of a project that has
+// it. Nothing here is project content: .codex/ held a config file plus generated bindings, and
+// .agents/skills/ was generated in full from .tfcore/tasks/. WORKFLOW.html, dropped the same day,
+// is no longer removed (owner, 2026-11-29): the page is back, built from the command files by
+// scripts/workflow-page.mjs, and update-framework.sh step 4 leaves a project's copy alone.
 // Only what the framework installed (2026-11-10): the whole of .codex/ used to go, and with it
 // .codex/agents/techierag.toml and trblazeui.toml, which the library packages put there. The
 // same rule as update-framework.sh step 4b; a folder is removed only once it is empty.
@@ -583,7 +586,7 @@ function removeRetiredFiles() {
     say(`  removed ${path} — the retired Codex adapter's file`);
   }
   if (!dryRun) for (const d of [".codex/rules", ".codex/agents", ".codex"]) { try { rmdirSync(join(target, d)); } catch {} }
-  for (const path of [".agents/skills", "WORKFLOW.html"]) {
+  for (const path of [".agents/skills"]) {
     const full = join(target, path);
     if (!existsSync(full)) continue;
     if (dryRun) { say(`  ${would}remove ${path} — no longer part of the framework`); continue; }
@@ -996,7 +999,6 @@ function uninstall() {
     plan(`${lib}/.codex-agent-package-owned`);
     if (rest.length === 0) plan(`${lib}/.gitignore`);
   }
-  if (existsSync(join(target, "WORKFLOW.html"))) plan("WORKFLOW.html", "(retired human workflow guide)");
   if (existsSync(join(target, "opencode.jsonc"))) {
     if (sameAsShipped("opencode.jsonc", "opencode.jsonc")) plan("opencode.jsonc");
     else keep("opencode.jsonc", "you changed it");

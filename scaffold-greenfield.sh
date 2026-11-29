@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# Run under bash, whichever shell started this file (owner, 2026-11-29). On a Mac the owner's shell
+# is zsh: `zsh <this file>` has no BASH_SOURCE, so the template folder came out wrong and the run
+# stopped with a misleading message; `sh <this file>` is bash in POSIX mode, which refuses the
+# process substitutions below. Both now restart the file under bash. Sourcing it is refused.
+if [ -n "${ZSH_VERSION:-}" ]; then
+  case "${ZSH_EVAL_CONTEXT:-}" in *:file*) echo "Run this script, do not source it: bash $0" >&2; return 2 ;; esac
+fi
+if [ -z "${BASH_VERSION:-}" ] || case ":${SHELLOPTS:-}:" in *:posix:*) true ;; *) false ;; esac; then
+  exec /usr/bin/env bash "$0" "$@"
+fi
 # scaffold-greenfield.sh — Bootstrap a NEW (greenfield) project with this TechieFlow v4 setup.
 #
 # For an EXISTING project (brownfield) use scaffold-brownfield.sh instead —
@@ -36,7 +46,9 @@ TARGET="${1:-$PWD}"
 mkdir -p "$TARGET"
 TARGET="$(tf_realpath "$TARGET")"
 
-if [[ "$TARGET" == "$TEMPLATE" || "$TARGET" == "$TEMPLATE"/* ]]; then
+# A throw-away project under the template's own tests/.artifacts/ (ignored, swept) is allowed:
+# the tests run all three scripts there, as the owner types them (2026-11-29).
+if [[ ( "$TARGET" == "$TEMPLATE" || "$TARGET" == "$TEMPLATE"/* ) && "$TARGET" != "$TEMPLATE"/tests/.artifacts/* ]]; then
   echo "Refusing to scaffold into the template itself. Pass a different path." >&2
   rmdir "$TARGET" 2>/dev/null || true
   exit 1

@@ -10,6 +10,23 @@
 
 ## Not yet tagged (after the last tag)
 
+- **The install scripts typed on a Mac, `setup-machine.sh`, and WORKFLOW.html back (owner, 2026-11-29; Mac).**
+  On the owner's Mac `scaffold-greenfield.sh` and `scaffold-brownfield.sh` answered "permission denied" when
+  typed by path: they were stored without the execute bit (`update-framework.sh` had it). Typed as `zsh <file>`,
+  all three stopped (zsh has no `BASH_SOURCE`, so `update-framework.sh` took the current folder for the framework
+  and printed "Refusing to update the reference template itself"); typed as `sh update-framework.sh`, bash in
+  POSIX mode refused its process substitution. All four root scripts are now executable and restart themselves
+  under bash whichever shell starts them; a throw-away target under the framework's own `tests/.artifacts/` is
+  allowed (the installer too). `scripts/test-install.mjs` no longer sets 0755 itself, which had hidden the missing
+  bit, and refuses a temporary folder inside the repository, where `npm install` walks up into the framework's own
+  `package.json`. New `setup-machine.sh`: `tfyolo` and the OpenCode folder into the login shell's profile through
+  `tf-yolo-alias.sh` (`TF_PROFILE`; its block now also puts `~/.opencode/bin` on PATH), and one line each for node,
+  dotnet, claude and opencode. WORKFLOW.html is back at the root, built by `scripts/workflow-page.mjs` from the
+  agent files, `opencode.jsonc` and the root scripts; `validate.mjs` fails when it is older than the commands, and
+  neither the updater nor the installer deletes a project's copy any more. README: a "Commands" section. New suite
+  `tests/install-scripts` (the scripts from zsh, sh and bash, with the stock PATH on a Mac; `setup-machine.sh`
+  against a throw-away home; the page check); the Ubuntu job of Validate installs zsh for it.
+
 - **Four faults from two private apps and one new command (2026-11-28; Windows). Deployed to Sevak and Chatur on 2026-11-29, replies merged.**
   Sevak TF-046 (new `tf-text-fit.mjs`, read by `tf-verify-screens.mjs`): the screen check reports text that runs
   past the edge of a box that paints (card, badge, bar) or that a box hiding its overflow cuts part-way, and two

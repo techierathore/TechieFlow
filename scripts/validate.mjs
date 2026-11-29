@@ -108,6 +108,23 @@ check("shell scripts run on a stock Mac (tests/portability/run.sh)", () => {
   assert(result.status === 0, `${result.stdout}${result.stderr}`.trim());
 });
 
+// ---- 3c. the four root scripts the owner types by path are executable (owner, 2026-11-29): the
+// two scaffold scripts were stored without the execute bit, so on a Mac `/path/to/scaffold-*.sh`
+// answered "permission denied". A checkout keeps the stored bit, so CI sees what a clone gets.
+check("the root scripts typed by path are executable", () => {
+  if (process.platform === "win32") return;
+  const notExecutable = ["scaffold-brownfield.sh", "scaffold-greenfield.sh", "update-framework.sh", "setup-machine.sh"]
+    .filter((f) => !existsSync(join(root, f)) || (statSync(join(root, f)).mode & 0o111) !== 0o111);
+  assert(notExecutable.length === 0, `missing or not executable (chmod 755, and commit the mode): ${notExecutable.join(", ")}`);
+});
+
+// ---- 3d. WORKFLOW.html is built from the command files and is not older than them
+check("WORKFLOW.html matches the command files (node scripts/workflow-page.mjs --check)", () => {
+  const result = spawnSync(process.execPath, [join(root, "scripts", "workflow-page.mjs"), "--check"], { cwd: root, encoding: "utf8" });
+  if (result.error) throw new Error(`node could not be started: ${result.error.message}`);
+  assert(result.status === 0, `${result.stdout}${result.stderr}`.trim());
+});
+
 // ---- 4. package contents
 const libraryPersonas = new Set(["trblazeui.md", "techierag.md"]);
 

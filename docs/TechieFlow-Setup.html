@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TechieFlow — Machine setup</h1>
-    <div class="subtitle">Rendered 2026-10-07 &middot; source <code>TechieFlow-Setup.md</code></div>
+    <div class="subtitle">Rendered 2026-11-29 &middot; source <code>TechieFlow-Setup.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -205,6 +205,7 @@ dotnet nuget add source "https://nuget.pkg.github.com/OWNER/index.json" --name g
 <p>Replace the placeholders with the package owner's values. The token is stored only in the user profile, not the repository. A project <code>nuget.config</code> may provide source mapping but must contain no PAT.</p>
 <h2 id="a-macos-bootstrap-do-once-ever"><a id="0a-macos-bootstrap--do-once-ever"></a>0a. macOS bootstrap — DO ONCE, EVER<a class="anchor-link" href="#a-macos-bootstrap-do-once-ever">#</a></h2>
 <p><strong>Run this once per Mac.</strong> The native equivalent of §0: everything the agents need to build, run, and <em>see</em> your apps on macOS. There is no <code>winrun</code> bridge to install — <code>dotnet</code>, Playwright, and Appium all run natively — but the machine still needs its toolchain once.</p>
+<p><strong>First, on any new machine (Mac, WSL or Linux):</strong> run <code>/path/to/TechieFlow/setup-machine.sh</code> once. It puts <code>tfyolo</code> and the OpenCode folder (for <code>opencode --auto</code>) into your login shell's profile (<code>~/.zshrc</code> for zsh, <code>~/.bash_profile</code> for bash on a Mac, <code>~/.bashrc</code> on WSL and Linux), inside one marked block that a second run replaces, and prints one line for each of node, dotnet, claude and opencode saying whether it is there and how to get it if not. It installs nothing and changes nothing else.</p>
 <pre><code class="language-bash"># 1. Xcode Command Line Tools — provides git AND python3 (the framework's
 #    guard-status/guard-verify hooks silently fail open without python3)
 xcode-select --install

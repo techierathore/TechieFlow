@@ -1,0 +1,127 @@
+<!doctype html>
+<!-- Built by scripts/workflow-page.mjs from .tfcore/agents/*.md, opencode.jsonc and the root scripts.
+     Do not edit by hand: run  node scripts/workflow-page.mjs  after changing a command file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TechieFlow Commands</title>
+<style>
+  :root { --bg: #ffffff; --fg: #1d1d1f; --muted: #5f6368; --line: #d9dce1; --code: #f3f4f6; --accent: #0b57d0; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #16181c; --fg: #e8eaed; --muted: #a0a4ab; --line: #33363c; --code: #23262b; --accent: #8ab4f8; } }
+  :root[data-theme="dark"] { --bg: #16181c; --fg: #e8eaed; --muted: #a0a4ab; --line: #33363c; --code: #23262b; --accent: #8ab4f8; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  h2 { margin: 32px 0 4px; font-size: 19px; }
+  p { margin: 4px 0 12px; }
+  .muted, .how { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
+  th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; white-space: nowrap; }
+  td:first-child { white-space: nowrap; }
+  code { background: var(--code); border-radius: 4px; padding: 1px 5px; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>TechieFlow Commands</h1>
+  <p class="muted">Every command in one page: the 4 scripts you type in a terminal and the 44 agent commands, built from the command files themselves. Replace <code>/path/to/TechieFlow</code> with the folder you cloned the framework into.</p>
+  <section>
+    <h2>In a terminal</h2>
+    <table>
+      <thead><tr><th>Type</th><th>When you use it</th></tr></thead>
+      <tbody>
+      <tr><td><code>/path/to/TechieFlow/setup-machine.sh</code></td><td>Once on a new machine: puts tfyolo and the OpenCode folder in your shell profile and says which of node, dotnet, claude and opencode are missing.</td></tr>
+      <tr><td><code>/path/to/TechieFlow/scaffold-greenfield.sh /path/to/new-app</code></td><td>Start a new application: copies the framework into an empty folder.</td></tr>
+      <tr><td><code>/path/to/TechieFlow/scaffold-brownfield.sh /path/to/existing-app</code></td><td>Bring an application that already exists under the framework; touches no existing file.</td></tr>
+      <tr><td><code>/path/to/TechieFlow/update-framework.sh /path/to/app</code></td><td>Refresh a project to the current framework; add --dry-run first to see what would change.</td></tr>
+      <tr><td><code>tfyolo</code></td><td>Inside a project: Claude Code with YOLO on (<code>tfyolo -c</code> continues the last conversation). setup-machine.sh puts it in your profile.</td></tr>
+      <tr><td><code>opencode --auto</code></td><td>Inside a project: OpenCode approving everything that is not refused. setup-machine.sh puts its folder on PATH.</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>analyst</h2>
+    <p class="how">Claude Code: <code>/TechieFlow:agents:analyst</code> &middot; OpenCode agent: <code>flow-analyst</code>, then the command.</p>
+    <table>
+      <thead><tr><th>Command</th><th>When you use it</th><th>Task file</th></tr></thead>
+      <tbody>
+      <tr><td><code>*help</code></td><td>Show numbered list of the following commands to allow selection</td><td></td></tr>
+      <tr><td><code>*day1-brownfield {AppName}</code></td><td>Day-1 master task for an EXISTING project</td><td><code>day1-brownfield.md</code></td></tr>
+      <tr><td><code>*day1-greenfield {AppName}</code></td><td>Day-1 master task for a NEW project</td><td><code>day1-greenfield.md</code></td></tr>
+      <tr><td><code>*mockups {AppName} [--update]</code></td><td>Produce the greenfield UI design — docs/{AppName}-UIDesign.md</td><td><code>mockups.md</code></td></tr>
+      <tr><td><code>*split-brd {AppName}</code></td><td>Split docs/{AppName}-BRD.md into the one docs/{AppName}-Checklist.md</td><td><code>split-brd.md</code></td></tr>
+      <tr><td><code>*brainstorm {topic}</code></td><td>Facilitate structured brainstorming session (run task facilitate-brainstorming-session.md with template brainstorming-output-tmpl.yaml)</td><td><code>facilitate-brainstorming-session.md</code></td></tr>
+      <tr><td><code>*amend-docs {AppName} {change}</code></td><td>Fold an evolving concept / changed requirements into the EXISTING day-1 docs IN PLACE</td><td><code>amend-docs.md</code></td></tr>
+      <tr><td><code>*create-project-brief {AppName}</code></td><td>Write docs/{AppName}-Brief.md, the one page day-1 reads — what it is, who for, must do, out of scope, open questions</td><td><code>create-project-brief.md</code></td></tr>
+      <tr><td><code>*doc-out</code></td><td>Output full document in progress to current destination file</td><td></td></tr>
+      <tr><td><code>*research-prompt {topic}</code></td><td>Execute task create-deep-research-prompt.md</td><td><code>create-deep-research-prompt.md</code></td></tr>
+      <tr><td><code>*yolo</code></td><td>Toggle YOLO / goal mode — run `bash .tfcore/utils/tf-yolo.sh on|off`, then operate per .tfcore/tasks/_yolo-mode.md</td><td></td></tr>
+      <tr><td><code>*exit</code></td><td>Say goodbye as the Business Analyst, and then abandon inhabiting this persona</td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>architect</h2>
+    <p class="how">Claude Code: <code>/TechieFlow:agents:architect</code> &middot; OpenCode agent: <code>flow-architect</code>, then the command.</p>
+    <table>
+      <thead><tr><th>Command</th><th>When you use it</th><th>Task file</th></tr></thead>
+      <tbody>
+      <tr><td><code>*help</code></td><td>Show numbered list of the following commands to allow selection</td><td></td></tr>
+      <tr><td><code>*doc-out</code></td><td>Output full document to current destination file</td><td></td></tr>
+      <tr><td><code>*research {topic}</code></td><td>Execute task create-deep-research-prompt</td><td><code>create-deep-research-prompt.md</code></td></tr>
+      <tr><td><code>*yolo</code></td><td>Toggle YOLO / goal mode — run `bash .tfcore/utils/tf-yolo.sh on|off`, then operate per .tfcore/tasks/_yolo-mode.md</td><td></td></tr>
+      <tr><td><code>*exit</code></td><td>Say goodbye as the Architect, and then abandon inhabiting this persona</td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Flow Master</h2>
+    <p class="how">Claude Code: <code>/TechieFlow:agents:flow-master</code> &middot; OpenCode agent: <code>flow-master</code>, then the command.</p>
+    <table>
+      <thead><tr><th>Command</th><th>When you use it</th><th>Task file</th></tr></thead>
+      <tbody>
+      <tr><td><code>*develop-end-to-end {App} [{brief}] [--no-git] [--model &lt;id&gt;]</code></td><td>An app to UAT, unattended, in its own process</td><td><code>develop-end-to-end.md</code></td></tr>
+      <tr><td><code>*develop-end-to-end {App} --follow</code></td><td>Follow a running develop run in this window, to its end</td><td><code>develop-end-to-end.md</code></td></tr>
+      <tr><td><code>*develop-end-to-end {App} --stop</code></td><td>End the run and every process it started; records the step for `--resume`</td><td><code>develop-end-to-end.md</code></td></tr>
+      <tr><td><code>*develop-end-to-end {App} --resume [--model &lt;id&gt;]</code></td><td>Continue a stopped run from the step it stopped in</td><td><code>develop-end-to-end.md</code></td></tr>
+      <tr><td><code>*develop-status {App}</code></td><td>From any window: is the develop run alive (checked), its model, step, phase, rows, last activity, tokens, log and report</td><td><code>develop-status.md</code></td></tr>
+      <tr><td><code>*estimate-phase {App} [family repos]</code></td><td>Estimates the phase's tokens and time (build, machine QA, total; low/mid/high) from the run history, before `*build-phase`</td><td><code>estimate-phase.md</code></td></tr>
+      <tr><td><code>*build-phase {App}</code></td><td>Builds every open row of the phase's checklist, smokes, chains the verifier, fixes what fails</td><td><code>build-phase.md</code></td></tr>
+      <tr><td><code>*fix-issues {App} {folder}</code></td><td>Reproduces reported bugs from screenshots and notes, fixes, re-verifies</td><td><code>fix-issues.md</code></td></tr>
+      <tr><td><code>*triage-issues {App} {evidence} [verify]</code></td><td>Reproduces and logs reported bugs; no code</td><td><code>triage-issues.md</code></td></tr>
+      <tr><td><code>*log-miss {App} &quot;sentence&quot; [--fixed]</code></td><td>One miss record from one sentence</td><td><code>log-miss.md</code></td></tr>
+      <tr><td><code>*triage-and-fix {App} {evidence}</code></td><td>The whole bug sequence in YOLO: compare screens, triage, log, fix, log, metrics, one summary per step</td><td><code>triage-and-fix.md</code></td></tr>
+      <tr><td><code>*amend-docs {App} {change}</code></td><td>Folds a change into the BRD, Architecture, mockups and checklist</td><td><code>amend-docs.md</code></td></tr>
+      <tr><td><code>*devguide {App} [--update]</code></td><td>The developer's screen-to-code map with screenshots</td><td><code>devguide.md</code></td></tr>
+      <tr><td><code>*productguide {App}</code></td><td>The end user's manual with screenshots</td><td><code>productguide.md</code></td></tr>
+      <tr><td><code>*handoff-phase {App}</code></td><td>Finishes the UsageGuide and DevGuide, sets Handoff</td><td><code>handoff-phase.md</code></td></tr>
+      <tr><td><code>*deploy-checklist {App} {pipeline-document}</code></td><td>Writes the Deployment Checklist for one hosting target, after UAT</td><td><code>deploy-checklist.md</code></td></tr>
+      <tr><td><code>*refresh-status {App} [verify]</code></td><td>Rebuilds PROJECT-STATUS from the checklist and the files after a dead session</td><td><code>refresh-status.md</code></td></tr>
+      <tr><td><code>*metrics {App}</code></td><td>The telemetry report</td><td><code>metrics-report.md</code></td></tr>
+      <tr><td><code>*generate-html &lt;path&gt;</code></td><td>Renders markdown to HTML</td><td><code>generate-html.md</code></td></tr>
+      <tr><td><code>*render-workflow-docs {App}</code></td><td>Renders the BRD, Architecture and status HTML</td><td><code>render-workflow-docs.md</code></td></tr>
+      <tr><td><code>*yolo</code></td><td>Toggles YOLO mode (`bash .tfcore/utils/tf-yolo.sh on` or `off`)</td><td><code>_yolo-mode.md</code></td></tr>
+      <tr><td><code>*help</code></td><td>Prints this table</td><td></td></tr>
+      <tr><td><code>*exit</code></td><td>Leaves the persona</td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Verifier</h2>
+    <p class="how">Claude Code: <code>/TechieFlow:agents:verifier</code> &middot; OpenCode agent: <code>flow-verifier</code>, then the command.</p>
+    <table>
+      <thead><tr><th>Command</th><th>When you use it</th><th>Task file</th></tr></thead>
+      <tbody>
+      <tr><td><code>*verify {scope} {App} [--phase N|all]</code></td><td>Boots the app, runs the checks on every row in scope of that phase's checklist</td><td><code>verify-phase.md</code></td></tr>
+      <tr><td><code>*report {scope} {App}</code></td><td>Prints the current Status and Remarks of the rows in scope from the checklist, without running anything</td><td></td></tr>
+      <tr><td><code>*help</code></td><td>Prints this table</td><td></td></tr>
+      <tr><td><code>*exit</code></td><td>Leaves the persona</td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+</body>
+</html>

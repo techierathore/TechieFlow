@@ -5,7 +5,8 @@
 #   npm run test:install   the installer against the three shell scripts in a temporary folder
 # The second job runs them on a stock Mac: Apple's bash 3.2 at /bin/bash and the BSD tools,
 # with Homebrew taken off PATH, plus every tests/*/run.sh under /bin/bash. Both jobs run every
-# tests/*/run.sh twice, in UTC and in Asia/Kolkata (UTC+5:30).
+# tests/*/run.sh twice, in UTC and in Asia/Kolkata (UTC+5:30). tests/install-scripts runs the three
+# install scripts and setup-machine.sh the way an owner types them, from zsh, sh and bash.
 name: Validate
 
 on: [push, pull_request]
@@ -21,6 +22,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      # tests/install-scripts types the root scripts from zsh, sh and bash, as an owner on a Mac
+      # does; the Ubuntu image has no zsh, so it is added here to run the same cases on Linux.
+      - name: Install zsh
+        run: sudo apt-get update -qq && sudo apt-get install -y zsh
 
       - name: Show the tools the checks depend on
         run: |

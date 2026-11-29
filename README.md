@@ -15,6 +15,19 @@
 | Change the framework itself | [`WorkFlow-Context.md`](WorkFlow-Context.md) |
 | See what has been done to it | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) |
 
+## Commands
+
+The four lines you type in a terminal. Replace `/path/to/TechieFlow` with the folder you cloned the framework into. Every agent command, with when you use it, is on one page: [`WORKFLOW.html`](WORKFLOW.html), built from the command files by `node scripts/workflow-page.mjs`.
+
+```bash
+/path/to/TechieFlow/setup-machine.sh
+/path/to/TechieFlow/scaffold-greenfield.sh /path/to/new-app
+/path/to/TechieFlow/scaffold-brownfield.sh /path/to/existing-app
+/path/to/TechieFlow/update-framework.sh /path/to/app
+```
+
+`setup-machine.sh` runs once on a new machine: it puts `tfyolo` and the OpenCode folder (for `opencode --auto`) into your shell's profile and says which of node, dotnet, claude and opencode are missing.
+
 ---
 
 ## 1. What it does
