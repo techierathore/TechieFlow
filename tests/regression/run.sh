@@ -1707,9 +1707,9 @@ tf_034() {
 # stylesheets kept the WSL names while the dll carried the Windows ones, and every page's own styles
 # stopped applying on TfLens (2026-09-11). Stand-in dotnet and cmd.exe on PATH; nothing is built.
 tf_035() {
-  local d="$SCRATCH/tf035"; mkdir -p "$d/bin" "$d/home" "$d/p/obj/Debug/net10.0/scopedcss/bundle"
+  local d="$SCRATCH/tf035" o; o="$d/tests/.artifacts/build/obj/Fx"; mkdir -p "$d/bin" "$d/home" "$d/p" "$o/Debug/net10.0/scopedcss/bundle"
   printf '<Project Sdk="Microsoft.NET.Sdk.Web"></Project>\n' > "$d/p/Fx.csproj"
-  printf '.b-wsl1{}\n' > "$d/p/obj/Debug/net10.0/scopedcss/bundle/Fx.styles.css"
+  printf '.b-wsl1{}\n' > "$o/Debug/net10.0/scopedcss/bundle/Fx.styles.css"
   printf '#!/usr/bin/env bash\necho "Fx -> ok"; echo called >> "%s/cmd.calls"; exit 0\n' "$d" > "$d/bin/cmd.exe"
   printf '#!/usr/bin/env bash\necho "error MSB3021: Unable to copy file \\"obj/Fx.dll\\" to \\"bin/Fx.dll\\". Access to the path '"'"'bin/Fx.dll'"'"' is denied."; exit 1\n' > "$d/bin/dotnet"
   chmod +x "$d/bin/"*
@@ -1723,9 +1723,9 @@ tf_035() {
   fi
   # a rung that really is wrong on the WSL side: the Windows rung builds, and first clears what WSL built
   printf '#!/usr/bin/env bash\necho "error NETSDK1178: workload missing"; exit 1\n' > "$d/bin/dotnet"
-  echo wsl > "$d/p/obj/.tf-build-side"
+  echo wsl > "$o/.tf-build-side"
   out="$(run_b)"
-  if grep -q "^PASS" <<<"$out" && [[ ! -d "$d/p/obj/Debug/net10.0/scopedcss" ]] && [[ "$(cat "$d/p/obj/.tf-build-side")" == windows ]]; then
+  if grep -q "^PASS" <<<"$out" && [[ ! -d "$o/Debug/net10.0/scopedcss" ]] && [[ "$(cat "$o/.tf-build-side")" == windows ]]; then
     ok tf_035b "a build that moves to the Windows side first clears the scoped stylesheets the WSL side built"
   else
     bad tf_035b "the Windows rung built over scoped stylesheets the WSL side had named"; note "$(head -2 <<<"$out")"
@@ -2694,14 +2694,14 @@ SH
   ( cd "$d" && HOME="$d/home" PATH="$d/bin:/usr/bin:/bin" bash "$UTILS/tf-verify-boot.sh" stop --port "$p" ) >/dev/null 2>&1
   pkill -f "Fx.dll" 2>/dev/null
   # a web head whose referenced library was last built on the Windows side, with Windows paths in its asset list
-  local e="$SCRATCH/am004b"; mkdir -p "$e/bin" "$e/home" "$e/p" "$e/lib/obj/Debug/net10.0"
+  local e="$SCRATCH/am004b" o; o="$e/tests/.artifacts/build/obj/Lib"; mkdir -p "$e/bin" "$e/home" "$e/p" "$e/lib" "$o/Debug/net10.0"
   printf '<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><ProjectReference Include="..\\lib\\Lib.csproj" /></ItemGroup></Project>\n' > "$e/p/Fx.csproj"
   printf '<Project Sdk="Microsoft.NET.Sdk.Razor"></Project>\n' > "$e/lib/Lib.csproj"
-  printf '{"ContentRoot":"C:\\\\1MyCode\\\\Fx\\\\lib\\\\wwwroot\\\\"}\n' > "$e/lib/obj/Debug/net10.0/staticwebassets.publish.json"
-  echo windows > "$e/lib/obj/.tf-build-side"
+  printf '{"ContentRoot":"C:\\\\1MyCode\\\\Fx\\\\lib\\\\wwwroot\\\\"}\n' > "$o/Debug/net10.0/staticwebassets.publish.json"
+  echo windows > "$o/.tf-build-side"
   printf '#!/usr/bin/env bash\necho "Build succeeded."; exit 0\n' > "$e/bin/dotnet"; chmod +x "$e/bin/dotnet"
   ( cd "$e" && HOME="$e/home" PATH="$e/bin:/usr/bin:/bin" TF_BUILD_PLATFORM=wsl bash "$UTILS/tf-build.sh" build p/Fx.csproj ) >/dev/null 2>&1
-  if [[ ! -f "$e/lib/obj/Debug/net10.0/staticwebassets.publish.json" && "$(cat "$e/lib/obj/.tf-build-side" 2>/dev/null)" == wsl ]]; then
+  if [[ ! -f "$o/Debug/net10.0/staticwebassets.publish.json" && "$(cat "$o/.tf-build-side" 2>/dev/null)" == wsl ]]; then
     ok am_004b "a build that changes side clears the referenced library's asset lists the other side wrote"
   else
     bad am_004b "a Windows-written asset list in a referenced library survived a WSL build"
@@ -5212,15 +5212,15 @@ PY
 # Platforms/MacCatalyst/Info.plist changed kept the .app's old Info.plist: tf-build.sh now clears that
 # target first (any machine).
 lk_026() {
-  local d="$SCRATCH/lk026"; mkdir -p "$d/src/A/Platforms/MacCatalyst" "$d/src/A/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/A.app/Contents" "$d/src/A/obj/Debug/net10.0-maccatalyst"
+  local d="$SCRATCH/lk026" b o; b="$d/tests/.artifacts/build/bin/A/debug_net10.0-maccatalyst"; o="${b/bin/obj}"; mkdir -p "$d/src/A/Platforms/MacCatalyst" "$b/maccatalyst-arm64/A.app/Contents" "$o"
   printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFrameworks>net10.0-maccatalyst</TargetFrameworks><UseMaui>true</UseMaui></PropertyGroup></Project>\n' > "$d/src/A/A.csproj"
-  touch -t 202610070000 "$d/src/A/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/A.app/Contents/Info.plist"
-  touch "$d/src/A/obj/Debug/net10.0-maccatalyst/stale.marker" "$d/src/A/Platforms/MacCatalyst/Info.plist"
+  touch -t 202610070000 "$b/maccatalyst-arm64/A.app/Contents/Info.plist"
+  touch "$o/stale.marker" "$d/src/A/Platforms/MacCatalyst/Info.plist"
   # a stand-in dotnet on any host (a WSL machine would otherwise send a Mac build to Windows)
   local fake="$SCRATCH/lk026-dotnet"; mkdir -p "$fake"; printf '#!/bin/sh\nexit 0\n' > "$fake/dotnet"; chmod +x "$fake/dotnet"
   local out
   out="$(cd "$d" && PATH="$fake:$PATH" TF_BUILD_PLATFORM=linux bash "$UTILS/tf-build.sh" build src/A/A.csproj -- -f net10.0-maccatalyst 2>&1)"
-  [[ ! -e "$d/src/A/bin/Debug/net10.0-maccatalyst/maccatalyst-arm64/A.app/Contents/Info.plist" && ! -e "$d/src/A/obj/Debug/net10.0-maccatalyst/stale.marker" ]] && grep -q '^note .*Info.plist is newer than the built app' <<<"$out" \
+  [[ ! -e "$b/maccatalyst-arm64/A.app/Contents/Info.plist" && ! -e "$o/stale.marker" ]] && grep -q '^note .*Info.plist is newer than the built app' <<<"$out" \
     && ok lk_026a "a Mac build after Info.plist changed clears that target's bin/ and obj/ first" \
     || { bad lk_026a "the stale bundle was kept"; note "$(head -1 <<<"$out" | cut -c1-160)"; }
   if [[ "$(uname -s)" != Darwin* ]]; then printf 'skip lk_026b-c — the Mac boot runs only on a Mac\n'; return; fi
@@ -6396,7 +6396,7 @@ sv_010() {
 # --- Lekhak TF-036: the document tests were built on the WSL side over an obj/ the Windows build owns -----
 # Stand-in dotnet (WSL: MSB3491 on the Windows-written obj/) and cmd.exe (passes) on PATH; nothing is built.
 lk_036() {
-  local d="$SCRATCH/lk036"; mkdir -p "$d/bin" "$d/home" "$d/docs" "$d/src/App" "$d/tests/Fx.Tests/obj"
+  local d="$SCRATCH/lk036" o; o="$d/tests/.artifacts/build/obj/Fx.Tests"; mkdir -p "$d/bin" "$d/home" "$d/docs" "$d/src/App" "$d/tests/Fx.Tests" "$o"
   printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><UseMaui>true</UseMaui></PropertyGroup></Project>\n' > "$d/src/App/App.csproj"
   printf '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Microsoft.NET.Test.Sdk" /></ItemGroup></Project>\n' > "$d/tests/Fx.Tests/Fx.Tests.csproj"
   printf 'Project("{X}") = "App", "src\\App\\App.csproj", "{1}"\nEndProject\nProject("{X}") = "Fx.Tests", "tests\\Fx.Tests\\Fx.Tests.csproj", "{2}"\nEndProject\n' > "$d/Fx.sln"
@@ -6409,10 +6409,10 @@ lk_036() {
               bash "$UTILS/tf-doc-tests.sh" docs/Fx-P3-Checklist.md ) 2>&1; }
   local out1 out2 out3
   # Lekhak's state: a failed WSL attempt had already written "wsl" into the test project's obj/
-  echo wsl > "$d/tests/Fx.Tests/obj/.tf-build-side"; out1="$(run_d)"
+  echo wsl > "$o/.tf-build-side"; out1="$(run_d)"
   # outside a MAUI solution: the obj/ record decides; "windows" starts there, "wsl" stays on WSL
-  rm -f "$d/Fx.sln"; echo windows > "$d/tests/Fx.Tests/obj/.tf-build-side"; out2="$(run_d)"
-  echo wsl > "$d/tests/Fx.Tests/obj/.tf-build-side"; out3="$(run_d)"
+  rm -f "$d/Fx.sln"; echo windows > "$o/.tf-build-side"; out2="$(run_d)"
+  echo wsl > "$o/.tf-build-side"; out3="$(run_d)"
   grep -q '^PASS ' <<<"$out1" && grep -q '^PASS ' <<<"$out2" && ! grep -q '^PASS ' <<<"$out3" \
     && ok lk_036 "the document tests start on the side their MAUI solution builds on, or the side that last built the obj/" \
     || { bad lk_036 "the document tests ran on the WSL side over an obj/ the Windows build owns"; note "$(head -c 200 <<<"$out1") | $(head -c 120 <<<"$out2") | $(head -c 120 <<<"$out3")"; }
@@ -6976,7 +6976,7 @@ ch_018() {
     && ok ch_018b "tf-verify-tests --merge with no part files refuses and runs nothing" \
     || { bad ch_018b "--merge with no files did not refuse (exit $rc)"; note "$(head -2 <<<"$out" | cut -c1-160)"; }
   # c: TF_BOOT_RUNNER=wsl keeps the WSL side even when only the Windows side has been used before
-  d="$(_wsl_web_fx ch018c 1)"; mkdir -p "$d/p/obj"; echo windows > "$d/p/obj/.tf-build-side"
+  d="$(_wsl_web_fx ch018c 1)"; local o="$d/tests/.artifacts/build/obj/Fx"; mkdir -p "$o"; echo windows > "$o/.tf-build-side"
   printf '<Project Sdk="Microsoft.NET.Sdk.Web"></Project>\n' > "$d/p/Fx.csproj"; rm -f "$d/Fx.slnx"
   out="$(_wsl_boot "$d" "$(_free_port)" TF_BOOT_RUNNER=wsl)"
   grep -q '^BOOTED head=web .*side=wsl' <<<"$out" && ! grep -q '^windows' "$d/calls" \

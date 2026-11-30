@@ -79,12 +79,14 @@ while IFS=$'\t' read -r fid kind artefact; do
   fn="fr_$(tr -d 'FR-' <<<"$fid")"
   if declare -F "$fn" >/dev/null; then
     graded=$((graded+1))
-    if "$fn" </dev/null 2>/dev/null; then
+    if "$fn" </dev/null 2>"$SCRATCH/check.err"; then
       verdict="Verified"; gate="null"; passed=$((passed+1))
     else
       verdict="FAIL"; gate='"acceptance"'; failed=$((failed+1))
     fi
     printf '%-7s %-11s %-22s %s\n' "$fid" "$verdict" "checks.sh:$fn" "purpose-built check"
+    # why it failed, on the indented line the pipeline's annotation picks up (FR-89 failed silently, 30 Nov 2026)
+    [[ "$verdict" == FAIL && -s "$SCRATCH/check.err" ]] && printf '     %s\n' "$(grep -v '^[[:space:]]*$' "$SCRATCH/check.err" | tail -1 | cut -c1-200)"
     EMIT_LINES+=("{\"kind\":\"gate\",\"run_id\":\"$RUN_ID\",\"req_id\":\"$fid\",\"req_class\":\"FR\",\"verdict\":\"$verdict\",\"gate\":$gate,\"gates_run\":[\"acceptance\"],\"proof\":\"tests/requirements/checks.sh:$fn\"}")
     continue
   fi

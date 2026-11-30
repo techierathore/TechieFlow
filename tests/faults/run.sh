@@ -1121,7 +1121,8 @@ _win_stubs() {   # <dir>: cmd.exe, winrun, powershell.exe that run "dotnet …" 
 #!/usr/bin/env bash
 # @file is read one argument a line, as dotnet reads it; a third bare word is a second project (MSB1008)
 a=(); for x in "$@"; do if [[ "$x" == @* && -f "${x#@}" ]]; then while IFS= read -r l; do a+=("$l"); done < "${x#@}"; else a+=("$x"); fi; done
-set -- "${a[@]}"; printf '%s\n' "$*" >> "$TF_FX_DIR/received"
+b=(); k=0; for x in "${a[@]}"; do [[ $k == 1 ]] && { k=0; continue; }; [[ "$x" == --artifacts-path ]] && { k=1; continue; }; b+=("$x"); done   # the build folder (AstroLyfe TF-067)
+set -- "${b[@]}"; printf '%s\n' "$*" >> "$TF_FX_DIR/received"
 n=0; p=""; for x in "$@"; do [[ "$p" == --filter || "$x" == -* ]] || n=$((n+1)); p="$x"; done
 [[ $n -gt 2 || -n "${TF_FX_REFUSE:-}" ]] && { echo "MSBUILD : error MSB1008: Only one project can be specified."; exit 1; }
 case "$*" in *Broken*) echo "Failed!  - Failed: 1, Passed: 0"; exit 1 ;; esac
@@ -1161,15 +1162,15 @@ ch_029() {
     || bad ch_029b "a real test failure was not reported: $(grep -m1 -E '^(PASS|FAIL|NOT-RUN)' <<<"$out" | cut -c1-160)"
   # a tree the Windows side built last, whose Windows rungs fail as wrong ones: the WSL rung passes and leaves
   # no Linux-path restore files behind for the next Windows build
-  local e="$d/w"; mkdir -p "$e/obj"; echo windows > "$e/obj/.tf-build-side"
-  printf '<Project Sdk="Microsoft.NET.Sdk"></Project>\n' > "$e/Fx.csproj"
+  local e="$d/tests/.artifacts/build/obj/Fx"; mkdir -p "$d/w" "$e"; echo windows > "$e/.tf-build-side"
+  printf '<Project Sdk="Microsoft.NET.Sdk"></Project>\n' > "$d/w/Fx.csproj"
   printf '#!/usr/bin/env bash\necho "error NETSDK1178: wrong rung"; exit 1\n' > "$d/bin/cmd.exe"; cp "$d/bin/cmd.exe" "$d/bin/winrun"; cp "$d/bin/cmd.exe" "$d/bin/powershell.exe"
-  printf '#!/usr/bin/env bash\nmkdir -p w/obj; echo "{\\"packageFolders\\":{\\"/home/u/.nuget/packages/\\":{}}}" > w/obj/project.assets.json; : > w/obj/Fx.csproj.nuget.g.props\necho "Build succeeded."; exit 0\n' > "$d/bin/dotnet"
+  printf '#!/usr/bin/env bash\no=tests/.artifacts/build/obj/Fx; mkdir -p $o; echo "{\\"packageFolders\\":{\\"/home/u/.nuget/packages/\\":{}}}" > $o/project.assets.json; : > $o/Fx.csproj.nuget.g.props\necho "Build succeeded."; exit 0\n' > "$d/bin/dotnet"
   chmod +x "$d/bin/"*
   out="$(_b build w/Fx.csproj)"
-  grep -q '^PASS  build on wsl via dotnet' <<<"$out" && [[ ! -e "$e/obj/project.assets.json" && ! -e "$e/obj/Fx.csproj.nuget.g.props" ]] \
+  grep -q '^PASS  build on wsl via dotnet' <<<"$out" && [[ ! -e "$e/project.assets.json" && ! -e "$e/Fx.csproj.nuget.g.props" ]] \
     && ok ch_029c "a WSL rung on a tree the Windows side builds passes and removes the restore files it wrote with Linux paths" \
-    || bad ch_029c "the WSL rung left its restore files for the Windows side: $(grep -m1 -E '^(PASS|FAIL|NOT-RUN)' <<<"$out" | cut -c1-120) // $(ls "$e/obj" | tr '\n' ' ')"
+    || bad ch_029c "the WSL rung left its restore files for the Windows side: $(grep -m1 -E '^(PASS|FAIL|NOT-RUN)' <<<"$out" | cut -c1-120) // $(ls "$e" | tr '\n' ' ')"
 }
 
 # --- Lekhak TF-044: cmd.exe split a test filter at its space, and the refused run went on to the next rung ----
@@ -1448,10 +1449,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/n21-cases.sh"  # TfLens TF-061, TrStudio 
 source "$(dirname "${BASH_SOURCE[0]}")/n28-cases.sh"  # Sevak TF-046, TF-061, Chatur TF-052, TF-053, plan usage
 source "$(dirname "${BASH_SOURCE[0]}")/n29-cases.sh"  # Chatur TF-052 again, TF-055
 source "$(dirname "${BASH_SOURCE[0]}")/n29-guard-cases.sh"  # the three run guards, the runtime layer, the closing check
+# from 30 Nov 2026 a case file adds its own names, so the list below need not grow: N30_CASES+=(name …)
+N30_CASES=()
+for f in "$(dirname "${BASH_SOURCE[0]}")"/n30-*.sh; do [[ -f "$f" ]] && source "$f"; done
 
 # --- run ----------------------------------------------------------------------------------
 echo "# tests/faults — one case per fault found by reading the code"
-for t in status_read marker_age yolo_ttl emit_root backtick_row owner_uat quoted_phase handoff_prose assets_login sv_025 ch_026 ch_027 ch_030 lk_042 ch_034 measure_rows ts_001 ts_002 ts_003 ts_004 ts_005 ts_006 ts_007 ts_007e ch_035 ch_029 lk_044 ch_028 tf_058 lk_040 ch_031 lk_041 sv_038 sv_033 sv_034 ch_036 find_cost verify_mark sv_035 sv_036 sv_027 sv_028 sv_029 sv_030 sv_032 tf_057 sv_026 sv_031 as_001 am_031 am_032 setup_first ch_037 sv_040 sv_041 sv_042 sv_042c sv_042d sv_043 sv_044 ch_045 tf_059 ch_039 ch_038 sv_045 lk_046 lk_046c tf_060 ts_008 ts_010 ts_009 tokens_once estimate_phases ch_046 ch_047 ch_048 tf_061 ts_011 ch_049 ch_050 ch_051 as_065 sv_046 ch_052 ch_053 sv_061 plan_usage ch_055 ch_052b guards_29 run_env_29 closing_29; do
+for t in status_read marker_age yolo_ttl emit_root backtick_row owner_uat quoted_phase handoff_prose assets_login sv_025 ch_026 ch_027 ch_030 lk_042 ch_034 measure_rows ts_001 ts_002 ts_003 ts_004 ts_005 ts_006 ts_007 ts_007e ch_035 ch_029 lk_044 ch_028 tf_058 lk_040 ch_031 lk_041 sv_038 sv_033 sv_034 ch_036 find_cost verify_mark sv_035 sv_036 sv_027 sv_028 sv_029 sv_030 sv_032 tf_057 sv_026 sv_031 as_001 am_031 am_032 setup_first ch_037 sv_040 sv_041 sv_042 sv_042c sv_042d sv_043 sv_044 ch_045 tf_059 ch_039 ch_038 sv_045 lk_046 lk_046c tf_060 ts_008 ts_010 ts_009 tokens_once estimate_phases ch_046 ch_047 ch_048 tf_061 ts_011 ch_049 ch_050 ch_051 as_065 sv_046 ch_052 ch_053 sv_061 plan_usage ch_055 ch_052b guards_29 run_env_29 closing_29 ${N30_CASES[@]+"${N30_CASES[@]}"}; do
   [[ -n "$only" && "$only" != "$t" ]] && continue
   "$t" > "$SCRATCH/case.out" 2>&1; cat "$SCRATCH/case.out"; grep '^skipped:' "$SCRATCH/case.out" >> "$SCRATCH/skipped"
 done

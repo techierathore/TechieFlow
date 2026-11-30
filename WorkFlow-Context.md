@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-11-29, Windows (the three run guards; Chatur TF-052 again, TF-055). |
+| Last updated | 2026-11-30, Windows (the owner's data rules as guards; the Linux pipeline case). |
 | Branch | Work since Session 3 is on `dev`. The owner commits. |
 
 ---
@@ -26,7 +26,7 @@ Alongside the work the framework measures the work: five append-only streams und
 |---|---|
 | `docs/TechieFlow-How-It-Works.md` | What every command does, what surrounds it, what it costs, where the design falls short. |
 | `docs/TechieFlow-Document-Schemas.md` | The required shape, size and row rules of every document the framework produces. |
-| `docs/TechieFlow-Requirements.md` | The framework's own checklist: 90 lines, each with a way to check it, 56 of them proved by a script. Agent document. |
+| `docs/TechieFlow-Requirements.md` | The framework's own checklist: 99 lines, each with a way to check it, 65 of them proved by a script. Agent document. |
 | `docs/TechieFlow-Telemetry-Explained.md` | The five report numbers, with real figures and the sentence to say about each. |
 | `docs/TechieFlow-Reset-Plan-2026-09-04.md` | The seven sessions that shrank the framework, one Done line each. |
 | `README.md` | How a person installs it and drives it. |
@@ -46,7 +46,7 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 6. **Bugs.** `*triage-issues` analyses and never touches code. `*fix-issues` repairs. `*triage-and-fix` runs the owner's whole sequence unattended. `*log-miss` records one sentence.
 7. **Ship.** `*handoff-phase`, then the owner's testing, then `*deploy-checklist <App> <pipeline-document>` after UAT.
 8. **Anytime.** `*amend-docs` for a change, `*refresh-status` after an interrupted run, `*devguide` and `*productguide` for the guides, `*metrics` for the report.
-9. **All of it in one go.** `*develop-end-to-end <App> [<brief>] [--no-git]` runs steps 2 to 7 unattended, every phase in order, skipping documents already written; it alone commits and pushes, unless `--no-git`. It runs in its own process, on `--model` or the launching session's model; that window follows it, `*develop-status <App>` checks it anywhere (a dead process reads stopped), `--follow`/`--stop`/`--resume` act on it. Sleep pauses it; a restart stops it. Log `.tfcore/.session/develop.log`, result `docs/<App>-Build-Report.md`; develop mode only inside the run.
+9. **All of it in one go.** `*develop-end-to-end <App> [<brief>] [--no-git]` runs steps 2 to 7 unattended, every phase in order, skipping documents already written; it alone commits and pushes, unless `--no-git`. It runs in its own process; `*develop-status <App>` checks it, `--follow`/`--stop`/`--resume` act on it (`develop-end-to-end.md`).
 
 **Unattended runs go through the supervisor**, never a bare harness command: `bash .tfcore/utils/tf-goal.sh [--harness opencode] [--model <id>] [--tier <tier>] <app-folder> "<goal>"`. It retries a crash, re-prompts an agent that stopped early, and on a usage limit moves to the next model the tier's `fallbacks:` chain names — waiting for the reset only when every model in the chain is limited (`--no-fallback` restores the old always-wait behaviour).
 
@@ -55,14 +55,14 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 ## 3. Conventions an agent must honour
 
 - **Every command opens with a framework self-check.** `tf-phase.sh start` runs `tf-selfcheck.sh`, which points the framework's own scripts at this project's real files. A FAIL is the framework's, never the project's: log it in the project's framework-feedback file and carry on. It never blocks, writes nothing and grades nothing. `--report` prints the entry to paste; `TF_SKIP_SELFCHECK=1` skips it.
-- **Three rules are hooks, not sentences** (owner, 29 Nov 2026): no git at all, nothing written outside the project, nothing on the screen while `tf-screen.sh` is on. `block-git.sh` and `guard-run.sh` read `.tfcore/hooks/tf_guard.py`; `tf-run-env.sh` puts tools' temporary folders in `tests/.artifacts/tmp`. A rule a hook enforces is not repeated in prose.
+- **Rules are hooks and checks, not sentences** (owner, 29-30 Nov 2026): no git; nothing outside the project, the Windows side included (the one exception is the project's install script, `Verify:InstallScript`); nothing on the screen while `tf-screen.sh` is on; secrets used, never shown (`tf-secret.sh` hands one to a program); test settings only from the test settings file; no build into the repository's bin and obj; the BRD, UI design and mockups edited inside a build only in its document step. `block-git.sh` and `guard-run.sh` read `tf_guard.py` and `tf_guard_data.py`. Every verify starts with `tf-db-reach.py` and `tf-standards-scan.py`; `tf-resources.sh` drops what tests made, and the closing check refuses while anything is left. A rule a hook enforces is not repeated in prose.
 - **One checklist per application**, `docs/<App>-Checklist.md`, one table, the single source of truth. Never rendered to HTML. Never a dated `docs/qa/` or `docs/verify/` file, never a `-v2` copy.
 - **Every command ends at the status gate**: PROJECT-STATUS rewritten in its fixed shape, the documents it wrote checked by `tf-doc-check.sh`, the HTML re-rendered, one run record appended. A hook refuses to end the turn while any of that is undone.
 - **`Verified` is written only by an executed verify run.** A build's own smoke test cannot go past Implemented.
 - **Every human document has a schema** and a budget for the application's size. The checker blocks the phase on a broken shape and on the maximum budget; `--warn` is report mode for an existing project.
 - **Every acceptance line reads "When `<actor>` `<does what>` on `<screen>`, then `<observable result>`"**, at most 30 words, one behaviour.
 - **Telemetry is emitted by script, never assembled by hand**, and has no veto: a failed write never blocks anything. Never edit a stream. **A run's `started` is measured or taken from the previous run's `ended` — never typed.** The emitter refuses a run that begins before the last one ended (SCHEMA §2.7b, FR-72); `--allow-overlap` is for two machines on one stream, nothing else. A **wrong** record is voided, not edited: `tf-emit.sh --void-run <cmd> <started> "<why>"` keeps both records and takes the named one out of every figure (SCHEMA §2.7, FR-69).
-- **Records hold tokens; money is worked out by the report.** A run record carries tokens per model and whatever cost the provider itself reported — never a computed price, because pricing is a reporting job (`tf-metrics.sh`, TfLens) and a rate card that changes must not make an old record wrong. It also carries `billing_mode`, resolved from the harness's own credentials by `tf-model-pick.sh` and never declared by an agent, so a flat fee, a monthly plan's allowance and a real invoice are never added together (SCHEMA §2.5b).
+- **Records hold tokens; money is worked out by the report.** A run record carries tokens per model and whatever cost the provider itself reported, never a computed price: pricing is the report's job (`tf-metrics.sh`, TfLens). It also carries `billing_mode`, resolved by `tf-model-pick.sh`, never by an agent, so a flat fee, a monthly plan's allowance and a real invoice are never added together (SCHEMA §2.5b).
 - **Run material lives under `tests/.artifacts/`**, never at the repository root. It is swept after seven days, except a file a test names by path.
 - **A library gap is logged in that library's feedback file and the row is blocked.** Never work around it silently, never merge the two files.
 - **The framework tree is invisible to file search.** `.tfcore/` is hidden and git-ignored, so Grep and Glob return nothing for files that are there. Confirm a file by reading its literal path, and never write "not present" without naming the path tried.
@@ -72,7 +72,6 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 - **An agent document is never rendered to HTML.** The checklist, the miss list and feedback files are refused by name; anything else whose only reader is an agent stays markdown.
 - **A rule is a script, and it is written once.** `tests/mirror/run.sh` refuses the same sentence in two rule files (32 deliberate ones baselined) and holds the word caps. When a cap is reached, delete prose a check has replaced; never raise the cap.
 - **No test creates an account on a shared AppManager**: gate `test-users`, in the verdict and `tf-build.sh`.
-- **No script prints a password, key, token or connection string**, only whether it is set (case `am_031`).
 - **TF-NNN is TfLens's numbering; the framework's own defects are FW-NNN.**
 - **Public documents name only public repositories**: TechieRag, TechieDesk, TrBlazeUI, TfLens, TechieBlog, TrStudio, TrSetup, Xpenser.
 
@@ -90,7 +89,7 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 | `.tfcore/tasks/` | One file per command, plus the three shared rule files every command loads (`_status-update-gate`, `_smoke-test-policy`, `_metrics-emit-gate`) and `_yolo-mode`. |
 | `.tfcore/templates/v4custom/` | Twenty-four templates, sixteen carrying a schema block. Each human document's template opens with its own; phase 2 onward of a Large project has its own BRD and UIDesign templates (`app-phase-brd-tmpl.md`, `app-phase-uidesign-tmpl.md`). |
 | `.tfcore/standards/` | The technology-neutral coding standards and the .NET set. |
-| `.tfcore/hooks/` | Fourteen shell hooks and `tf_guard.py`, which two share. Ten refuse; four keep house. |
+| `.tfcore/hooks/` | Fourteen shell hooks and `tf_guard.py` with `tf_guard_data.py`, which two share. Ten refuse; four keep house. |
 | `.tfcore/utils/` | The scripts, `tf-*`. Every mechanical step of every task is one of these. |
 | `.tfcore/telemetry/` | `SCHEMA.md` (read before emitting), `install-metrics.sh`, `tf-metrics.sh`, the `pre-commit` template the owner installs. |
 | `.tfcore/core-config.yaml` | Per-project settings: application name, size, kind, phase, which documents load. |

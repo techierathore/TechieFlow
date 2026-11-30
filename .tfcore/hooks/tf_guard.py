@@ -27,6 +27,9 @@ import re
 import shlex
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tf_guard_data as data  # noqa: E402  the owner's data rules of 30 Nov: secrets, settings, the Windows side, builds
+
 SEPS = {";", "&&", "||", "|", "&", "(", ")", "\n", "|&", ";;", "{", "}"}
 KEYWORDS = {"if", "then", "elif", "else", "fi", "do", "done", "while", "until", "!", "[[", "]]", "time", "coproc", "esac"}
 WRAPPERS = {"command", "builtin", "exec", "sudo", "doas", "env", "nohup", "time", "nice", "ionice", "stdbuf", "timeout",
@@ -52,6 +55,11 @@ SETUP = [  # machine set-up: the owner's, through setup-machine.sh, never a run'
     (("appium",), {"driver", "plugin", "setup"}),
     (("corepack", "xcode-select", "softwareupdate", "launchctl", "defaults", "chsh"), None),
 ]
+# what only reads (AstroLyfe TF-068, 30 Nov 2026: `dotnet workload list` was refused and the agent went round the guard)
+READS = {"appium": {"list"}, "launchctl": {"list", "print", "blame", "print-disabled"}, "defaults": {"read", "read-type", "domains", "find"},
+         "xcode-select": {"-p", "--print-path", "-v", "--version"}, "softwareupdate": {"-l", "--list", "--history"},
+         "corepack": {"--version", "-v"}, "brew": {"list", "info", "search", "--prefix", "config", "outdated", "deps", "leaves"}}
+UNKNOWN = "\0unknown"   # the folder after `cd "$X"`: relative paths are then not known (AstroLyfe TF-068)
 DEV_OK = re.compile(r"^/dev/(null|stdout|stderr|tty|fd/\d+)$|^/proc/self/fd/\d+$")
 
 
@@ -65,14 +73,19 @@ class Ctx:
         self.root, self.cwd, self.screen, self.tmp_inside = root, cwd, screen, tmp_inside
         self.home = os.path.expanduser("~").rstrip("/")
         self.memory = os.path.join(self.home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", root), "memory")
-        self.found = {"git": [], "run": [], "screen": []}
-        self.rm = self.sudo = self.wipe = False
+        self.found = {"git": [], "run": [], "screen": [], "secret": [], "settings": [], "windows": [], "build": [], "docs": []}
+        self.rm = self.sudo = self.wipe = self.no_data = False
 
     def resolve(self, p, cwd=None):
         """an absolute path for a word, or None when it holds a variable this cannot know"""
         p = p.strip().strip("\"'")
         if not p or p == "-":
             return None
+        p = data.win_to_posix(p) or p
+        if cwd == UNKNOWN or (cwd is None and self.cwd == UNKNOWN):
+            if not p.startswith(("/", "~", "$")):
+                return None
+            cwd = self.root
         tmp = os.path.join(self.root, "tests", ".artifacts", "tmp") if self.tmp_inside else "/tmp"
         for v, val in (("HOME", self.home), ("TMPDIR", tmp), ("TMP", tmp), ("TEMP", tmp), ("PWD", cwd or self.cwd),
                        ("CLAUDE_PROJECT_DIR", self.root), ("TF_PROJECT_DIR", self.root)):
@@ -131,13 +144,44 @@ def substitutions(word):
     return found
 
 
+WRITE_CALL = (r"(?:write_text|write_bytes|mkdirs?\(|makedirs\(|copy\w*\(|move\(|rename\(|writeFileSync\(|writeFile\(|"
+              r"appendFileSync\(|appendFile\(|mkdirSync\(|createWriteStream\(|rmSync\(|cpSync\(|copyFileSync\(|renameSync\(|"
+              r"File\.Write\w*\(|Directory\.CreateDirectory\()")
+
+
+def outside_write(code):
+    """an outside path a program WRITES: a literal opened for writing or handed to a write call, or a name holding one
+    that a write call uses. A path that is only text (an edit's replacement string, a message, a read) is not a write
+    (AstroLyfe TF-068, 30 Nov 2026)."""
+    for m in OUT_LITERAL.finditer(code):
+        lit = m.group(0).strip("\"'`")
+        before = code[code.rfind("\n", 0, m.start()) + 1:m.start()]
+        after = code[m.end():m.end() + 120]
+        if re.search(r"\.replace\([^)]*$", before):
+            continue
+        if re.search(r"\bopen\(\s*$", before):
+            if re.match(r"""[^)\n]*,\s*(mode\s*=\s*)?["'][^"']*[wax+]""", after):
+                return lit
+            continue
+        if re.search(WRITE_CALL + r"[^\n]{0,60}$", before) or re.match(r"""[^"'`\n]*["'`]\s*\)\.(write_text|write_bytes|mkdir|touch)\(""", after):
+            return lit
+        name = re.search(r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*$", before)
+        if name:
+            n = re.escape(name.group(1))
+            if re.search(r"(?:" + WRITE_CALL + r")[^\n]{0,40}\b" + n + r"\b|\bopen\(\s*" + n + r"\s*,\s*(mode\s*=\s*)?[\"'][^\"']*[wax+]|\b" + n + r"\)\.(write_text|write_bytes|mkdir|touch)\(", code):
+                return lit
+    return None
+
+
 def code_check(ctx, code, kind):
     """program text run now (python -c, node -e, a here-document fed to an interpreter, a run-material script)"""
     if GIT_IN_CODE.search(code):
         ctx.found["git"].append("a program that starts git")
-    m = OUT_LITERAL.search(code)
+    m = outside_write(code)
     if m:
-        ctx.found["run"].append(f"a program that writes to {m.group(0).strip(chr(34) + chr(39) + '`')}…")
+        ctx.found["run"].append(f"a program that writes to {m}…")
+    if not ctx.no_data:
+        data.check_code(ctx, code)
     if ctx.screen and HEADED.search(code):
         ctx.found["screen"].append("a program that opens a browser window or takes a screenshot of the screen")
 
@@ -154,10 +198,14 @@ def script_check(ctx, path, depth):
         text = open(a, encoding="utf-8", errors="replace").read(400_000)
     except OSError:
         return
+    # a framework script copied into a test fixture is the framework's own code: read for git, not for the data rules
+    prev = ctx.no_data
+    ctx.no_data = prev or "/.tfcore/" in "/" + rel
     if a.endswith((".sh", ".bash", ".zsh")) or text.startswith("#!/bin/") and "sh" in text.split("\n", 1)[0]:
         scan(ctx, text, depth + 1)
     else:
         code_check(ctx, text, "script")
+    ctx.no_data = prev
 
 
 def screen_check(ctx, path, args, words):
@@ -225,6 +273,7 @@ def run_check(ctx, head, args, cwd):
             if v:
                 targets.append(v)
     for t in targets:
+        data.doc_write(ctx, t, cwd)
         if h in ("rm", "rmdir", "unlink", "shred") and (ctx.resolve(t, cwd) in ("/", ctx.home) or re.fullmatch(r"(/|~/?|\$HOME/?)\*", t)):
             ctx.wipe = True
         o = ctx.outside(t, cwd)
@@ -246,11 +295,13 @@ def run_check(ctx, head, args, cwd):
     if h in ("dotnet", "dotnet.exe"):
         if plain[:1] == ["run"] and (any(a.endswith(".cs") for a in plain[1:]) or "--file" in args):
             ctx.found["run"].append("`dotnet run <file>.cs` builds into a cache in the user's folder; make a project under tests/.artifacts and build it with --artifacts-path tests/.artifacts/<name>")
-        if plain[:2] in (["tool", "install"], ["tool", "update"]) and ("-g" in args or "--global" in args) or plain[:1] in (["workload"],) or plain[:2] == ["new", "install"]:
+        if plain[:2] in (["tool", "install"], ["tool", "update"]) and ("-g" in args or "--global" in args) or (plain[:1] == ["workload"] and plain[1:2] not in (["list"], ["search"], ["--info"])) or plain[:2] == ["new", "install"]:
             ctx.found["run"].append(f"`dotnet {' '.join(plain[:2])}` changes this machine; machine set-up is the owner's (setup-machine.sh)")
     if "playwright" in (h + " " + " ".join(plain[:2])) and "install" in plain:
         ctx.found["run"].append("`playwright install` writes browsers into the user's folder; machine set-up is the owner's")
     for heads, verbs in SETUP:
+        if any(a in READS.get(h, ()) for a in args[:2]):
+            break
         if h in heads and (verbs is None or (plain[:1] and plain[0] in verbs)):
             ctx.found["run"].append(f"`{h} {' '.join(plain[:1])}` changes this machine; machine set-up is the owner's (setup-machine.sh)")
 
@@ -280,6 +331,8 @@ def simple(ctx, g, depth, cwd):
             words.append(g[j])
             j += 1
     if j >= len(g):
+        if any(os.path.basename(x.strip("\"'")) == "env" for x in g):
+            ctx.found["secret"].append("this lists the environment, which holds the owner's keys")
         return cwd
     head, args = g[j].strip("\"'"), g[j + 1:]
     base = os.path.basename(head)
@@ -289,7 +342,7 @@ def simple(ctx, g, depth, cwd):
         ctx.found["git"].append(f"`{base} {' '.join(args[:2])}`".rstrip())
         return cwd
     if base in ("cd", "pushd"):
-        return ctx.resolve(args[0], cwd) or cwd if args and not args[0].startswith("-") else (ctx.home if not args else cwd)
+        return (ctx.resolve(args[0], cwd) or UNKNOWN) if args and not args[0].startswith("-") else (ctx.home if not args else cwd)
     if base in ("rm", "rmdir", "unlink", "shred") or (base == "find" and ("-delete" in args or "-exec" in args and "rm" in args)):
         ctx.rm = True
     if base == "find" and "-exec" in args:
@@ -297,6 +350,8 @@ def simple(ctx, g, depth, cwd):
         end = next((i for i in range(k, len(args)) if args[i] in (";", "\\;", "+")), len(args))
         simple(ctx, args[k:end], depth, cwd)
     run_check(ctx, base, args, cwd)
+    if not ctx.no_data:
+        data.check(ctx, base, args, words, cwd, head)
     if base in SHELLS:
         for k, a in enumerate(args):
             if re.match(r"^-[a-z]*c$", a) and k + 1 < len(args):
@@ -304,8 +359,10 @@ def simple(ctx, g, depth, cwd):
                 break
         else:
             first = next((a for a in args if not a.startswith("-")), None)
-            if first:
-                script_check(ctx, first if first.startswith("/") else os.path.join(cwd, first), depth)
+            if first and os.path.basename(first) == "tf-secret.sh" and "--" in args:
+                simple(ctx, args[args.index("--") + 1:], depth, cwd)
+            elif first:
+                script_check(ctx, first if first.startswith("/") else os.path.join(cwd if cwd != UNKNOWN else ctx.root, first), depth)
     elif base == "eval":
         scan(ctx, " ".join(args), depth + 1, cwd)
     elif base in ("xargs",) and args:
@@ -346,6 +403,7 @@ def scan(ctx, cmd, depth=0, cwd=None):
         if redirect:
             redirect = False
             if not re.match(r"^\d+$|^-$", t):
+                data.doc_write(ctx, t, cwd)
                 o = ctx.outside(t, cwd)
                 if o:
                     ctx.found["run"].append(f"a redirect writes {o}")
@@ -380,6 +438,25 @@ MESSAGES = {
            "temporary files go under tests/.artifacts/tmp (mktemp -d tests/.artifacts/tmp/<name>.XXXXXX). Machine "
            "set-up is the owner's (setup-machine.sh). If the step cannot be done inside the project, leave it, say so in the "
            "closing message and carry on.",
+    "secret": "BLOCKED by TechieFlow: secrets are used, never shown. An agent may pass a secret to a program; it may not print, "
+              "list, copy or screenshot one, and it may not read the owner's user-secrets folder or a file that holds secrets. Which "
+              "keys are set: python3 .tfcore/utils/tf-testsettings.py show (values masked). "
+              "Hand a value from the test settings file to a command with: bash .tfcore/utils/tf-secret.sh --env NAME=<Key:Path> "
+              "-- <command> (or {{Key:Path}} in an argument); it masks the value in the output.",
+    "settings": "BLOCKED by TechieFlow: test settings come from the test settings file (tests/verify/testsettings.json; the "
+                "owner's values in testsettings.Local.json), never from an environment variable or the command line, where "
+                "they can be seen. Test code reads them through the file; a secret reaches a program through tf-secret.sh.",
+    "windows": "BLOCKED by TechieFlow: nothing is written outside the project on the Windows side either: no install, no Start "
+               "menu entry, no registry or Credential Manager change, nothing under %LOCALAPPDATA% or %APPDATA%. The one act "
+               "allowed outside the project is the project's own install script, named in tests/verify/testsettings.json as "
+               "Verify:InstallScript; the app's test profile keeps its data inside the project. Reading a Windows folder is fine.",
+    "docs": "BLOCKED by TechieFlow: a build, a fix or a verify does not edit the BRD, the UI design or the mockups. When the "
+            "owner's request asks for a document change, run the document step first and then build: bash "
+            ".tfcore/utils/tf-phase.sh start amend-docs <App>, follow .tfcore/tasks/amend-docs.md with the owner's words as the "
+            "change (its status gate records it), bash .tfcore/utils/tf-phase.sh end amend-docs. A gap found while building is "
+            "logged as a miss, not fixed in the documents.",
+    "build": "BLOCKED by TechieFlow: builds never write into the repository's bin and obj, which the owner's own copy of the app "
+             "may be running from. Build with bash .tfcore/utils/tf-build.sh, or add --artifacts-path tests/.artifacts/build.",
     "screen": "BLOCKED by TechieFlow: the owner is using this screen (bash .tfcore/utils/tf-screen.sh status). No browser window "
               "that is not headless, no app window, no desktop driver, no screenshot of the screen. Skip the check that needs "
               "one and list it as skipped, never as passed.",
@@ -389,17 +466,23 @@ MESSAGES = {
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "run"
     try:
-        data = json.loads(os.environ.get("TF_HOOK_INPUT") or "{}")
+        payload = json.loads(os.environ.get("TF_HOOK_INPUT") or "{}")
     except Exception:
         say("ALLOW")
-    root = os.path.normpath(argv[2] if len(argv) > 2 and argv[2] else os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("TF_PROJECT_DIR") or data.get("cwd") or os.getcwd())
-    cwd = os.path.normpath(data.get("cwd") or root)
+    root = os.path.normpath(argv[2] if len(argv) > 2 and argv[2] else os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("TF_PROJECT_DIR") or payload.get("cwd") or os.getcwd())
+    cwd = os.path.normpath(payload.get("cwd") or root)
     try:   # $TMPDIR is inside only when the run's environment put it there (not on WSL with a Windows-drive project)
         marker = f"TMPDIR={os.path.join(root, 'tests', '.artifacts', 'tmp')}" in open(os.path.join(root, ".tfcore", ".session", "run-env.sh")).read()
     except OSError:
         marker = False
     ctx = Ctx(root, cwd, owner_screen(root), marker)
-    tool, ti = data.get("tool_name") or "Bash", data.get("tool_input") or {}
+    tool, ti = payload.get("tool_name") or "Bash", payload.get("tool_input") or {}
+    if tool in ("Read", "Grep", "Glob", "LS", "Write", "Edit", "MultiEdit", "NotebookEdit") and mode == "run":
+        why = data.check_tool(ctx, tool, ti)
+        if why:
+            say("BLOCK secret", MESSAGES["secret"], f" - {why}")
+    if tool in ("Read", "Grep", "Glob", "LS"):
+        say("ALLOW")
     if tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
         if mode != "run":
             say("ALLOW")
@@ -407,6 +490,9 @@ def main(argv):
         o = ctx.outside(p) if p else None
         if o:
             say("BLOCK run", MESSAGES["run"], f" - the {tool} tool writes {o}")
+        data.doc_write(ctx, p)
+        if ctx.found["docs"]:
+            say("BLOCK docs", MESSAGES["docs"], f" - {ctx.found['docs'][0]}")
         if ctx.screen and HEADED.search(str(ti.get("content") or ti.get("new_string") or "")):
             say("BLOCK screen", MESSAGES["screen"], " - this file opens a browser window or takes a screenshot of the screen")
         say("ALLOW")
@@ -424,7 +510,7 @@ def main(argv):
         if ctx.found["git"]:
             say("BLOCK git", MESSAGES["git"], *[f" - {x}" for x in dict.fromkeys(ctx.found["git"])][:4])
         say("ASK_RM" if ctx.rm or ctx.sudo else "ALLOW")
-    for guard in ("screen", "run"):
+    for guard in ("secret", "settings", "screen", "windows", "build", "docs", "run"):
         if ctx.found[guard]:
             say(f"BLOCK {guard}", MESSAGES[guard], *[f" - {x}" for x in dict.fromkeys(ctx.found[guard])][:4])
     say("ALLOW")

@@ -250,19 +250,19 @@ def apply_voids(runs, app=None):
     is an orphan: it is counted and reported, never silently dropped, exactly as an
     orphaned miss-amend is. tests/regression/run.sh tf_void."""
     key = lambda r: (r.get("cmd"), r.get("started"))
-    voids = {}
-    for v in runs:
+    voids = {}   # a void names the matching records above it on the stream, never a corrected one written after it
+    for n, v in enumerate(runs):
         if v.get("kind") == "run-void" and v.get("started"):
-            voids[key(v)] = v
+            voids[key(v)] = (n, v)
     kept, dropped, reasons = [], 0, []
     matched = set()
-    for r in runs:
+    for n, r in enumerate(runs):
         if r.get("kind") == "run-void":
             continue
-        if key(r) in voids:
+        if key(r) in voids and n < voids[key(r)][0]:   # (MISS-TechieFlow-20261130-17)
             matched.add(key(r))
             dropped += 1
-            v = voids[key(r)]
+            v = voids[key(r)][1]
             reasons.append("%s %s %s — %s" % (app or r.get("app") or "?", r.get("cmd"),
                                               r.get("started"), v.get("reason") or "no reason recorded"))
             continue

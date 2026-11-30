@@ -9,6 +9,10 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+// the test settings reader, when it sits beside this file (a fixture or a test folder may copy this file alone)
+const { setting } = await import('./tf-testsettings.mjs').catch(() => ({ setting: () => '' }));
+// a native screen has no page to mask: a picture is withheld while a test-settings secret is on screen (owner, 30 Nov 2026)
+const { secretValues } = await import('./tf-secret-mask.mjs').catch(() => ({ secretValues: () => [] }));
 
 const W3C_EL = 'element-6066-11e4-a52e-4f735466cecf';
 
@@ -23,28 +27,55 @@ async function call(base, method, path, body) {
   return j.value;
 }
 
-// A session on the Mac Catalyst app (mac2), by its .app path when known: by bundle id alone mac2
-// answered "could not be found" for a build outside /Applications that macOS had not registered
-// (Lekhak TF-003; seen again 2026-10-07). skipAppKill: the app is tf-verify-boot.sh's to stop, so
-// ending the session leaves it running for the next check.
+// A session on the Mac Catalyst app (mac2), by its .app path when it is not running: by bundle id alone
+// mac2 answered "could not be found" for a build outside /Applications that macOS had not registered
+// (Lekhak TF-003; seen again 2026-10-07); a running app is registered. skipAppKill: the app is
+// tf-verify-boot.sh's to stop, so ending the session leaves it running for the next check.
 // Sevak TF-013: a mac2 session relaunches the app, so the variables `tf-verify-boot.sh start --env` gave
 // `open` have to reach the session too, or the relaunched app opens the owner's real data. They come
 // from the boot record's "env" (tests/.artifacts/verify/boot.json, or TF_BOOT_STATE) unless the caller
 // passes `environment`; an empty record sends none.
-export function bootEnv(path = process.env.TF_BOOT_STATE || 'tests/.artifacts/verify/boot.json') {
-  try { const e = JSON.parse(readFileSync(path, 'utf8')).env; return e && typeof e === 'object' ? e : {}; } catch { return {}; }
+const BOOT_STATE = () => process.env.TF_BOOT_STATE || 'tests/.artifacts/verify/boot.json';
+export function bootRecord(path = BOOT_STATE()) { try { return JSON.parse(readFileSync(path, 'utf8')) || {}; } catch { return {}; } }
+export function bootEnv(path = BOOT_STATE()) { const e = bootRecord(path).env; return e && typeof e === 'object' ? e : {}; }
+// TrStudio TF-013 and TF-014, Sevak TF-013 (30 Nov 2026): the boot started the app with no arguments, and a screen
+// check's session closed a running test copy and opened the app on the owner's own library: mac2 relaunches an app
+// that is running unless the session names its bundle id with noReset. The project's launch arguments
+// (Verify:Launch:Arguments, kept by tf-verify-boot.sh in the boot record as launch_args) go with every launch, and an
+// app marked Verify:Launch:NeedsArguments is never launched without them. The record wins; the settings fill a gap.
+export function launchArgs(rec = bootRecord()) {
+  let args = Array.isArray(rec.launch_args) ? rec.launch_args.map(String) : null;
+  if (!args) {
+    const s = setting('Verify:Launch:Arguments').trim();
+    args = !s ? [] : s.startsWith('[') ? JSON.parse(s).map(String) : (s.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((t) => t.replace(/^(["'])(.*)\1$/, '$2'));
+  }
+  const needs = typeof rec.needs_args === 'boolean' ? rec.needs_args : /^(true|1|yes)$/i.test(setting('Verify:Launch:NeedsArguments'));
+  return { args, needs };
 }
-export async function openSession(url, { bundleId, appPath = '', automationName = 'Mac2', platformName = 'mac', environment = null, extra = {} } = {}) {
+// whether a copy of the app runs now: from this .app, or under this bundle id (System Events, which starts nothing)
+export function macRunning(bundleId, appPath) {
+  if (appPath && appPid(appPath)) return true;
+  return !!bundleId && run('osascript', ['-e', `application id "${bundleId.replace(/"/g, '')}" is running`]) === 'true';
+}
+export async function openSession(url, { bundleId, appPath = '', automationName = 'Mac2', platformName = 'mac', environment = null, launch = null, extra = {} } = {}) {
   // the owner's screen switch (tf-screen.sh): a desktop session brings the app's window up, so none opens while it is on
   if (process.env.TF_OWNER_SCREEN === '1' || existsSync(`${process.env.TF_PROJECT_DIR || process.cwd()}/.tfcore/.session/owner-screen.json`))
     throw new Error('skipped: the owner is using this screen (bash .tfcore/utils/tf-screen.sh status); no desktop session opens');
   const base = url.replace(/\/$/, '');
-  const which = appPath ? { 'appium:appPath': appPath } : { 'appium:bundleId': bundleId };
+  const { args, needs } = launch || launchArgs();
+  const running = macRunning(bundleId, appPath);
+  const bid = bundleId || (running && appPath ? run('plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', `${appPath.replace(/\/$/, '')}/Contents/Info.plist`]) : '');
+  if (running && !bid) throw new Error(`not attached: a copy of ${appPath} is running and its bundle id is unknown, so a session would start it again; pass bundleId`);
+  if (!running && needs && !args.length)
+    throw new Error(`not launched: the project marks the app as needing launch arguments (Verify:Launch:NeedsArguments) and Verify:Launch:Arguments is empty, and no running copy${bid ? ` of ${bid}` : ''} was found to attach to; start the test copy with its arguments, or set Verify:Launch:Arguments`);
+  // a running copy is picked up as it is, by bundle id; one that is not running is started from its .app
+  const which = running ? { 'appium:bundleId': bid } : appPath ? { 'appium:appPath': appPath } : { 'appium:bundleId': bundleId };
   const env = environment || bootEnv();
   const v = await call(base, 'POST', '/session', { capabilities: { alwaysMatch: {
     platformName, 'appium:automationName': automationName, ...which,
     ...(Object.keys(env).length ? { 'appium:environment': env } : {}),
-    'appium:skipAppKill': true, 'appium:newCommandTimeout': 300, ...extra } } });
+    ...(args.length ? { 'appium:arguments': args } : {}),
+    'appium:skipAppKill': true, 'appium:noReset': true, 'appium:newCommandTimeout': 300, ...extra } } });
   const sp = `/session/${v.sessionId}`;
   const s = {
     id: v.sessionId,
@@ -73,7 +104,11 @@ export async function openSession(url, { bundleId, appPath = '', automationName 
       await s.call('POST', '/execute/sync', { script: 'macos: keys', args: [{ elementId: el, keys: [...t] }] }).catch(() => {});
       return holds();
     },
-    shot: (el) => s.call('GET', el ? `/element/${el}/screenshot` : '/screenshot'),
+    shot: async (el) => {
+      const vals = secretValues(), src = vals.length ? String(await s.call('GET', '/source').catch(() => '')) : '';
+      if (vals.some((v) => src.includes(v))) throw new Error('screenshot withheld: a secret from the test settings is on the screen');
+      return s.call('GET', el ? `/element/${el}/screenshot` : '/screenshot');
+    },
     close: () => call(base, 'DELETE', sp).catch(() => {}),
   };
   return s;

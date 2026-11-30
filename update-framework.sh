@@ -532,6 +532,15 @@ CANONICAL_SETTINGS='{
         ]
       },
       {
+        "matcher": "Read|Grep|Glob|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.tfcore/hooks/guard-run.sh\""
+          }
+        ]
+      },
+      {
         "matcher": "*",
         "hooks": [
           {

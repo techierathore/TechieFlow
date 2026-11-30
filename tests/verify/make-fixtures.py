@@ -194,7 +194,10 @@ Fixture.
 
 w("tests/verify/verify.spec.js", """
 const { test, expect } = require('@playwright/test');
-const BASE = process.env.BASE_URL || 'http://localhost:5117';
+// the address from the test settings file, where tf-verify-tests.sh puts it (Verify:BaseUrl), never the environment (owner, 30 Nov 2026)
+const fs = require('fs');
+const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\\uFEFF/, '')); } catch { return {}; } };
+const BASE = ((read('tests/verify/testsettings.Local.json').Verify || {}).BaseUrl) || ((read('tests/verify/testsettings.json').Verify || {}).BaseUrl) || 'http://localhost:5117';
 test('REQ-UI-001 home lists entries', async ({ page }) => {
   await page.goto(BASE + '/');
   await expect(page.locator('[data-testid="entry-list"] li')).toHaveCount(3);

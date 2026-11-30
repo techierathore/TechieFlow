@@ -5,7 +5,8 @@
 #                                              [--port N] [--config Release] [--static <dir>]
 #                                              [--environment Development]   (web: ASPNETCORE_ENVIRONMENT)
 #                                              [--env NAME=VALUE]…  (any head; kept in the record as "env")
-#   bash .tfcore/utils/tf-verify-boot.sh adopt --port N [--pid P]   (a head started by hand)
+#                                              [--published <exe|.app|folder>] [--args "…"]   (tf-boot-launch.sh)
+#   bash .tfcore/utils/tf-verify-boot.sh adopt --port N [--pid P] | --cdp <DevTools url>   (a head started by hand)
 # Settings: tests/verify/testsettings.json laid under the git-ignored testsettings.Local.json, read by
 # tf-testsettings.py (Sevak TF-015; no environment variable is a setting):
 #   Verify:Runner wsl|windows    on WSL, the side a web head runs on (default: WSL for a web project
@@ -13,6 +14,9 @@
 #   Verify:BootWaitSeconds N     how long a web copy has to answer (120)
 #   Verify:WindowsAppData <dir>  the Windows %APPDATA% from WSL, when cmd.exe cannot say
 #   Verify:AppEnv {"NAME": "v"}  handed to the app as --env NAME=v (an --env on the command line wins)
+#   Verify:Published <path>      a published build to start instead of building (--published wins)
+#   Verify:Launch:Arguments "…"  with every launch (--args wins); Verify:Launch:NeedsArguments true: never
+#                                started without them, a running copy is attached to (AstroLyfe TF-067, TrStudio TF-013)
 # TF_BOOT_RUNNER, TF_BOOT_WAIT and TF_WIN_APPDATA still work for one release, with a warning naming the key.
 #   bash .tfcore/utils/tf-verify-boot.sh stop [--port N]
 #   bash .tfcore/utils/tf-verify-boot.sh status [--port N]
@@ -53,10 +57,12 @@
 # copy of the latest start's, which the verdict reads. `stop --port N` stops that app only; a bare
 # `stop` stops the one boot.json names, and refuses while two or more are running. `stop` kills what
 # `start` started and nothing else. Never asks anyone to start anything.
-# Exit 0 booted / stopped · 2 NONE (reason printed; kind=build-error, host or no-driver) · 3 usage.
+# Every build is under tests/.artifacts/build, never the project's bin/ and obj/ (AstroLyfe TF-067).
+# Exit 0 booted / stopped · 2 NONE (reason printed; kind=build-error, host, no-driver or launch-args) · 3 usage.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/tf-portable.sh"   # bash-4 and GNU-only spellings go through the shim (stock Mac)
+source "$HERE/tf-boot-launch.sh"   # published builds, launch arguments, attaching, adopt
 # an app booted for a verify runs `git` by name under the guard: never a write to the project's repository (Chatur TF-037)
 [[ "${1:-}" == start ]] && { source "$HERE/tf-test-guard.sh"; tf_test_guard "$PWD"; }
 DIR="tests/.artifacts/verify"; STATE="$DIR/boot.json"; LOG="$DIR/app.log"; KEYED=""
@@ -94,55 +100,9 @@ for p in os.environ["TF_BOOT_FILES"].split():
     s=json.load(open(p)); s[sys.argv[1]]=json.loads(sys.argv[2]); json.dump(s,open(p,"w"),indent=1)' "$1" "$2"
 }
 
-# A boot record counts as a head that is up only while one of the Windows processes it names is still
-# running under the same program name (one tasklist.exe call): an app closed by hand, crashed or killed
-# with its window never passes through `stop`. A record whose processes are all gone is marked stopped,
-# with the reason, and the line names the ports it counted. When tasklist.exe does not answer, every
-# record not marked stopped is counted and the line says they were not checked.
+# The Windows heads this folder's boot records say are up, checked against the running processes (tf-boot-heads.py).
 # Prints "<count>|<what was counted>"; $1 the folder, $2 this boot's own port (left out).
-other_heads() {
-  python3 - "$1" "${2:-}" <<'HEADSPY'
-import glob, json, os, re, subprocess, sys
-d, mine = sys.argv[1], sys.argv[2]
-live = None
-try:
-    out = subprocess.run(["tasklist.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=20)
-    if out.returncode == 0:
-        live = {int(n): img.lower() for img, n in re.findall(r'^"([^"]*)","(\d+)"', out.stdout, re.M)}
-except Exception:
-    live = None
-up, gone = [], 0
-for f in sorted(glob.glob(os.path.join(d, "boot-*.json"))):
-    port = os.path.basename(f)[5:-5]
-    if port == mine:
-        continue
-    try:
-        s = json.load(open(f))
-    except Exception:
-        continue
-    if not (s.get("head") == "windows" and s.get("mode") == "cdp" and not s.get("stopped")):
-        continue
-    wp = [int(x) for x in s.get("win_pids") or [] if str(x).isdigit()]
-    # a process id is handed out again, so the id counts only while it still belongs to the program the
-    # record names
-    img = (s.get("win_image") or "").lower()
-    if live is not None and wp and not any(x in live and (not img or live[x] == img) for x in wp):
-        s["stopped"], s["stopped_why"] = True, "its Windows process was no longer running when another head booted"
-        try:
-            json.dump(s, open(f, "w"), indent=1)
-        except OSError:
-            pass
-        gone += 1
-        continue
-    up.append("port %s (%s%s)" % (port, s.get("win_image") or "app", ", pid " + "/".join(map(str, wp)) if wp else ""))
-what = ", ".join(up)
-if live is None and up:
-    what += "; not checked against the running processes, tasklist.exe did not answer"
-if gone:
-    what += ("; " if what else "") + "%d older boot record(s) whose app was no longer running were marked stopped" % gone
-print("%d|%s" % (len(up), what))
-HEADSPY
-}
+other_heads() { python3 "$HERE/tf-boot-heads.py" "$1" "${2:-}"; }
 
 find_projects() { # prints csproj paths under src/, source/, the root and one level down; never tests
   find . -maxdepth 4 -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' -not -path '*/node_modules/*' \
@@ -198,6 +158,7 @@ case "$cmd" in
   status) f="$STATE"; [[ -n "$SPORT" ]] && f="$DIR/boot-$SPORT.json"
           if [[ -f "$f" ]]; then cat "$f"; else echo "NONE no boot state${SPORT:+ for port $SPORT}"; fi; exit 0 ;;
   stop)
+    python3 "$HERE/tf-profile-watch.py" check 2>/dev/null   # OUTSIDE lines: the app wrote its data outside the project
     if [[ -n "$SPORT" ]]; then
       [[ -f "$DIR/boot-$SPORT.json" ]] || { echo "STOPPED nothing was started on port $SPORT"; exit 0; }
     else
@@ -236,7 +197,7 @@ s = json.load(open(path))
 # A Mac Catalyst head is quit the way Cmd-Q quits it. After a kill, macOS offers at the next start to
 # reopen the windows of a run that "quit unexpectedly", and that dialog stands in front of the first
 # screen. It is killed below only when it has not quit within 15 s.
-if s.get("bundle_id") and s.get("app_path") and not s.get("stopped"):
+if s.get("bundle_id") and s.get("app_path") and not s.get("stopped") and not s.get("attach"):
     exe_dir = os.path.join(s["app_path"], "Contents", "MacOS") + os.sep
     def mac_running():
         out = subprocess.run(["ps", "-A", "-ww", "-o", "command="], capture_output=True).stdout.decode(errors="replace")
@@ -286,10 +247,10 @@ if s.get("win_port"):
 # port and its files. The published copy names it: stop whatever runs from run-<port>/.
 m = re.search(r":(\d+)$", s.get("url") or "")
 run_port = port or (m.group(1) if m else "")
-marks = [os.path.join(os.getcwd(), d, f"run-{run_port}") + os.sep] if run_port else []
+marks = [os.path.join(os.getcwd(), d, f"run-{run_port}") + os.sep] if run_port and not s.get("attach") else []
 # A Mac Catalyst head: opening an Appium session starts the app again under a new process, so the
 # pid written at boot is gone and the app is not; stop whatever runs from this boot's .app.
-if s.get("app_path"):
+if s.get("app_path") and not s.get("attach"):
     marks.append(os.path.join(s["app_path"], "Contents", "MacOS") + os.sep)
 if marks:
     try:
@@ -334,37 +295,12 @@ for f in twins:
 print(f"STOPPED head={s.get('head')} mode={s.get('mode')} pids={s.get('pids')}")
 PY
     exit 0 ;;
-  adopt)
-    # `adopt` records a head started by hand: the process listening on the port, the URL, a boot record
-    # like start's, so the verdict, the tests and `stop` treat it as booted.
-    APORT=""; APID=""; AURL=""; APROJ=""; ALOG=""
-    while [[ $# -gt 0 ]]; do
-      case "$1" in
-        --port) APORT="${2:-}"; shift 2 ;;
-        --pid) APID="${2:-}"; shift 2 ;;
-        --project) APROJ="${2:-}"; shift 2 ;;
-        *) echo "tf-verify-boot: unknown argument $1" >&2; exit 3 ;;
-      esac
-    done
-    [[ "$APORT" =~ ^[0-9]+$ ]] || { echo "tf-verify-boot: adopt needs --port N (the port the hand-started head listens on)" >&2; exit 3; }
-    AURL="${AURL:-http://localhost:$APORT}"; AURL="${AURL%/}"
-    if [[ -z "$APID" ]]; then
-      command -v lsof >/dev/null 2>&1 && APID="$(lsof -t -iTCP:"$APORT" -sTCP:LISTEN 2>/dev/null | head -1)"
-      [[ -z "$APID" ]] && command -v ss >/dev/null 2>&1 && APID="$(ss -ltnpH "sport = :$APORT" 2>/dev/null | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2)"
-    fi
-    if [[ ! "$APID" =~ ^[0-9]+$ ]] || ! kill -0 "$APID" 2>/dev/null; then
-      echo "NONE kind=host reason=no process of this machine found listening on port $APORT${APID:+ (pid $APID is not running)}; pass --pid <the head's pid>"; exit 2
-    fi
-    poll_http "$AURL/" 6 "$APID" || { echo "NONE kind=host reason=pid $APID is running but $AURL/ does not answer"; exit 2; }
-    KEYED="$DIR/boot-$APORT.json"; LOG="${ALOG:-$DIR/app-$APORT.log}"
-    write_state web base "$AURL" "$APID" "started by hand (adopted)" "$APROJ" "" "" "$PLATFORM"
-    set_state adopted true
-    echo "BOOTED head=web mode=base url=$AURL rung=adopted pid=$APID log=$LOG stop=\"bash .tfcore/utils/tf-verify-boot.sh stop --port $APORT\""; exit 0 ;;
+  adopt) boot_adopt "$@" ;;   # a head started by hand (tf-boot-launch.sh)
   start) ;;
-  *) sed -n '2,49p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 3 ;;
+  *) sed -n '2,61p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 3 ;;
 esac
 
-HEAD=""; PROJECT=""; PORT=""; CONFIG=""; STATIC=""; PROBE="/"; DRYRUN=0; ENVNAME=""; APPENV=()
+HEAD=""; PROJECT=""; PORT=""; CONFIG=""; STATIC=""; PROBE="/"; DRYRUN=0; ENVNAME=""; APPENV=(); PUBLISHED=""; LARGS_CLI=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     # --env: a variable the app reads (a throw-away data folder, a verification switch), on every
@@ -379,6 +315,7 @@ while [[ $# -gt 0 ]]; do
     --port) PORT="${2:-}"; shift 2 ;;
     --config) CONFIG="${2:-}"; shift 2 ;;
     --static) STATIC="${2:-}"; HEAD="static"; shift 2 ;;
+    --published) PUBLISHED="${2:-}"; shift 2 ;; --args) LARGS_CLI="${2:-}"; shift 2 ;;   # tf-boot-launch.sh
     *) echo "tf-verify-boot: unknown argument $1" >&2; exit 3 ;;
   esac
 done
@@ -388,6 +325,7 @@ RUNNER="$(tfset Verify:Runner --env-name TF_BOOT_RUNNER)"   # wsl | windows: the
 case "$RUNNER" in ""|wsl|windows) ;; *) echo "tf-verify-boot: Verify:Runner (testsettings) is wsl or windows, not '$RUNNER'" >&2; exit 3 ;; esac
 WAIT="$(tfset Verify:BootWaitSeconds --env-name TF_BOOT_WAIT)"; [[ "$WAIT" =~ ^[0-9]+$ ]] || WAIT=120   # seconds a web copy has to answer
 WINAPPDATA="$(tfset Verify:WindowsAppData --env-name TF_WIN_APPDATA)"
+launch_setup   # Verify:Launch:Arguments / NeedsArguments, or --args (TrStudio TF-013)
 # Verify:AppEnv: the app's own variables from the settings, unless the command line names the same one
 while IFS= read -r kv; do
   [[ "$kv" =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]] || continue
@@ -473,6 +411,8 @@ if [[ "$HEAD" == windows && -n "$PROJECT" ]] && ! is_hybrid "$PROJECT"; then
   echo "NONE head=windows kind=no-webview reason=$PROJECT is a MAUI app with no BlazorWebView (no AddMauiBlazorWebView, no <BlazorWebView>): it has no web view, so it is not drivable over CDP; its rows are graded by their tests"; exit 2
 fi
 if [[ $DRYRUN -eq 1 ]]; then echo "PICK head=${HEAD:-none} project=${PROJECT:-none}"; exit 0; fi
+# the app's own data places, before a desktop head starts; `stop` says what the app wrote there (owner, 30 Nov 2026, rule c)
+case "$HEAD" in windows|maccatalyst) python3 "$HERE/tf-profile-watch.py" snapshot "${PROJECT:-}" >/dev/null 2>&1 ;; esac
 case "$HEAD" in
   android|ios)
     write_state "$HEAD" none "" "" "" "${PROJECT:-}" "no driver for the $HEAD head ships in this framework version" no-driver "$PLATFORM"
@@ -494,6 +434,7 @@ fi
 PDIR="$(dirname "$PROJECT")"; PNAME="$(basename "$PROJECT" .csproj)"
 ASM="$(grep -oE '<AssemblyName>[^<]+' "$PROJECT" 2>/dev/null | head -1 | sed 's/<AssemblyName>//')"; ASM="${ASM:-$PNAME}"
 CFGARGS=(); [[ -n "$CONFIG" ]] && CFGARGS=(-c "$CONFIG")
+PUB=""; if [[ "$HEAD" != web ]]; then resolve_published "$HEAD"; elif [[ -n "$PUBLISHED" ]]; then echo "tf-verify-boot: --published starts a desktop head (windows, maccatalyst), not a web one" >&2; exit 3; fi
 
 # ---- maccatalyst (MAUI on this Mac, reached over Appium's mac2 driver) -----------------------
 if [[ "$HEAD" == "maccatalyst" ]]; then
@@ -540,6 +481,12 @@ PY
     fi
   fi
   stop_appium() { [[ -n "$APPIUM_PID" ]] && kill "$APPIUM_PID" 2>/dev/null; }
+  RUNG="tf-build.sh build -f $TFM"; XNOTE=""; APP_PID=""
+  if needs_refused; then   # TrStudio TF-013: never started without its arguments; a copy already running is attached to
+    APP="$(mac_running "$([[ -n "$PUB" ]] && /usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$PUB/Contents/Info.plist" 2>/dev/null || echo "$ASM")")"
+    [[ -n "$APP" ]] || { stop_appium; launch_refuse maccatalyst "$PROJECT" "no running copy of the app was found to attach to"; }
+    ATTACH=1; RUNG="attached to a running copy"
+  else
   # the Mac rules first (coding-standards-dotnet.md §9): a missing scene manifest is stopped here,
   # before a build that macOS 27 would end at the first window; a WARN is printed and the boot goes on
   chk="$(bash "$HERE/tf-maccatalyst-check.sh" "$PROJECT" 2>&1)"; crc=$?
@@ -551,6 +498,7 @@ PY
     echo "NONE head=maccatalyst kind=build-error reason=$first (bash .tfcore/utils/tf-maccatalyst-check.sh)"; exit 2
   fi
   [[ $crc -eq 1 ]] && grep -E '^FAIL' <<<"$chk" | sed 's/^FAIL/WARN (fatal from macOS 27)/' >&2
+  if [[ -n "$PUB" ]]; then APP="$PUB"; RUNG="published build $PUB"; else   # AstroLyfe TF-067: adopted, never built
   BARGS=(-f "$TFM" -c "${CONFIG:-Debug}")
   echo "### build $PROJECT -f $TFM" >> "$LOG"
   out="$(bash "$HERE/tf-build.sh" build "$PROJECT" -- "${BARGS[@]}" 2>&1)"; brc=$?
@@ -565,14 +513,16 @@ PY
     write_state maccatalyst none "" "" "tf-build.sh build -f $TFM" "$PROJECT" "${verdict:-the build failed}" "$kind" "$PLATFORM"
     echo "NONE head=maccatalyst kind=$kind reason=${verdict:-the build failed} (log $LOG)"; exit 2
   fi
-  APP="$(ls -td "$PDIR/bin/${CONFIG:-Debug}/$TFM"/*.app "$PDIR/bin/${CONFIG:-Debug}/$TFM"/*/*.app 2>/dev/null | head -1)"
+  B="$BUILD_ART/bin/$PNAME/$(tr 'A-Z' 'a-z' <<<"${CONFIG:-Debug}")"   # the build's own folder: debug_<tfm>[_<rid>]/
+  APP="$(ls -td "$B"*/*.app "$B"*/*/*.app 2>/dev/null | head -1)"
   if [[ -z "$APP" ]]; then
-    stop_appium; write_state maccatalyst none "" "" "tf-build.sh build -f $TFM" "$PROJECT" "the build wrote no .app under $PDIR/bin/${CONFIG:-Debug}/$TFM" host "$PLATFORM"
-    echo "NONE head=maccatalyst kind=host reason=the build wrote no .app under $PDIR/bin/${CONFIG:-Debug}/$TFM (log $LOG)"; exit 2
-  fi
+    stop_appium; write_state maccatalyst none "" "" "$RUNG" "$PROJECT" "the build wrote no .app under $B*" host "$PLATFORM"
+    echo "NONE head=maccatalyst kind=host reason=the build wrote no .app under $B* (log $LOG)"; exit 2
+  fi; fi; fi
   APP="$(cd "$APP" && pwd)"
   BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist" 2>/dev/null)"
   EXE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null)"
+  if [[ -z "$ATTACH" ]]; then
   if OLD="$(pgrep -f "$APP/Contents/MacOS/$EXE" | head -1)" && [[ -n "$OLD" ]]; then
     stop_appium; write_state maccatalyst none "" "" "" "$PROJECT" "another copy of $EXE is already running (pid $OLD)" host "$PLATFORM"
     echo "NONE head=maccatalyst kind=host reason=another copy of $EXE is already running (pid $OLD), and mac2 would attach to either; stop it first"; exit 2
@@ -582,8 +532,8 @@ PY
   # ("Killed: 9"). Its output goes to the log through open's own options.
   # -ApplePersistenceIgnoreState: never offer to reopen the windows of an earlier run
   OENV=(); for kv in ${APPENV[@]+"${APPENV[@]}"}; do OENV+=(--env "$kv"); done   # --env
-  OPENERR="$(open -n ${OENV[@]+"${OENV[@]}"} -o "$ROOT_LOG" --stderr "$ROOT_LOG" "$APP" --args -ApplePersistenceIgnoreState YES 2>&1)"; printf '%s\n' "$OPENERR" >> "$LOG"
-  APP_PID=""; i=0
+  OPENERR="$(open -n ${OENV[@]+"${OENV[@]}"} -o "$ROOT_LOG" --stderr "$ROOT_LOG" "$APP" --args -ApplePersistenceIgnoreState YES ${LARGS[@]+"${LARGS[@]}"} 2>&1)"; printf '%s\n' "$OPENERR" >> "$LOG"
+  i=0
   while [[ $i -lt 10 && -z "$APP_PID" ]]; do sleep 1; i=$((i+1)); APP_PID="$(pgrep -f "$APP/Contents/MacOS/$EXE" | head -1)"; done
   i=0; while [[ -n "$APP_PID" && $i -lt 8 ]] && kill -0 "$APP_PID" 2>/dev/null; do sleep 1; i=$((i+1)); done
   if [[ -z "$APP_PID" ]] || ! kill -0 "$APP_PID" 2>/dev/null; then
@@ -598,11 +548,11 @@ PY
     fi
     write_state maccatalyst none "" "" "tf-build.sh build -f $TFM" "$PROJECT" "the app quit on start${crash:+ (crash report $crash)}$hint" build-error "$PLATFORM"
     echo "NONE head=maccatalyst kind=build-error reason=the app quit on start${crash:+ (crash report $crash)}$hint (log $LOG)"; exit 2
-  fi
-  write_state maccatalyst appium "$AURL" "$APP_PID $APPIUM_PID" "tf-build.sh build -f $TFM" "$PROJECT" "" "" "$PLATFORM"
+  fi; fi
+  write_state maccatalyst appium "$AURL" "$APP_PID $APPIUM_PID" "$RUNG" "$PROJECT" "" "" "$PLATFORM"
   set_state bundle_id "$(json_escape "$BUNDLE")"
   set_state app_path "$(json_escape "$APP")"
-  save_env   # before the first session: tf-appium.mjs openSession() passes it as appium:environment
+  save_env; save_launch   # before the first session: tf-appium.mjs openSession() passes them on, and attaches
   # A running process and an answering Appium are not a boot. A mac2 session has to open
   # and find the app's own window on view, not a system dialog, before this says BOOTED.
   SHOT="$PWD/$DIR/boot-$APORT-window.png"
@@ -618,7 +568,7 @@ except Exception: print("")' "$FIRST" "$1"; }
     why="$(fs reason)"; why="${why:-$(cut -c1-200 <<<"$FIRST")}"
     fix="$(bash "$HERE/tf-mac-host-check.sh" --session "$why" "$(fs stage)" "$DIR/appium-$APORT.log")"   # the fix that reason calls for
     bash "${BASH_SOURCE[0]}" stop --port "$APORT" >/dev/null 2>&1
-    write_state maccatalyst none "" "" "tf-build.sh build -f $TFM" "$PROJECT" "the app started but its first screen was not reached: $why$fix" host "$PLATFORM"
+    write_state maccatalyst none "" "" "$RUNG" "$PROJECT" "the app started but its first screen was not reached: $why$fix" host "$PLATFORM"
     echo "NONE head=maccatalyst kind=host reason=the app started but its first screen was not reached: $why$fix (log $LOG)"; exit 2
   fi
   set_state first_screen "$(json_escape "$SHOT")"
@@ -626,7 +576,7 @@ except Exception: print("")' "$FIRST" "$1"; }
   [[ -n "$DISMISSED" ]] && { set_state dismissed "$(json_escape "$DISMISSED")"; echo "tf-verify-boot: $DISMISSED" >&2; }
   [[ -n "$XNOTE" ]] && set_state xcode_check "$(json_escape "off: $XNOTE")"
   [[ $WEBVIEW -eq 1 ]] && set_state webview true
-  echo "BOOTED head=maccatalyst mode=appium url=$AURL bundle=$BUNDLE project=$PROJECT tfm=$TFM$([[ $WEBVIEW -eq 1 ]] && echo ' webview=yes (control names not measured)') pid=$APP_PID${APPIUM_PID:+ appium-pid=$APPIUM_PID}${XNOTE:+ xcode-check=off ($XNOTE)} window=$DIR/boot-$APORT-window.png log=$LOG stop=\"bash .tfcore/utils/tf-verify-boot.sh stop --port $APORT\""
+  echo "BOOTED head=maccatalyst mode=appium${ATTACH:+ attach=yes} url=$AURL bundle=$BUNDLE project=$PROJECT tfm=$TFM$([[ $WEBVIEW -eq 1 ]] && echo ' webview=yes (control names not measured)') pid=$APP_PID${APPIUM_PID:+ appium-pid=$APPIUM_PID}${XNOTE:+ xcode-check=off ($XNOTE)} window=$DIR/boot-$APORT-window.png log=$LOG stop=\"bash .tfcore/utils/tf-verify-boot.sh stop --port $APORT\""
   exit 0
 fi
 
@@ -637,6 +587,7 @@ if [[ "$HEAD" == "web" ]]; then
     [[ -f "$LS" ]] && PORT="$(grep -oE 'http://localhost:[0-9]+' "$LS" | head -1 | sed 's#.*:##')"
     PORT="${PORT:-5099}"
   fi
+  needs_refused && web_attach   # TrStudio TF-013: never started without its arguments; one already serving is attached to
   if curl -s -o /dev/null -m 2 "http://localhost:$PORT/" 2>/dev/null; then
     echo "NONE head=web reason=port $PORT is already in use; stop that process or pass --port"; exit 2
   fi
@@ -705,7 +656,7 @@ PY
           WPD="$(winarg "$(wslpath -w "$PDIR")")"; WDLL="$(winarg "$(wslpath -w "$RUN/$ASM.dll")")"
           WWEB=""; [[ -d "$RUN/wwwroot" ]] && WWEB="--webroot $(winarg "$(wslpath -w "$RUN/wwwroot")")"
           sets=""; for kv in ${LSENV[@]+"${LSENV[@]}"}; do sets+="set $kv&& "; done
-          nohup cmd.exe /c "cd /d $WPD && ${sets}dotnet $WDLL --urls http://0.0.0.0:$PORT --contentRoot $WPD $WWEB" >> "$LOG" 2>&1 < /dev/null &
+          nohup cmd.exe /c "cd /d $WPD && ${sets}dotnet $WDLL --urls http://0.0.0.0:$PORT --contentRoot $WPD $WWEB$(win_args)" >> "$LOG" 2>&1 < /dev/null &
           PID=$!; label="cmd.exe /c dotnet" ;;
         *)
           runner="dotnet"; [[ "$verdict" == *"via ~/.dotnet/dotnet"* ]] && runner="$HOME/.dotnet/dotnet"
@@ -728,7 +679,7 @@ PY
           WEBR=(); [[ -d "$RUN/wwwroot" ]] && WEBR=(--webroot "$ROOTDIR/$RUN/wwwroot")
           # the redirections belong to the whole background group and the group becomes the app: a group
           # left waiting on its app keeps this script's output open, so a caller reading it waits for ever
-          ( cd "$PDIR" || exit 1; exec env ${LSENV[@]+"${LSENV[@]}"} nohup "$runner" "$ROOTDIR/$RUN/$ASM.dll" --urls "$URL" --contentRoot "$PWD" ${WEBR[@]+"${WEBR[@]}"} ) \
+          ( cd "$PDIR" || exit 1; exec env ${LSENV[@]+"${LSENV[@]}"} nohup "$runner" "$ROOTDIR/$RUN/$ASM.dll" --urls "$URL" --contentRoot "$PWD" ${WEBR[@]+"${WEBR[@]}"} ${LARGS[@]+"${LARGS[@]}"} ) \
               >> "$ROOTDIR/$LOG" 2>&1 < /dev/null &
           PID=$!; label="$([[ "$runner" == dotnet ]] && echo dotnet || echo '~/.dotnet/dotnet')" ;;
       esac
@@ -739,7 +690,7 @@ PY
         set_state run_dir "$(json_escape "$RUN")"
         [[ -n "$WIN" ]] && set_state win_port "$PORT"
         [[ -n "$SIDE" ]] && set_state side "$(json_escape "$SIDE")"
-        save_env
+        save_env; save_launch
         echo "BOOTED head=web mode=base url=$URL rung=$label project=$PROJECT copy=$RUN${SIDE:+ side=$SIDE} pid=$PID log=$LOG stop=\"bash .tfcore/utils/tf-verify-boot.sh stop --port $PORT\""; exit 0
       fi
       pkill -P "$PID" 2>/dev/null; kill "$PID" 2>/dev/null
@@ -765,10 +716,10 @@ PY
     case "$r" in
       cmd.exe)
         WP="$(winarg "$(wslpath -w "$PROJECT")")"
-        nohup cmd.exe /c "dotnet run --project $WP ${CFGARGS[*]:-} --urls $URL" >> "$LOG" 2>&1 < /dev/null &
+        nohup cmd.exe /c "dotnet run --project $WP --artifacts-path $(winarg "$(wslpath -w "$PWD/$BUILD_ART")") ${CFGARGS[*]:-} --urls $URL$(win_args | sed 's/^./ -- &/')" >> "$LOG" 2>&1 < /dev/null &
         PID=$!; label="cmd.exe /c dotnet" ;;
       *)
-        ASPNETCORE_ENVIRONMENT="${ENVNAME:-${ASPNETCORE_ENVIRONMENT:-Development}}" nohup env ${APPENV[@]+"${APPENV[@]}"} "$r" run --project "$PROJECT" ${CFGARGS[@]+"${CFGARGS[@]}"} --urls "$URL" >> "$LOG" 2>&1 < /dev/null &
+        ASPNETCORE_ENVIRONMENT="${ENVNAME:-${ASPNETCORE_ENVIRONMENT:-Development}}" nohup env ${APPENV[@]+"${APPENV[@]}"} "$r" run --project "$PROJECT" --artifacts-path "$PWD/$BUILD_ART" ${CFGARGS[@]+"${CFGARGS[@]}"} --urls "$URL" ${LARGS_RUN[@]+"${LARGS_RUN[@]}"} >> "$LOG" 2>&1 < /dev/null &
         PID=$!; label="$r" ;;
     esac
     tried+=("$label")
@@ -776,7 +727,7 @@ PY
       WP_PORT=""; [[ "$r" == "cmd.exe" ]] && WP_PORT="$PORT"
       write_state web base "$URL" "$PID" "$label" "$PROJECT" "" "" "$PLATFORM"
       [[ -n "$WP_PORT" ]] && set_state win_port "$WP_PORT"
-      save_env
+      save_env; save_launch
       echo "BOOTED head=web mode=base url=$URL rung=$label project=$PROJECT pid=$PID log=$LOG stop=\"bash .tfcore/utils/tf-verify-boot.sh stop --port $PORT\""; exit 0
     fi
     pkill -P "$PID" 2>/dev/null; kill "$PID" 2>/dev/null
@@ -818,9 +769,13 @@ echo "### windows head: $PROJECT -f $TFM (DevTools $CDP_PORT, relay $RELAY_PORT)
 # this start's own Windows processes: the app's ids before it, so the new ones are this boot's and
 # stop kills them alone, never every copy of the program (taskkill /IM stops another agent's app too)
 win_ids() { powershell.exe -NoProfile -Command "Get-Process -Name '$ASM' -ErrorAction SilentlyContinue | ForEach-Object { \$_.Id }" 2>/dev/null | tr -d '\r' | grep -E '^[0-9]+$' | sort; }
+needs_refused && win_attach   # TrStudio TF-013: never started without its arguments; a copy already running is attached to
 BEFORE_IDS="$(win_ids)"
 APPSET=""; for kv in ${APPENV[@]+"${APPENV[@]}"}; do APPSET+="set $kv&& "; done   # --env
-nohup cmd.exe /c "${UDF_SET}${APPSET}set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=$CDP_PORT&& dotnet run --project $WP -f $TFM ${CFGARGS[*]:-}" >> "$LOG" 2>&1 < /dev/null &
+# AstroLyfe TF-067: built into tests/.artifacts/build and run from there, or a published build started as it is
+if [[ -n "$PUB" ]]; then RUNG="published build $PUB"; LAUNCH="cd /d $(winarg "$(wslpath -w "$(dirname "$PUB")")")&& $(winarg "$(wslpath -w "$PUB")")$(win_args)"
+else RUNG="cmd.exe /c dotnet run -f $TFM"; LAUNCH="dotnet run --project $WP -f $TFM --artifacts-path $(winarg "$(wslpath -w "$PWD/$BUILD_ART")") ${CFGARGS[*]:-}$(win_args | sed 's/^./ -- &/')"; fi
+nohup cmd.exe /c "${UDF_SET}${APPSET}set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=$CDP_PORT&& $LAUNCH" >> "$LOG" 2>&1 < /dev/null &
 APP_PID=$!
 nohup powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$RELAY" -ListenPort "$RELAY_PORT" -TargetPort "$CDP_PORT" >> "$DIR/relay.log" 2>&1 < /dev/null &
 RELAY_PID=$!
@@ -837,7 +792,7 @@ while [[ $i -lt 300 && -z "$URL" ]]; do
     if grep -qE "$CODE_ERR" <<<"$seg"; then
       first="$(grep -E 'error (CS|RZ|BL|XC|XLS|MSB|NU)[0-9]+' <<<"$seg" | head -1 | sed 's/^[[:space:]]*//' | cut -c1-160)"
       kill "$RELAY_PID" 2>/dev/null
-      write_state windows none "" "" "cmd.exe /c dotnet run -f $TFM" "$PROJECT" "build error: $first" build-error "$PLATFORM"
+      write_state windows none "" "" "$RUNG" "$PROJECT" "build error: $first" build-error "$PLATFORM"
       echo "NONE head=windows kind=build-error reason=the code does not build: $first (log $LOG)"; exit 2
     fi
   fi
@@ -850,13 +805,13 @@ if [[ -z "$URL" ]]; then
   # the relay runs Windows-side and outlives its WSL parent: left up, a second try fails "Only one
   # usage of each socket address"
   powershell.exe -NoProfile -Command "Get-NetTCPConnection -LocalPort $RELAY_PORT -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id \$_.OwningProcess -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1
-  write_state windows none "" "" "cmd.exe /c dotnet run -f $TFM" "$PROJECT" "the DevTools port $RELAY_PORT never answered within 300 s" host "$PLATFORM"
+  write_state windows none "" "" "$RUNG" "$PROJECT" "the DevTools port $RELAY_PORT never answered within 300 s" host "$PLATFORM"
   echo "NONE head=windows kind=host reason=the app's DevTools port never answered on ${HOSTS[*]}:$RELAY_PORT within 300 s (log $LOG, relay $DIR/relay.log)"; exit 2
 fi
-write_state windows cdp "$URL" "$APP_PID $RELAY_PID" "cmd.exe /c dotnet run -f $TFM" "$PROJECT" "" "" "$PLATFORM"
+write_state windows cdp "$URL" "$APP_PID $RELAY_PID" "$RUNG" "$PROJECT" "" "" "$PLATFORM"
 set_state win_image "\"$ASM.exe\""
 set_state win_pids "[$(tr ' ' '\n' <<<"$MINE" | grep -E '^[0-9]+$' | paste -sd, -)]"
 set_state cdp_port "$CDP_PORT"
-save_env
-echo "BOOTED head=windows mode=cdp url=$URL project=$PROJECT tfm=$TFM pids=$APP_PID,$RELAY_PID image=$ASM.exe log=$LOG"
+save_env; save_launch
+echo "BOOTED head=windows mode=cdp url=$URL project=$PROJECT tfm=$TFM${PUB:+ published=$PUB} pids=$APP_PID,$RELAY_PID image=$ASM.exe log=$LOG"
 exit 0

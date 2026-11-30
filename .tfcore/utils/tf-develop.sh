@@ -229,7 +229,7 @@ try:
         except Exception: continue
         if r.get("kind", "run") == "run" and r.get("app") in (None, app) and r.get("started") and r.get("cmd") != "develop-status": runs.append(r)
 except OSError: pass
-voided = {(r.get("cmd"), r.get("started")) for r in runs if r.get("kind") == "run-void"}
+voided = {(r.get("cmd"), r.get("started")): n for n, r in enumerate(runs) if r.get("kind") == "run-void"}   # names the records above it
 def hm(s): s = int(s or 0); return f"{s // 3600} h {s % 3600 // 60:02d} min" if s >= 3600 else f"{s // 60} min {s % 60:02d} s"
 NAMES = {"day1": "Day 1, stage 1 (BRD, Architecture, mockups)", "day1-2": "Day 1, stage 2 (checklist, documents)",
          "build": "Build and verify", "handoff": "Handoff (UsageGuide, UAT-ready)", "build-p": "Phase {}: build and verify", "handoff-p": "Phase {}: handoff"}
@@ -248,7 +248,7 @@ def inside(r, wins):
 for name in order:
     ats = attempts[name]; p = ats[-1]
     wins = [(t(x.get("started")), t(x.get("ended")) or datetime.datetime.utcnow()) for x in ats if t(x.get("started"))]
-    rs = [r for r in runs if (r.get("cmd"), r.get("started")) not in voided and inside(r, wins)]
+    rs = [r for n, r in enumerate(runs) if n >= voided.get((r.get("cmd"), r.get("started")), -1) and r.get("kind") != "run-void" and inside(r, wins)]
     # A record lying wholly inside another (devguide inside handoff-phase) is dropped, or its tokens count twice;
     # working time is the union of the windows, not their sum.
     span = lambda r: (t(r.get("started")), t(r.get("ended")) or t(r.get("started")))

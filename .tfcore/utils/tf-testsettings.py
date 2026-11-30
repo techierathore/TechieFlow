@@ -23,6 +23,14 @@ on stderr which key in testsettings.Local.json to move it to. The framework's ke
   Verify:Login:Path / User / Password   the screen and mockup checks' sign-in (--login-path/--user/--password)
   Verify:Login:TestUser   the Test users number to sign in as, when User is empty (its Email and Password)
   Verify:Screens:Sizes    more windows for the screen check, "WIDTHxHEIGHT@RATIO,…" ("950x546@1.5"; Sevak TF-046)
+  Verify:Db:Engine        postgres | sqlserver | mysql | sqlite; empty = no database (tf-db-reach.py, tf-resources.py)
+  Verify:Db:Server        the TEST server's maintenance-database connection; Local file only (else Db:ConnectionString)
+  Verify:Db:OwnerDatabases  the owner's own databases, never reached or dropped (else Db:OwnerDatabases; none = the app's name)
+  Verify:Db:TestPrefix    what every database a test makes starts with, default tft_<app lowercased>_
+  Verify:Published        a published build (.exe, .app or its folder) the boot starts instead of building (--published wins)
+  Verify:Launch:Arguments the app's launch arguments, one string or a JSON array; every launch carries them (--args wins)
+  Verify:Launch:NeedsArguments  true: never started without them; a running copy is attached to, else NONE kind=launch-args
+  Verify:InstallScript    the project's own install script: the one act a run may do outside the project (tf_guard_data.py)
   TestUsers:<n>:Email / Password / FirstName / LastName   the usage guide's Test users, by their number
   AppManager:BaseUrl / ApiKey / ApplicationId / DeviceId  for tf-register-test-users.mjs only
 `get` prints the value (an empty line when unset) and exits 0; `set-local` writes only the Local file.
@@ -131,7 +139,8 @@ def set_local(key, value):
 
 def _mask(tree):
     if isinstance(tree, dict):
-        return {k: ("***" if re.search(r"(?i)password|apikey|secret|token", k) and tree[k] else _mask(tree[k])) for k in tree}
+        # a connection string carries its password too (owner, 30 Nov 2026: `show` is the one view of the settings an agent gets)
+        return {k: ("***" if re.search(r"(?i)pass|pwd|secret|token|key|conn|credential", k) and tree[k] else _mask(tree[k])) for k in tree}
     return tree
 
 

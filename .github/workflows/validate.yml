@@ -64,7 +64,10 @@ jobs:
               awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; next}
                    l != "" && /^     [^ ]/ {sub(/^ +/, ""); print l " | " $0; l = ""; next}
                    {if (l != "") print l; l = ""}
-                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 | while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done; fi
+                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 > "$RUNNER_TEMP/fails.txt"
+              # a suite that stops without a FAIL line (set -u on an unset variable, 30 Nov 2026) still names itself
+              [ -s "$RUNNER_TEMP/fails.txt" ] || printf 'exit %s with no FAIL line; last line: %s\n' "$rc" "$(grep -v '^[[:space:]]*$' "$RUNNER_TEMP/suite.out" | tail -1 | cut -c1-200)" > "$RUNNER_TEMP/fails.txt"
+              while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done < "$RUNNER_TEMP/fails.txt"; fi
             echo "::endgroup::"
           done
           if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi
@@ -88,7 +91,10 @@ jobs:
               awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; next}
                    l != "" && /^     [^ ]/ {sub(/^ +/, ""); print l " | " $0; l = ""; next}
                    {if (l != "") print l; l = ""}
-                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 | while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done; fi
+                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 > "$RUNNER_TEMP/fails.txt"
+              # a suite that stops without a FAIL line (set -u on an unset variable, 30 Nov 2026) still names itself
+              [ -s "$RUNNER_TEMP/fails.txt" ] || printf 'exit %s with no FAIL line; last line: %s\n' "$rc" "$(grep -v '^[[:space:]]*$' "$RUNNER_TEMP/suite.out" | tail -1 | cut -c1-200)" > "$RUNNER_TEMP/fails.txt"
+              while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done < "$RUNNER_TEMP/fails.txt"; fi
             echo "::endgroup::"
           done
           if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi
@@ -167,7 +173,10 @@ jobs:
               awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; next}
                    l != "" && /^     [^ ]/ {sub(/^ +/, ""); print l " | " $0; l = ""; next}
                    {if (l != "") print l; l = ""}
-                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 | while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done; fi
+                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 > "$RUNNER_TEMP/fails.txt"
+              # a suite that stops without a FAIL line (set -u on an unset variable, 30 Nov 2026) still names itself
+              [ -s "$RUNNER_TEMP/fails.txt" ] || printf 'exit %s with no FAIL line; last line: %s\n' "$rc" "$(grep -v '^[[:space:]]*$' "$RUNNER_TEMP/suite.out" | tail -1 | cut -c1-200)" > "$RUNNER_TEMP/fails.txt"
+              while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done < "$RUNNER_TEMP/fails.txt"; fi
             echo "::endgroup::"
           done
           if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi
@@ -191,7 +200,10 @@ jobs:
               awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; next}
                    l != "" && /^     [^ ]/ {sub(/^ +/, ""); print l " | " $0; l = ""; next}
                    {if (l != "") print l; l = ""}
-                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 | while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done; fi
+                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 > "$RUNNER_TEMP/fails.txt"
+              # a suite that stops without a FAIL line (set -u on an unset variable, 30 Nov 2026) still names itself
+              [ -s "$RUNNER_TEMP/fails.txt" ] || printf 'exit %s with no FAIL line; last line: %s\n' "$rc" "$(grep -v '^[[:space:]]*$' "$RUNNER_TEMP/suite.out" | tail -1 | cut -c1-200)" > "$RUNNER_TEMP/fails.txt"
+              while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done < "$RUNNER_TEMP/fails.txt"; fi
             echo "::endgroup::"
           done
           if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi

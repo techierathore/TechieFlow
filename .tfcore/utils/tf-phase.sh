@@ -66,6 +66,16 @@ case "${1:-}" in
     printf '{%s"cmd":"%s","app":"%s","started":"%s"}\n' "$OUTER" "$CMD" "$APP" "$NOW" > "$FILE"
     echo "$NOW"
     echo "tf-phase: $CMD${APP:+ $APP} started $NOW (marker .tfcore/.session/phase.json)" >&2
+    # What a killed or failed run's tests made and left in the ledger is removed before this command starts
+    # (owner, 30 Nov 2026: AstroLyfe's run left four test databases on the server). Not for a command run inside
+    # another (a verify inside a build): the outer command's tests may still be using what they made.
+    if [[ -z "$CHAINED" && -s "$ROOT/tests/.artifacts/resources.jsonl" && -f "$ROOT/.tfcore/utils/tf-resources.sh" ]]; then
+      bash "$ROOT/.tfcore/utils/tf-resources.sh" --root "$ROOT" cleanup --quiet 2>&1 | sed 's/^/tf-phase: /' >&2 || true
+    fi
+    # and the test server's databases as this command starts: the closing check names one a test made under any name
+    if [[ -z "$CHAINED" && -f "$ROOT/.tfcore/utils/tf-resources.sh" ]] && grep -qs '"Engine"' "$ROOT"/tests/verify/testsettings*.json; then
+      bash "$ROOT/.tfcore/utils/tf-resources.sh" --root "$ROOT" snapshot 2>&1 | sed 's/^/tf-phase: /' >&2 || true
+    fi
     # The document-check baseline (Sitting 4c, 2026-09-06): the findings the checklists and the
     # status file already carry when the command starts are recorded, so the gate and the Stop
     # hook block only on findings this command introduces (Schemas §7.1 decision 8: old projects

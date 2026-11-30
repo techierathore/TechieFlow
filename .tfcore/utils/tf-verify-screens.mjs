@@ -16,25 +16,23 @@
 // one (its painted surface changes when dark is put on it; --themes light,dark|light|dark forces the
 // choice). In both, the visual check measures text contrast (3.0 : 1 against what is painted behind
 // it, disabled controls exempt) and, in dark mode, large light panels. tf-theme.mjs does both.
-// At every width it saves a full-page screenshot. Verdicts: render OK | EMPTY | ERROR | UNREACHABLE,
-// visual OK | FAIL, each with its findings. Findings use the telemetry classes (blank-data,
-// zero-rows, exception, overlap, clipped, offscreen, other). It writes a JSON file the verdict
-// script reads and prints one line per screen. It never decides a row's status.
+// At every width it saves a screenshot. Verdicts: render OK | EMPTY | ERROR | UNREACHABLE, visual OK | FAIL, each
+// with findings in the telemetry classes (blank-data, zero-rows, exception, overlap, clipped, offscreen, other), in
+// a JSON file the verdict reads, one line per screen printed. It never decides a row's status.
 //
-// Modes: --base URL (a served app, a new browser) or --cdp URL (attach to an already-running
-// embedded-browser desktop head over its DevTools port; screens are reached by pushState, the way
-// the router does). On --cdp a screen is measured once the app has moved to it: the address matches
-// and one of its own anchors is attached (Lekhak TF-037); a window that draws no animation frames is
-// restored once by the boot's process id, and is NOT-MEASURED when it still draws none (Sevak TF-011).
+// Modes: --base URL (a served app, a new browser) or --cdp URL (attach to a running desktop head's DevTools port;
+// screens are reached by pushState, as the router does). On --cdp a screen is measured once the app has moved to it
+// (Lekhak TF-037); a window that draws no frames is restored once, else NOT-MEASURED (Sevak TF-011); a size the page
+// does not show is not measured (Sevak TF-062); after a seed the page is let come to rest (AstroLyfe TF-066).
 // --login-path is tried first, then /login, /sign-in, /signin, /account/login (Chatur TF-019).
 
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { parseThemes, useTheme, surface, differs, audit, gradedPhase, markLaterPhase, hiddenByWidth, stateOnlyOf } from './tf-theme.mjs';
 import { mockupMenus, walkMenus, placeholdersOnPage, reachability } from './tf-menus.mjs';
-const DD = await import('./tf-dropdowns.mjs').catch(() => null), FIT = await import('./tf-text-fit.mjs').catch(() => null);   // each dropdown's list opened (TfLens TF-058)
+const DD = await import('./tf-dropdowns.mjs').catch(() => null), FIT = await import('./tf-text-fit.mjs').catch(() => null), SW = await import('./tf-seed-settle.mjs').catch(() => null);   // TfLens TF-058; AstroLyfe TF-066
 
 const argv = process.argv.slice(2);
 const arg = (n, d = null) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
@@ -58,22 +56,18 @@ const LOGIN_PATH = arg('--login-path') || fromSettings('Verify:Login:Path');
 const USER = arg('--user') || fromSettings('Verify:Login:User'); const PASS = arg('--password') || (arg('--user') ? null : fromSettings('Verify:Login:Password'));
 const COOKIE = arg('--cookie'); const STORAGE = arg('--storage-state');
 const SETTLE = parseInt(arg('--wait', '1500'), 10);
-// how long to keep waiting for the FIRST render after the page has settled. Plenty of stacks
-// paint after the network goes quiet (a server-held connection, a client router, a lazy bundle),
-// so measuring at domcontentloaded, networkidle or after --wait can read an empty document and
-// report every anchored control missing. Nothing here knows the stack: it waits for CONTENT.
+// how long to wait for the FIRST render after the page has settled: many stacks paint after the network
+// goes quiet (a held connection, a client router, a lazy bundle). It waits for CONTENT, whatever the stack.
 const RENDER_WAIT = parseInt(arg('--render-wait', '5000'), 10);
 const ATTR = arg('--testid-attr', 'data-testid');
-// The banner a stack shows when its client side has fallen over. Every stack names its own, so
-// this is a LIST a project extends: --error-selector '.my-crash-banner', repeatable. The two
-// defaults are one widely used framework's id and a plain attribute any project can put on its
-// own banner. A project on neither gets every other render check.
+// The banner a stack shows when its client side has fallen over: a list a project extends with
+// --error-selector (repeatable); the defaults are one framework's id and a plain attribute.
 const ERROR_SELECTORS = [...args('--error-selector'), '#blazor-error-ui', '[data-error-ui]'];
-// null = auto: light, and dark when the app has a dark theme
+// null = auto: light, and dark if the app has one
 const THEMES = parseThemes(arg('--themes', 'auto'));
 const MIN_CONTRAST = parseFloat(arg('--min-contrast', '3'));
-// The menus are opened and every item clicked (tf-menus.mjs). --placeholder-text adds to
-// the deny list, --no-click to the labels never clicked; --no-menus leaves the menus closed (said in the JSON).
+// The menus are opened and every item clicked (tf-menus.mjs). --placeholder-text adds to the
+// deny list, --no-click to labels never clicked; --no-menus leaves menus closed (said in the JSON).
 const PLACEHOLDER_EXTRA = args('--placeholder-text');
 const NO_CLICK_EXTRA = args('--no-click');
 const WALK_MENUS = !argv.includes('--no-menus');
@@ -144,18 +138,16 @@ const mockTextOf = (mockup) => {
     .replace(/<(style|script)\b[\s\S]*?<\/\1\s*>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
 };
 
-// A screen whose mockup draws sample data the app has none of is compared against an empty view.
-// Its seed, tests/verify/seed/<mockup name>.sh (tf-verify-list.py finds it), puts the
-// running app in the state the mockup draws, once, before the screen is first opened. It is given the
-// app's address as TF_BASE. A seed that fails is the screen's render finding: the screen was not in
-// the state it is graded in. It runs under tf-test-guard.sh: it cannot write to the project's own git repository,
-// whatever state its fixture's .git is in (Chatur TF-037).
-function runSeed(seed) {
-  if (!seed) return null;
+// A seed, tests/verify/seed/<mockup name>.sh (tf-verify-list.py finds it), puts the running app in the state the
+// mockup draws, once, before the screen is first opened; it is given the app's address as TF_BASE. A seed that fails
+// is the screen's render finding. Under tf-test-guard.sh it cannot write to the project's git repository (Chatur
+// TF-037). Not spawnSync: a seed moves the page this check reads, and it must see that (AstroLyfe TF-066).
+async function runSeed(seed) {
   if (!existsSync(seed)) return { path: seed, ok: false, output: 'the seed script is not on disk at that path' };
   const guard = decodeURIComponent(new URL('./tf-test-guard.sh', import.meta.url).pathname);
-  const r = spawnSync('bash', [guard, '--ceiling', process.cwd(), '--', 'bash', seed], { env: { ...process.env, TF_BASE: BASE || CDP }, encoding: 'utf8', timeout: 120000 });
-  const output = `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').slice(-3).join(' | ').slice(0, 300);
+  const r = await new Promise((res) => { let o = ''; const c = spawn('bash', [guard, '--ceiling', process.cwd(), '--', 'bash', seed], { env: { ...process.env, TF_BASE: BASE || CDP }, timeout: 120000 });
+    for (const x of [c.stdout, c.stderr]) x.on('data', (b) => { o += b; }); c.on('error', (error) => res({ error })); c.on('close', (status) => res({ status, o })); });
+  const output = (r.o || '').trim().split('\n').slice(-3).join(' | ').slice(0, 300);
   return { path: seed, ok: r.status === 0, exit: r.status, output: r.error ? String(r.error.message) : output };
 }
 
@@ -219,14 +211,17 @@ async function contextFor(width) {
   return { page, close: () => ctx.close() };
 }
 
-async function navigate(page, route, anchors = []) {
+async function navigate(page, route, anchors = [], again = 0) {
   if (CDP) {
     try {
       // wait until the app has moved to the screen, not a fixed settle, and start from
       // the screen's own first state, scrolled to the top, whatever the last test left (tf-login.mjs)
       const a = await openFresh(page, route, anchors, LOGIN_OPTS);
-      return { status: 200, url: page.url(), arrived: a.arrived, arrive_ms: a.ms, reset: a.reset };
-    } catch (e) { return { status: 0, error: e.message.split('\n')[0] }; }
+      return { status: 200, url: page.url(), arrived: a.arrived, arrive_ms: a.ms, reset: a.reset, ...(again && { reopened: 1 }) };
+    } catch (e) {   // AstroLyfe TF-066: the page still moving; let it rest, open once more
+      if (!again && SW && SW.destroyed(e)) { await SW.watchMoves(page).settle({ quiet: 1000 }); return navigate(page, route, anchors, 1); }
+      return { status: 0, error: e.message.split('\n')[0] };
+    }
   }
   try {
     const resp = await gotoRetry(page, BASE + route, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -236,9 +231,8 @@ async function navigate(page, route, anchors = []) {
   } catch (e) { return { status: 0, error: e.message.split('\n')[0] }; }
 }
 
-// Signed out: on the sign-in address, or drawing a sign-in form — a password field WITH a sign-in
-// button. A password field alone is not the sign-in page: a signed-in "Create user" form
-// has one for the new account. tf-login.mjs decides.
+// Signed out: on the sign-in address, or drawing a sign-in form (a password field WITH a sign-in
+// button; a signed-in "Create user" form has a password field too). tf-login.mjs decides.
 const signedOut = (page) => signedOutShared(page, LOGIN_OPTS);
 // Open a route from inside the page, the way its own links do (tf-login.mjs).
 const navigateInApp = (page, route) => navigateInAppShared(page, LOGIN_OPTS, route);
@@ -443,6 +437,7 @@ let darkOffered = false;  // auto mode: has any screen shown a dark theme yet?
 let console_before_run = 0;  // console messages an attached app logged before the run, charged to no screen
 for (const width of WIDTHS) {
   const { page, close } = await contextFor(width);
+  if (sizeOf(width).taken === false) { console.log(`SIZE ${width}: ${sizeOf(width).applied}`); continue; }   // Sevak TF-062
   const consoleErrors = page._tfErrors || (page._tfErrors = []);   // one listener on an attached page, not one per width
   if (!page._tfListens) {
     page._tfListens = true;
@@ -459,7 +454,7 @@ for (const width of WIDTHS) {
       r.state_only = await stateOnlyOf(mockBrowser, s.mockup, r.anchors, PHASE, ATTR);
       r.overlay = FIT ? FIT.overlayOf(s.mockup, r.anchors, ATTR) : [];
       if (s.route_pattern) r.route_pattern = s.route_pattern;
-      if (s.seed) r.seed = runSeed(s.seed);
+      if (s.seed) { const w = CDP && SW?.watchMoves(page); r.seed = await runSeed(s.seed); if (w) r.seed.settle = await w.settle(); }
       if (DD && s.mockup && existsSync(s.mockup)) r._statePickers = await DD.mockupStatePickers(mockBrowser, 'file://' + resolve(s.mockup));
     }
     const excused = (r.hidden_by_width || {})[width] || [];
@@ -469,6 +464,7 @@ for (const width of WIDTHS) {
     const shot = `${SHOTS}/${slug(s.name)}-${width}.png`;
     const entry = { width, url: nav.url || '', status: nav.status, screenshot: shot, console_errors: [] };
     if (CDP && nav.arrived === false) entry.arrived = false;
+    if (nav.reopened) entry.reopened = 1;
     // A minimized desktop window draws no frames, and every click and wait on it times out.
     // Counted before measuring; restored once by the boot's process id; still not drawing: not measured.
     if (CDP && nav.status === 200) {
@@ -508,7 +504,7 @@ for (const width of WIDTHS) {
       r.widths.push(entry);
       continue;
     }
-    // the mockup check's waiting rule (tf-login.mjs waitLoaded); a screen that never loads is graded as it is
+    // the mockup check's waiting rule (tf-login.mjs waitLoaded); one that never loads is graded as it is
     const ld = await waitLoaded(page, { ...LOGIN_OPTS, attr: ATTR }, (r.anchors || []).filter((id) => !excused.includes(id) && !stateOnly.includes(id)), settled[s.name]);
     settled[s.name] = ld.present; entry.render_wait_ms = ld.waited_ms;
     if (!ld.loaded) { entry.loaded = false; entry.anchors_when_measured = `${ld.present} of ${ld.of}`; }
@@ -532,8 +528,7 @@ for (const width of WIDTHS) {
         if (r._shut === width) { info.boxes = []; te.overlap = `not measured: ${r._open} stayed open`; }   // Sevak TF-043
         info.contrast = await audit(page, theme === 'dark', MIN_CONTRAST);
         let g = grade(info, theme === 'light' ? consoleErrors : [], width, excused, stateOnly, r.overlay || []);
-        // Lekhak TF-040: "Blazor has already started" failed the first screen a run opened, at its first width only.
-        // A screen failed on console errors alone is opened once more; an error that does not come back is console_once.
+        // Lekhak TF-040: a screen failed on console errors alone is opened once more; one that does not recur is console_once.
         if (theme === 'light' && g.render === 'ERROR' && consoleErrors.length && g.findings.every((f) => f.class !== 'exception' || /^console error/.test(f.detail))) {
           const first = consoleErrors.splice(0);
           const own = (r.anchors || []).filter((id) => !excused.includes(id) && !stateOnly.includes(id));
@@ -646,7 +641,7 @@ for (const r of results) {
   r.anchors_n = (r.anchors || []).length;
   const notes = r.widths.flatMap((w) => (w.findings || []).map((f) => `${f.detail}`)).slice(0, 4);
   r.themes = [...new Set(r.widths.map((w) => w.theme).filter(Boolean))];
-  // how many lists were opened, so a clean result is not read as one that opened nothing (Chatur TF-031)
+  // lists opened: a clean result is not one that opened none (Chatur TF-031)
   const dds = r.widths.map((w) => w.dropdowns).filter(Boolean), seen = new Set(r._dd || []);
   if (dds.length) r.dropdowns = { opened: dds.reduce((n, x) => n + x.opened, 0), triggers: dds.reduce((n, x) => n + x.triggers, 0), dialogs: dds.reduce((n, x) => n + x.dialogs, 0),
     not_reached: (r._statePickers || []).filter((x) => !seen.has(x.id)).map((x) => `${x.id} (${x.state})`), unclosed: [...new Set(dds.flatMap((x) => x.unclosed))] };

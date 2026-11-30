@@ -10,6 +10,66 @@
 
 ## Not yet tagged (after the last tag)
 
+- **The three half-rules closed, and a void that names only what came before it (owner, 2026-11-30, second pass;
+  Windows). Not deployed.** (j) `tf-phase.sh start` records the test server's databases (`tf-resources.sh snapshot`);
+  the closing check names a database new since then under any name, never dropping it (`forget db` once dropped by
+  hand); case `res_30g`. (c) The app under test is not an agent command, so no hook saw its own writes: new
+  `tf-profile-watch.py`, called by `tf-verify-boot.sh` when a desktop head starts and at `stop`, names what the app wrote
+  in its own data places (%LOCALAPPDATA%, %APPDATA%, Programs, the Start menu; the Mac's Library; Linux's .local/.config);
+  the closing check lists it until `forget outside`; nothing is deleted; case `res_30h`. (a) The Mac head withholds a
+  screenshot while a test-settings secret is on the native screen (`tf-appium.mjs`, case `mask_30b`), and the guard
+  refuses an agent's own page screenshot that does not call `guardScreenshots` (two shapes). MISS-TechieFlow-20261130-17
+  fixed: a `run-void` names the matching records above it on the stream, so the corrected record written after it
+  counts (`tf-metrics.sh`, `tf-estimate.sh`, `tf-develop.sh`, `tf-fix-close.sh`; case `void_30`); this run's corrected
+  record now counts.
+
+- **The owner's data rules made guards and checks; the Linux pipeline case (owner, 2026-11-30; Windows). Not deployed.**
+  Pipeline: run 46336645125 failed FR-89/FR-90 on Linux only. Two things differ from this machine: GitHub's Linux
+  machine sets no TMPDIR, and it checks out to a Linux folder, while this repository sits on a Windows drive, where
+  `run_env_29` takes its WSL branch and never runs the Linux lines. The morning fix (the unquoted `$TMPDIR`) stands;
+  new case `ci_linux_30` copies the suite to the system temp folder and runs FR-89/FR-90 there with TMPDIR unset; it
+  fails on 6887f53's suite (the faults run dies after its header line) and passes now. Guards, all in
+  `tf_guard_data.py` beside `tf_guard.py`, read by `guard-run.sh`, now also for Claude Code's Read/Grep/Glob and
+  OpenCode's read/grep/glob (and OpenCode's bash `workdir`): (a) secrets are used, never shown: the user-secrets
+  folder, secrets files, printed or listed secrets and the environment, credential stores and desktop screenshots
+  are refused; new `tf-secret.sh` hands a test-settings value to a program by key and masks it in the output;
+  `tf-secret-mask.mjs` covers secrets in every page screenshot `tf-login.mjs` pages take; `tf-testsettings.py show`
+  masks connection strings and keys too. (b) A test setting or secret in the environment or on a command line is
+  refused; new `tf-standards-scan.py` fails test code that reads settings from the environment. (c) powershell, cmd
+  and Windows programs are read: installs, Start menu, %LOCALAPPDATA%, registry and Credential Manager writes are
+  refused; `Verify:InstallScript` is the one act allowed outside. (d) An agent's `dotnet build` into bin/obj is
+  refused; `tf-build.sh`, `tf-verify-boot.sh`, `tf-verify-tests.sh` build under `tests/.artifacts/build`
+  (`--artifacts-path`); `--published`/`Verify:Published` starts a published build; `adopt --cdp` (AstroLyfe TF-067);
+  new `tf-boot-launch.sh`, `tf-boot-heads.py`. (e) `Verify:Launch:NeedsArguments`/`Arguments`: no launch without
+  them, a running copy is attached to (`NONE kind=launch-args` otherwise); the mac2 session never kills or relaunches
+  it (TrStudio TF-013/014, Sevak TF-013). (f) new `tf-db-reach.py` (from AstroLyfe's db-reach-check.py) runs first in
+  `tf-verify-list.sh` with the standards scan; a FAIL stops the verify. (j) new `tf-resources.sh`: a ledger of every
+  database, container, credential and folder a test makes, `new-db` names in the framework's pattern, cleanup at
+  `tf-phase.sh start`, `tf-goal.sh` exit and the Stop hook, which refuses to close while anything is left; `orphans`
+  lists old leftovers and drops nothing. (g) Reads pass (AstroLyfe TF-068): `dotnet workload list`, `appium driver
+  list`, `defaults read`, a path that is only text in a program, a relative path after an unknown `cd`, a framework
+  script copied into a fixture. (h) The BRD, UI design and mockups are refused during a build, fix or verify; the
+  build's document step (`tf-phase.sh start amend-docs` nested in the build) makes the owner's requested change
+  lawful (build-phase.md). (i) AstroLyfe TF-066: the seed runs without blocking the page and a CDP page settles after
+  it (`tf-seed-settle.mjs`), a destroyed context is retried once; Sevak TF-062: a size is read back from the page and
+  one the page did not take is written "not applied" and not graded. Cases: guards_30 (guard-shapes-30.txt),
+  secret_30, standards_30, harness_30, mask_30, docs_30, ci_linux_30, bd_067, bd_067w, la_013, la_013m, la_013s,
+  db_reach_30a-e, res_30a-f, as_066, sv_062; each fails on the scripts of 29 Nov. FR-91 to FR-99. Proved in both
+  harnesses on a fixture (tests/.artifacts/harness30). Sentences deleted where a guard now works: build-phase's
+  "never edit the BRD or mockups", verify-phase's "the BRD or the mockups" and `--password` on the command line,
+  _smoke-test-policy's "not environment variables", the UsageGuide template's "never an environment variable",
+  the briefing's "no script prints a password".
+
+- **My CI fix broke the Linux job (owner, 2026-11-30; Windows).** Run 46336645125 (commit 6887f53): the Mac job
+  passed, the Linux job failed on FR-89 and FR-90 only. Cause: the success message of `run_env_29a` held `"$TMPDIR"`
+  inside a double-quoted string; under `set -u` the faults suite stopped dead wherever TMPDIR is unset, which is
+  GitHub's Linux machines, printing no FAIL line, so it raised no annotation, and FR-89/FR-90, which run that case,
+  failed with it. The Mac sets TMPDIR, and my runs on WSL both set it and take the case's other branch. Re-created by
+  running the Linux branch with TMPDIR unset (exit 1, no output), fixed, and re-run that way. So it cannot hide again:
+  Validate now annotates a suite that fails without a FAIL line (exit code and last line), the requirements suite
+  prints a failing purpose-built check's reason on the indented line the annotation picks up, and `_faults_hold` names
+  the case. MISS-TechieFlow-20261130-01.
+
 - **The Mac's mktemp (owner, 2026-11-30; Windows).** Validate's Mac job failed on `run_env_29a`, FR-89 and FR-90 (run
   46295602059, commit 2ed7ff3; the Linux job passed). On a Mac `mktemp -d` with no template ignores TMPDIR and makes
   its folder under `/var/folders`, so the guard of 29 Nov, which let a bare `mktemp` through once the run's

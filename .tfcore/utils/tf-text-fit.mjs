@@ -49,18 +49,29 @@ export function sizesOf(cli, setting, widths, scale) {
   return out;
 }
 
-// On an attached page (--cdp) the window's ratio is set over the DevTools protocol; the size alone
-// otherwise. Returns what was applied.
+// On an attached page (--cdp) only: the window the page is measured in, and what the page itself shows.
+// Sevak TF-062 (29 Nov 2026): on Sevak's Windows head "950x546@1.5" was sent on a DevTools session of its own and
+// written "size and ratio"; the page kept the 390 px size Playwright had set just before, and the 390 layout was
+// graded as 950 ("nav-today is not on the page" on every shell screen). So the size now goes through Playwright
+// first, whose setting is the one the page keeps; the ratio after it, on a fresh session (the last size's session
+// is let go first, so its ratio does not linger); then the page's own innerWidth, innerHeight and devicePixelRatio
+// are read back into size.page. A size the page did not take is "not applied: ..." with size.taken false, and the
+// screen check measures nothing at it. A ratio-1 size is checked on width and height only: its ratio was never set.
 export async function applySize(page, size) {
-  if (size.dpr === 1) { await page.setViewportSize({ width: size.w, height: size.h }).catch(() => {}); return 'size'; }
-  try {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: size.w, height: size.h, deviceScaleFactor: size.dpr, mobile: false });
-    return 'size and ratio';
-  } catch (e) {
-    await page.setViewportSize({ width: size.w, height: size.h }).catch(() => {});
-    return `size only (ratio ${size.dpr} not applied: ${String(e.message || e).slice(0, 60)})`;
+  if (page._tfRatio) { await page._tfRatio.detach().catch(() => {}); page._tfRatio = null; }
+  await page.setViewportSize({ width: size.w, height: size.h }).catch(() => {});
+  let why = '';
+  if (size.dpr !== 1) {
+    try {
+      page._tfRatio = await page.context().newCDPSession(page);
+      await page._tfRatio.send('Emulation.setDeviceMetricsOverride', { width: size.w, height: size.h, deviceScaleFactor: size.dpr, mobile: false });
+    } catch (e) { why = `; the ratio call failed: ${String(e.message || e).slice(0, 60)}`; }
   }
+  const got = await page.evaluate(() => ({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio })).catch(() => null);
+  size.page = got;
+  size.taken = !!got && Math.abs(got.w - size.w) <= 1 && Math.abs(got.h - size.h) <= 1 && (size.dpr === 1 || Math.abs(got.dpr - size.dpr) < 0.01);
+  if (size.taken) return size.dpr === 1 ? 'size' : 'size and ratio';
+  return `not applied: the page shows ${got ? `${got.w}x${got.h} at ratio ${got.dpr}` : 'nothing it could read'}, not ${size.w}x${size.h} at ratio ${size.dpr}${why}; no screen is measured at this size`;
 }
 
 export async function textFit(page, { width, attr = 'data-testid', overlay = [] } = {}) {

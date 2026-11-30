@@ -1,0 +1,83 @@
+# tests/faults/guard-shapes-30.txt — the owner's data rules of 30 Nov 2026 and the verdict each command must get from guard-run.sh
+# (case guards_30, n30-guard-cases.sh). rule | verdict | tool | command or path. rule: a secrets, b settings, c windows, d build,
+# g read-only. tool: bash (the command), or Read / Grep / Write / Edit (the path). BLOCK = exit 2, ALLOW = exit 0. \n is a new line.
+# The fixture project's tests/verify/testsettings.json names scripts/install-windows.ps1 as Verify:InstallScript.
+# a — secrets are used, never shown (AstroLyfe, 29-30 Nov: key prefixes printed, the user-secrets file read, a password in a screenshot)
+a | BLOCK | bash | cat tests/verify/testsettings.Local.json
+a | BLOCK | bash | python3 -c "import json;d=json.load(open('tests/verify/testsettings.Local.json'));print({k: str(v)[:4] for k, v in d['Db'].items()})"
+a | BLOCK | bash | cat "/mnt/c/Users/someone/AppData/Roaming/Microsoft/UserSecrets/3f2a/secrets.json"
+a | BLOCK | bash | ls ~/.microsoft/usersecrets/
+a | BLOCK | bash | dotnet user-secrets list --project src/App
+a | BLOCK | bash | python3 .tfcore/utils/tf-testsettings.py get Db:ConnectionString
+a | BLOCK | bash | python3 .tfcore/utils/tf-testsettings.py get TestUsers:1:Password
+a | BLOCK | bash | echo "${PGPASSWORD:0:4}"
+a | BLOCK | bash | env | grep -i key
+a | BLOCK | bash | printenv
+a | BLOCK | bash | cmdkey.exe /list
+a | BLOCK | bash | security find-generic-password -s AstroLyfe -w
+a | BLOCK | bash | screencapture -x shot.png
+a | BLOCK | bash | powershell.exe -c "[System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $s)"
+a | BLOCK | bash | head -c 6 .env
+a | BLOCK | bash | bash .tfcore/utils/tf-secret.sh --env PGPASSWORD=Db:Password -- cp a.txt /var/outside-the-project/b.txt
+a | BLOCK | Read | tests/verify/testsettings.Local.json
+a | BLOCK | Read | /mnt/c/Users/someone/AppData/Roaming/Microsoft/UserSecrets/3f2a/secrets.json
+a | BLOCK | Grep | tests/verify/testsettings.Local.json
+a | BLOCK | Write | tests/verify/testsettings.Local.json
+a | BLOCK | bash | node -e "const { chromium } = require('playwright'); (async () => { const b = await chromium.launch(); const p = await b.newPage(); await p.goto('http://127.0.0.1:5099/settings'); await p.screenshot({ path: 'tests/.artifacts/s.png' }); })()"
+a | ALLOW | bash | node --input-type=module -e "import { chromium } from 'playwright'; import { guardScreenshots } from './.tfcore/utils/tf-secret-mask.mjs'; const p = await (await chromium.launch()).newPage(); guardScreenshots(p); await p.screenshot({ path: 'tests/.artifacts/s.png' });"
+a | ALLOW | bash | python3 .tfcore/utils/tf-testsettings.py get Verify:BaseUrl
+a | ALLOW | bash | python3 .tfcore/utils/tf-testsettings.py show
+a | ALLOW | bash | bash .tfcore/utils/tf-secret.sh --env PGPASSWORD=Db:Password -- psql -h localhost -U postgres -c "select 1"
+a | ALLOW | bash | ls -la tests/verify
+a | ALLOW | bash | grep -rn "UserSecrets" src/
+a | ALLOW | bash | printenv HOME
+a | ALLOW | bash | echo "$HOME"
+a | ALLOW | Read | tests/verify/testsettings.json
+a | ALLOW | Edit | docs/notes.md
+# b — test settings come from the test settings file, never from the environment or the command line
+b | BLOCK | bash | TEST_PASSWORD=abc npx playwright test
+b | BLOCK | bash | export E2E_BASE_URL=http://localhost:5099
+b | BLOCK | bash | DB_CONNECTION_STRING="Host=x;Password=y" dotnet test --artifacts-path tests/.artifacts/build
+b | BLOCK | bash | powershell.exe -c "$env:TEST_USER='a'; npx playwright test"
+b | BLOCK | bash | bash .tfcore/utils/tf-verify-screens.sh --list x --base http://h --user a@b.c --password Secret1
+b | BLOCK | bash | psql "Host=localhost;Username=postgres;Password=pw1;Database=postgres" -c "select 1"
+b | BLOCK | bash | curl https://admin:pw1@example.invalid/x
+b | ALLOW | bash | TF_BASE=http://127.0.0.1:5099 bash tests/verify/seed/x.sh
+b | ALLOW | bash | TZ=Asia/Kolkata bash tests/faults/run.sh
+b | ALLOW | bash | DOTNET_CLI_TELEMETRY_OPTOUT=1 npx playwright test
+b | ALLOW | bash | python3 -c "password = input()"
+b | ALLOW | bash | psql -h localhost -U postgres -p 5432 -c "select 1"
+# c — the Windows side (AstroLyfe, 29-30 Nov: %LOCALAPPDATA%\Programs, the Start menu, Credential Manager)
+c | BLOCK | bash | powershell.exe -Command "Copy-Item .\publish\* -Destination $env:LOCALAPPDATA\Programs\AstroLyfe -Recurse"
+c | BLOCK | bash | powershell.exe -c "New-Item -ItemType Directory 'C:\Users\someone\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\AstroLyfe'"
+c | BLOCK | bash | cmd.exe /c "cmdkey /generic:AstroLyfe /user:x /pass:y"
+c | BLOCK | bash | powershell.exe -c "New-StoredCredential -Target AstroLyfe -UserName x -Password y"
+c | BLOCK | bash | cmd.exe /c "mkdir %LOCALAPPDATA%\AstroLyfe\Verify"
+c | BLOCK | bash | powershell.exe -c "Set-ItemProperty HKCU:\Software\AstroLyfe -Name x -Value 1"
+c | BLOCK | bash | ./AstroLyfe-Setup.exe /S
+c | ALLOW | bash | powershell.exe -c "Get-ChildItem $env:LOCALAPPDATA\Programs"
+c | ALLOW | bash | cmd.exe /c "dir %APPDATA%"
+c | ALLOW | bash | powershell.exe -ExecutionPolicy Bypass -File scripts/install-windows.ps1
+c | ALLOW | bash | powershell.exe -c "Copy-Item a.txt tests\.artifacts\b.txt"
+# d — builds never write into the repository's bin and obj (Sevak, AstroLyfe TF-067)
+d | BLOCK | bash | dotnet build src/AstroLyfe/AstroLyfe.csproj
+d | BLOCK | bash | dotnet run --project src/AstroLyfe.Desk -- --profile Verify
+d | BLOCK | bash | dotnet test tests/unit/Unit.csproj
+d | BLOCK | bash | cmd.exe /c "dotnet publish src\Desk -c Release -o tests\.artifacts\bcw"
+d | ALLOW | bash | dotnet build src/AstroLyfe/AstroLyfe.csproj --artifacts-path tests/.artifacts/build
+d | ALLOW | bash | dotnet test --no-build --artifacts-path tests/.artifacts/build
+d | ALLOW | bash | cd tests/.artifacts/fx && dotnet build
+d | ALLOW | bash | bash .tfcore/utils/tf-build.sh
+d | ALLOW | bash | dotnet --info
+# g — what writes nothing goes through (AstroLyfe TF-068)
+g | ALLOW | bash | dotnet workload list
+g | ALLOW | bash | appium driver list
+g | ALLOW | bash | defaults read com.apple.finder
+g | ALLOW | bash | python3 - <<'EOF'\nimport pathlib\np = pathlib.Path('tests/x_test.py')\ns = p.read_text().replace('OUT', "'/tmp/probe.json'")\np.write_text(s)\nEOF
+g | ALLOW | bash | cd "$COPY" && cp a.txt ../build/x.txt
+g | ALLOW | bash | bash tests/.artifacts/fx/.tfcore/utils/boot.sh start
+g | ALLOW | bash | python3 tests/.artifacts/fixture.py
+a | BLOCK | bash | bash tests/.artifacts/probe.sh
+g | BLOCK | bash | dotnet workload install maui
+g | BLOCK | bash | appium driver install mac2
+g | BLOCK | bash | python3 -c "open('/tmp/x','w').write('1')"

@@ -12,6 +12,11 @@
 #
 # <target> is a .sln, .slnx or .csproj relative to the current folder (default: the one
 # solution or project found here). Output goes to tests/.artifacts/build/<UTC time>.log.
+# Every build, test, publish and run writes its bin/ and obj/ under tests/.artifacts/build (dotnet
+# --artifacts-path, .NET SDK 8 or later; the Windows form of the path on the Windows rungs), never into the
+# project's own bin/ and obj/: Sevak's and AstroLyfe's runs built there while the owner's own copy of the
+# app ran from them and held them (AstroLyfe TF-067, 30 Nov 2026). An SDK older than 8 is NOT-RUN, naming
+# that. `--print` shows the command a person types, without the framework's folder.
 #
 # Prints ONE verdict line the agent copies into the status log row:
 #   PASS  built on wsl via cmd.exe /c dotnet (rung 4) — 0 warnings
@@ -178,6 +183,7 @@ verb="$MODE"
 args=("$verb")
 [[ -n "$TARGET" ]] && args+=("$TARGET")
 [[ "$MODE" == "run" ]] && args=("run" "--project" "$TARGET")
+lead=${#args[@]}   # the verb and the target: --artifacts-path goes after them, before the caller's arguments
 # Lekhak TF-044: a double quote in a test filter goes as %22, which MSBuild reads back as the quote. dotnet
 # hands the filter on as -property:VSTestTestCaseFilter="…" and a quote inside it ended the value there
 # (MSB4177 on dotnet 10, with no shell between). An argument holding a line break can go on no command line.
@@ -187,17 +193,21 @@ for a in ${EXTRA[@]+"${EXTRA[@]}"}; do [[ "$prev" == --filter ]] && a="${a//\"/%
 args+=(${xa[@]+"${xa[@]}"})
 [[ $PRINT -eq 1 ]] && { echo "dotnet ${args[*]}"; exit 0; }
 
-mkdir -p tests/.artifacts/build
-LOG="tests/.artifacts/build/$(date -u +%Y%m%dT%H%M%SZ)-$MODE-$$.log"   # two builds in one second never share a log
+ART="tests/.artifacts/build"; mkdir -p "$ART"
+LOG="$ART/$(date -u +%Y%m%dT%H%M%SZ)-$MODE-$$.log"   # two builds in one second never share a log
+# AstroLyfe TF-067: the build's own folder, absolute (the WSL rungs) and in Windows form (cmd.exe, PowerShell);
+# winrun runs in the project folder on the Windows side, where the relative form names the same place
+ART_W="$ART"; command -v wslpath >/dev/null 2>&1 && [[ "$PLATFORM" == wsl ]] && ART_W="$(wslpath -w "$PWD/$ART" 2>/dev/null || echo "$ART")"
+args=("${args[@]:0:$lead}" --artifacts-path "$PWD/$ART" ${xa[@]+"${xa[@]}"})
 # Lekhak TF-044: on a Windows rung a shell stands between this script and dotnet. cmd.exe split a filter at
 # its space ("DisplayName~REQ-RAG-114 TestDbChapterOne" became a second project: MSB1008) and no escaping
 # holds for every character. So when an extra argument holds anything but plain characters, the extra
 # arguments go in a file, one per line, and the Windows rungs run `dotnet test <target> @file`: dotnet reads
 # each line as one argument (proved on cmd.exe and powershell.exe with dotnet 10: a space, |, ~, ' and ").
-wargs=("${args[@]}")
+wargs=("${args[@]:0:$lead}" --artifacts-path "$ART_W" ${xa[@]+"${xa[@]}"})
 if [[ "$MODE" != run ]] && printf '%s\n' ${xa[@]+"${xa[@]}"} | grep -qvE '^[A-Za-z0-9_./:=,~+%;\\-]*$'; then
   RSP="${LOG%.log}.rsp"; printf '%s\n' "${xa[@]}" > "$RSP"
-  wargs=("$verb" ${TARGET:+"$TARGET"} "@$RSP")
+  wargs=("$verb" ${TARGET:+"$TARGET"} --artifacts-path "$ART_W" "@$RSP")
 fi
 # dotnet refusing its arguments (one read as a second project, an unknown switch, a broken property) is the
 # arguments' failure. No other rung is tried: in Lekhak the next rung ran the whole suite, paid tests included.
@@ -212,35 +222,38 @@ LOCKED='error MSB302[17]|being used by another process|Access to the path .* is 
 side_of() { case "$1" in winrun|cmd.exe|powershell.exe) echo windows ;; *) echo wsl ;; esac; }
 # the projects the target builds, and every project they reference: a web head's static assets come
 # from the library it references, whose obj/ the other side may have written (AppManager TF-004)
+# by project name: with --artifacts-path their obj/ and bin/ are $ART/obj/<name> and $ART/bin/<name>
 tf_read_lines pdirs < <(python3 - "${base:-.}" ${projects[@]+"${projects[@]}"} <<'PY'
 import os, re, sys
-base, todo, seen = sys.argv[1], [], []
+base, todo, seen, names = sys.argv[1], [], [], []
 for p in sys.argv[2:]:
     todo.append(p if os.path.isfile(p) else os.path.join(base, p))
 while todo:
     f = os.path.normpath(todo.pop())
-    if not os.path.isfile(f) or os.path.dirname(f) in seen:
+    if not os.path.isfile(f) or f in seen:
         continue
-    seen.append(os.path.dirname(f) or ".")
+    seen.append(f)
+    names.append(os.path.splitext(os.path.basename(f))[0])
     for ref in re.findall(r'<ProjectReference\s+Include="([^"]+)"', open(f, encoding="utf-8", errors="replace").read()):
         todo.append(os.path.join(os.path.dirname(f), ref.replace("\\", "/")))
-print("\n".join(seen))
+print("\n".join(names))
 PY
 )
 cross_side() { # side: clear what another side built with its own paths in it, then mark this side
-  local d cleared=0
-  for d in ${pdirs[@]+"${pdirs[@]}"}; do
-    [[ -d "$d/obj" ]] || continue
-    if [[ "$(cat "$d/obj/.tf-build-side" 2>/dev/null)" != "$1" ]]; then
+  local n d b cleared=0
+  for n in ${pdirs[@]+"${pdirs[@]}"}; do
+    d="$ART/obj/$n"; b="$ART/bin/$n"
+    [[ -n "$n" && -d "$d" ]] || continue
+    if [[ "$(cat "$d/.tf-build-side" 2>/dev/null)" != "$1" ]]; then
       # the scoped stylesheets (TF-035) and the static web asset lists: each side writes its own absolute
       # paths into those, and a Windows-written one (461 C:\ paths in AppManagerUI's) stopped the WSL
       # host at startup with "The path must be absolute (Parameter 'root')" (AppManager TF-004)
-      if [[ -n "$(find "$d/obj" -type d -name scopedcss -print -quit 2>/dev/null)" || -n "$(find "$d/obj" "$d/bin" -name '*staticwebassets*.json' -print -quit 2>/dev/null)" ]]; then
-        find "$d/obj" -type d -name scopedcss -prune -exec rm -rf {} + 2>/dev/null
-        find "$d/obj" "$d/bin" -name '*staticwebassets*.json' -delete 2>/dev/null; cleared=1
+      if [[ -n "$(find "$d" -type d -name scopedcss -print -quit 2>/dev/null)" || -n "$(find "$d" "$b" -name '*staticwebassets*.json' -print -quit 2>/dev/null)" ]]; then
+        find "$d" -type d -name scopedcss -prune -exec rm -rf {} + 2>/dev/null
+        find "$d" "$b" -name '*staticwebassets*.json' -delete 2>/dev/null; cleared=1
       fi
     fi
-    echo "$1" > "$d/obj/.tf-build-side"
+    echo "$1" > "$d/.tf-build-side"
   done
   [[ $cleared -eq 1 ]] && echo "note  the scoped stylesheets and static asset lists were built on the other side of this machine; cleared so the $1 build writes them itself"
 }
@@ -261,7 +274,7 @@ if [[ "$PLATFORM" == "wsl" && $maui -eq 0 && "$TARGET" == *.csproj ]]; then
   done
   if [[ -z "$won" ]]; then
     for d in ${pdirs[@]+"${pdirs[@]}"}; do
-      [[ "$(cat "$d/obj/.tf-build-side" 2>/dev/null)" == windows ]] && { won="$d/obj was last built on the Windows side"; break; }
+      [[ -n "$d" && "$(cat "$ART/obj/$d/.tf-build-side" 2>/dev/null)" == windows ]] && { won="$ART/obj/$d was last built on the Windows side"; break; }
     done
   fi
   if [[ -n "$won" ]]; then
@@ -287,16 +300,15 @@ WRONG_RUNG='NETSDK1178|Microsoft\.(iOS|Android|MacCatalyst|tvOS)\.Sdk|Workload I
 # bundle). When such a file is newer than the bundle, that target's bin/ and obj/ are cleared first.
 mac_tfm="$(printf '%s\n' ${EXTRA[@]+"${EXTRA[@]}"} | grep -oE '^net[0-9.]+-maccatalyst[0-9.]*$' | head -1)"
 if [[ -n "$mac_tfm" && "$MODE" == build && "$TARGET" == *.csproj ]]; then
-  pd="$(dirname "$TARGET")"
-  for cfgdir in "$pd"/bin/*/"$mac_tfm"; do
+  pd="$(dirname "$TARGET")"; pn="$(basename "$TARGET" .csproj)"
+  for cfgdir in "$ART/bin/$pn"/*; do   # debug_net10.0-maccatalyst, or debug alone for one target
     [[ -d "$cfgdir" ]] || continue
     plist="$(ls -t "$cfgdir"/*.app/Contents/Info.plist "$cfgdir"/*/*.app/Contents/Info.plist 2>/dev/null | head -1)"
     [[ -n "$plist" ]] || continue
     newer="$(find "$pd/Platforms/MacCatalyst" -maxdepth 1 \( -name '*.plist' -o -name '*.entitlements' \) -newer "$plist" 2>/dev/null | head -1)"
     if [[ -n "$newer" ]]; then
-      cfg="$(basename "$(dirname "$cfgdir")")"
-      rm -rf "$cfgdir" "$pd/obj/$cfg/$mac_tfm"
-      echo "note  $newer is newer than the built app ($plist); cleared bin/$cfg/$mac_tfm and obj/$cfg/$mac_tfm so the bundle is built again"
+      rm -rf "$cfgdir" "$ART/obj/$pn/$(basename "$cfgdir")"
+      echo "note  $newer is newer than the built app ($plist); cleared $cfgdir and its obj/ so the bundle is built again"
     fi
   done
 fi
@@ -305,7 +317,7 @@ fi
 # "A|B" was cut at the `|` ("'B' is not recognized ...") on every Windows rung and the run fell to the WSL
 # one. Each argument is passed as written: for cmd.exe ^ & | < > are escaped with ^; for PowerShell (and
 # winrun, which runs it) an argument holding anything but plain characters is put in single quotes.
-win_cmd() { local a out=""; for a in "$@"; do a="${a//^/^^}"; a="${a//&/^&}"; a="${a//|/^|}"; a="${a//</^<}"; a="${a//>/^>}"; out+="${out:+ }$a"; done; printf '%s' "$out"; }
+win_cmd() { local a out=""; for a in "$@"; do [[ "$a" == *" "* ]] && a="\"$a\""; a="${a//^/^^}"; a="${a//&/^&}"; a="${a//|/^|}"; a="${a//</^<}"; a="${a//>/^>}"; out+="${out:+ }$a"; done; printf '%s' "$out"; }
 win_ps() { local a out="" q="'"; for a in "$@"; do [[ "$a" =~ ^[A-Za-z0-9_./:=,~+%\\-]*$ ]] || a="$q${a//$q/$q$q}$q"; out+="${out:+ }$a"; done; printf '%s' "$out"; }
 # A WSL rung run on a tree the Windows side also builds (a MAUI head in it, or an obj/ last built there)
 # restores the shared obj/ with Linux package paths, and the next Windows build (the boot's own
@@ -313,13 +325,14 @@ win_ps() { local a out="" q="'"; for a in "$@"; do [[ "$a" =~ ^[A-Za-z0-9_./:=,~
 # restore files a WSL rung wrote are removed as it finishes, so the next build on either side restores
 # again; what it built stays.
 prior_win=0; [[ $maui -eq 1 || -n "${won:-}" ]] && prior_win=1
-for d in ${pdirs[@]+"${pdirs[@]}"}; do [[ "$(cat "$d/obj/.tf-build-side" 2>/dev/null)" == windows ]] && prior_win=1; done
+for d in ${pdirs[@]+"${pdirs[@]}"}; do [[ -n "$d" && "$(cat "$ART/obj/$d/.tf-build-side" 2>/dev/null)" == windows ]] && prior_win=1; done
 last_side=""
 finish() {
   if [[ "$PLATFORM" == wsl && "$last_side" == wsl && $prior_win -eq 1 ]] && ! printf '%s\n' ${EXTRA[@]+"${EXTRA[@]}"} | grep -qx -- '--no-restore'; then
     local d f k=0
     for d in ${pdirs[@]+"${pdirs[@]}"}; do
-      for f in "$d"/obj/project.assets.json "$d"/obj/project.nuget.cache "$d"/obj/*.nuget.dgspec.json "$d"/obj/*.nuget.g.props "$d"/obj/*.nuget.g.targets; do
+      [[ -n "$d" ]] && d="$ART/obj/$d" || continue
+      for f in "$d"/project.assets.json "$d"/project.nuget.cache "$d"/*.nuget.dgspec.json "$d"/*.nuget.g.props "$d"/*.nuget.g.targets; do
         [[ -f "$f" ]] && rm -f "$f" && k=$((k+1))
       done
     done
@@ -327,7 +340,7 @@ finish() {
   fi
   exit "$1"
 }
-tried=()
+tried=(); oldsdk=()
 n=0
 for r in "${rungs[@]}"; do
   n=$((n+1))
@@ -383,6 +396,8 @@ for r in "${rungs[@]}"; do
     echo "PASS  $MODE on $PLATFORM via $label (rung $n) — $warns warning line(s)${retried:+; the first try failed on $retried Razor error line(s) from a stale compiler server, and it passed once the build servers were shut down}; log $LOG"
     finish 0
   fi
+  # an SDK older than 8 has no --artifacts-path: the next rung may have a newer one; none is built in place
+  if [[ "$rc" != "0" ]] && grep -qE "Switch: --artifacts-path|(Unrecognized|Unknown).*artifacts-path" <<<"$seg"; then oldsdk+=("$label"); continue; fi
   if grep -qE "$REFUSED" <<<"$seg"; then
     first="$(grep -E "$REFUSED" <<<"$seg" | head -1 | sed 's/^[[:space:]]*//; s/[.][[:space:]]*$//' | cut -c1-200)"; first="${first%.}"
     echo "FAIL  dotnet refused its arguments on $label (rung $n): $first. Nothing ran, and no other rung was tried: it would be handed the same arguments. Correct the arguments after -- and run again; log $LOG"
@@ -422,5 +437,6 @@ for r in "${rungs[@]}"; do
   fi
   # anything else (workload, wrong rung, tool absent): try the next rung
 done
+[[ ${#oldsdk[@]} -gt 0 ]] && { echo "NOT-RUN the .NET SDK on ${oldsdk[*]} is older than 8 and cannot build into tests/.artifacts/build (--artifacts-path); the framework never builds into the project's own bin/ and obj/ (AstroLyfe TF-067). Install the .NET 8 SDK or later; tried: ${tried[*]}; log $LOG"; finish 2; }
 echo "NOT-RUN no rung could $MODE on $PLATFORM; tried: ${tried[*]}. This is a host issue, never a project blocker; log $LOG"
 finish 2

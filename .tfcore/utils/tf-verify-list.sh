@@ -12,6 +12,18 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 command -v python3 >/dev/null 2>&1 || { echo "tf-verify-list: python3 is required" >&2; exit 2; }
+# Before anything is listed (owner, 30 Nov 2026, rule f): no test, seed or setting may be able to reach the owner's
+# databases. AstroLyfe's run wrote that proof for itself (tests/verify/db-reach-check.py); every project with a
+# database now gets it here, the verify's first script, and a FAIL stops the verify before it lists a row. Then
+# the project's coding standards scan, when the framework has one (same contract: exit 0 pass, 1 fail).
+if [[ $# -ge 1 && "$1" != -* ]]; then
+  python3 "$HERE/tf-db-reach.py" --root "$(pwd)" --app "$1" \
+    || { echo "tf-verify-list: fix these first — the verify does not start while a test, seed or setting could reach the owner's databases"; exit 1; }
+  if [[ -f "$HERE/tf-standards-scan.py" ]]; then
+    python3 "$HERE/tf-standards-scan.py" --root "$(pwd)" \
+      || { echo "tf-verify-list: fix these first — the verify does not start while the standards scan fails"; exit 1; }
+  fi
+fi
 # Chatur, 14 Nov 2026: three verifies chained in *triage-and-fix ran without step 0's mark, so their run records
 # covered seconds each and their time was counted under the triage. This is the verify's first script, so when
 # the marker is not a verify's own (none, another command's, or older than a day) it marks the verify here; the

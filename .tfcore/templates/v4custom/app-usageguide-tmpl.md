@@ -23,7 +23,7 @@ rule: entry-expected
      the SAME walkthrough; nobody invents accounts. An app that signs in through AppManager lists its own three users
      (owner walkthrough, second user, unattended runs), registered through AppManager's register call by the owner-run `node .tfcore/utils/tf-register-test-users.mjs`, each password named by
      where the git-ignored settings keep it (`TestUsers:<n>:Password` in `tests/verify/testsettings.Local.json`, laid over the
-     committed `tests/verify/testsettings.json`; never an environment variable or a `.env` file), never written here; never the owner's personal AppManager account. On such an app the section carries the sentence under the table
+     committed `tests/verify/testsettings.json`), never written here; never the owner's personal AppManager account. On such an app the section carries the sentence under the table
      word for word (tf-doc-check: appmanager-test-users; tf-test-users-check.py enforces it in the tests). One `###` per screen in navigation order, at most
      120 words: who to sign in as, numbered steps, the expected result, the REQ ids covered.
      The Execution guide is copy-pasteable commands, one per line, no narrative. Hosting and production

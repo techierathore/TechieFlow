@@ -306,6 +306,14 @@ const TechieFlowPlugin = async ({ directory, client }) => {
           tool_input: { file_path: String(args.filePath || args.path || ""), content: String(args.content || "") },
         }
         scripts = ["guard-run.sh", "guard-status.sh", "guard-verify.sh", "guard-metrics.sh"]
+      } else if (input.tool === "read" || input.tool === "grep" || input.tool === "glob" || input.tool === "list") {
+        // secrets are never read (owner, 30 Nov 2026): the read tools meet guard-run.sh as Claude Code's Read, Grep and Glob do
+        const names = { read: "Read", grep: "Grep", glob: "Glob", list: "LS" }
+        payload = {
+          tool_name: names[input.tool],
+          tool_input: { file_path: String(args.filePath || args.path || ""), path: String(args.path || ""), pattern: String(args.pattern || ""), glob: String(args.include || "") },
+        }
+        scripts = ["guard-run.sh"]
       } else if (input.tool === "apply_patch") {
         // OpenAI models edit ONLY through apply_patch (no edit/write tool), so refusing the
         // patch outright left every OpenAI run unable to update a checklist row or the status
@@ -346,7 +354,8 @@ const TechieFlowPlugin = async ({ directory, client }) => {
         return
       }
       payload.hook_event_name = "PreToolUse"
-      payload.cwd = root
+      // the bash tool's own folder: a relative path is read against it, not the project root (AstroLyfe TF-068)
+      payload.cwd = args.workdir ? path.resolve(root, String(args.workdir)) : root
       payload.session_id = input.sessionID
       for (const script of scripts) {
         const msg = guardBlocks(script, payload)

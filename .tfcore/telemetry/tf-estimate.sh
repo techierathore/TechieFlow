@@ -210,15 +210,15 @@ def history(r, app, skip_phase=None, mine=frozenset()):
                     pass
     except FileNotFoundError:
         pass
-    voided = {(v.get("cmd"), v.get("started")) for v in recs if v.get("kind") == "run-void"}
+    voided = {(v.get("cmd"), v.get("started")): n for n, v in enumerate(recs) if v.get("kind") == "run-void"}   # names the records above it
     out = {c: [] for c in CMDS}
     skipped = {"backfilled": 0, "voided": 0, "no_reqs": 0, "this_phase": 0, "no_tokens": 0, "phases_not_built": 0,
                "steps_unmeasured": 0}
     live = []
-    for x in recs:
+    for at, x in enumerate(recs):
         if x.get("kind") != "run" or x.get("cmd") not in STEP_OF:
             continue
-        if (x.get("cmd"), x.get("started")) in voided:
+        if at < voided.get((x.get("cmd"), x.get("started")), -1):
             skipped["voided"] += 1
             continue
         reqs = {q for q in (x.get("reqs_touched") or []) if isinstance(q, str)}

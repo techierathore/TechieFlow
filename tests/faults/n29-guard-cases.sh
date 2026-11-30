@@ -87,7 +87,7 @@ run_env_29() {
   else
     t="$(env -i HOME="$HOME" PATH="$PATH" TMPDIR="$d/fallback" bash -c ". '$ef' 2>/dev/null; cd '$d/proj' && mktemp -d \"\$TMPDIR/run.XXXXXX\"" 2>/dev/null)"
     [[ "$t" == "$want/"* ]] && grep -q 'npm_config_cache=' "$ef" \
-      && ok run_env_29a "the session-start hook gives every later command TMPDIR inside the project: mktemp -d "$TMPDIR/…" lands in tests/.artifacts/tmp" \
+      && ok run_env_29a "the session-start hook gives every later command TMPDIR inside the project: a folder made in \$TMPDIR lands in tests/.artifacts/tmp" \
       || bad run_env_29a "mktemp -d gave '${t:-nothing}'; env file: $(head -c 200 "$ef" | tr '\n' ' ')"
   fi
   [[ -f "$d/proj/.tfcore/.session/owner-screen.json" ]] && grep -q 'TF_OWNER_SCREEN=1' "$ef" && grep -q 'owner is using this screen' "$d/start.out" \

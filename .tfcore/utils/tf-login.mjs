@@ -16,6 +16,9 @@
 // The first visible, usable match, trying the selectors IN ORDER. `.first()` over one selector list
 // takes whichever match comes first in the page, so `input[type="text"]` at the end of the list
 // picked a header search box standing before the email field (TF-044).
+// no screenshot shows a secret (owner, 30 Nov 2026); loaded so that a fixture copying this file alone still runs
+const { guardScreenshots } = await import('./tf-secret-mask.mjs').catch(() => ({ guardScreenshots: (p) => p }));
+
 export async function pick(scope, selectors) {
   for (const sel of selectors) {
     const c = scope.locator(sel).first();
@@ -33,6 +36,7 @@ const opts = (o) => ({ attr: 'data-testid', settle: 1500, renderWait: 5000, ...o
 export const LOGIN_PATHS = ['/login', '/sign-in', '/signin', '/account/login', '/Account/Login'];
 
 export async function signIn(page, o) {
+  guardScreenshots(page);
   const { base, user, password, attr, settle } = opts(o);
   let { loginPath } = opts(o);
   if (!loginPath || !user) return { attempted: false };
@@ -125,6 +129,7 @@ export async function signedOut(page, o) {
 // It counts only when the page drew something different: a server-drawn page has no router to answer
 // the event, and grading the page it was already on under another screen's name would be a false pass.
 export async function navigateInApp(page, o, route) {
+  guardScreenshots(page);
   const { settle } = opts(o);
   try {
     const before = await page.evaluate(() => document.body ? document.body.innerText : '');
@@ -164,6 +169,7 @@ const LOAD_STATE = ({ anchors, attr }) => {
     content: !!(document.body && (document.body.innerText || '').trim()) || document.querySelectorAll('input, select, textarea, img, svg, canvas, video').length > 0 };
 };
 export async function waitLoaded(page, o, anchors = [], enough = 0) {
+  guardScreenshots(page);
   const { attr, renderWait } = opts(o);
   anchors = anchors || [];
   const need = anchors.length ? Math.max(1, Math.min(Math.ceil(anchors.length / 2), enough || anchors.length)) : 0;
@@ -206,6 +212,7 @@ export async function quietConsole(page, quiet = 600, max = 4000) {
 // tool signs in again and opens the screen from inside the page. Returns the status to grade on:
 // 200 when the page drew the screen signed in, whatever the document answered.
 export async function reach(page, o, route) {
+  guardScreenshots(page);
   const { base, loginPath, user, settle } = opts(o);
   let status = 0, url = '', error = '';
   try {
@@ -245,6 +252,7 @@ export async function reach(page, o, route) {
 // unreachable for it. That says nothing about the app, so the load is tried again, twice, a second apart.
 // Any other failure is thrown at once, as before.
 export async function gotoRetry(page, url, options = {}, pause = 1000) {
+  guardScreenshots(page);
   for (let attempt = 0; ; attempt++) {
     try { return await page.goto(url, options); } catch (e) {
       if (attempt >= 2 || !/ERR_NETWORK_CHANGED|ERR_NETWORK_IO_SUSPENDED/.test(String(e && e.message))) throw e;
@@ -328,6 +336,7 @@ export async function scrollToTop(page) {
 // When the hop leaves the address on the route, or leaves every one of the screen's controls in place,
 // it is made again to a route no page answers.
 export async function openFresh(page, route, anchors = [], o = {}) {
+  guardScreenshots(page);
   let reset = false, back = false;
   const here = await page.evaluate(() => location.pathname + location.search).catch(() => '');
   const hop = async (away) => {
@@ -360,6 +369,7 @@ export async function openFresh(page, route, anchors = [], o = {}) {
 // the attached app's router, not a document load: a desktop head has no server to answer a goto. It waits
 // until the app has drawn the screen before anything is read (moved here from tf-mockup-parity.mjs).
 export async function reachCdp(page, route, anchors, o, cdp) {
+  guardScreenshots(page);
   try {
     // from the screen's own first state, scrolled to the top, whatever the last test left
     const a = await openFresh(page, route, anchors, o);

@@ -29,6 +29,13 @@
 
 INPUT="$(cat)"
 command -v python3 >/dev/null 2>&1 || exit 0
+# 0. Nothing a test made is left (owner, 30 Nov 2026: AstroLyfe's run left four test databases on the server).
+# Cleanup is tried once, then the turn may not end while the ledger or the test server still holds anything,
+# each listed. Before the status checks, because it holds on every turn, written status file or not.
+RES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../utils" 2>/dev/null && pwd)/tf-resources.sh"; P="${CLAUDE_PROJECT_DIR:-$PWD}"
+if [[ -f "$RES" ]] && { [[ -s "$P/tests/.artifacts/resources.jsonl" || -s "$P/tests/.artifacts/outside-writes.json" ]] || grep -qs '"Engine"' "$P"/tests/verify/testsettings*.json; }; then
+  TF_HOOK_INPUT="$INPUT" bash "$RES" --root "$P" stop-gate || exit 2
+fi
 
 TF_HOOK_INPUT="$INPUT" TF_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}" python3 - <<'PY'
 import datetime

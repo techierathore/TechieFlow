@@ -129,16 +129,16 @@ subs = [s.strip() for s in os.environ["TF_SUBS"].split(",") if s.strip()]
 files = os.environ["TF_FILES"]
 # The fix's own time only: a run it chained (the inline verify) has its own record, so the fix is recorded
 # in the gaps around it, the first gap keyed on the fix's start with the rows (its miss-fixes name that start).
-inner, voided = [], set()
-for r in jsonl("runs.jsonl"):
+inner, voided = [], {}
+for at, r in enumerate(jsonl("runs.jsonl")):
     if r.get("kind") == "run-void":
-        voided.add((r.get("cmd"), r.get("started")))
+        voided[(r.get("cmd"), r.get("started"))] = at   # names the records above it on the stream
     elif r.get("kind", "run") == "run" and r.get("app") == app and not r.get("backfilled") \
             and started and (r.get("started") or "") >= started and (r.get("ended") or "") and r["ended"] <= now \
             and (r.get("cmd") not in ("fix-issues", cmd) or (r.get("started") or "") > started):
         # a later window this command already recorded (an earlier close of the same fix) is skipped like a chained run
-        inner.append((r["started"], r["ended"], r.get("cmd")))
-inner = sorted(w for w in inner if (w[2], w[0]) not in voided)
+        inner.append((r["started"], r["ended"], r.get("cmd"), at))
+inner = sorted(w[:3] for w in inner if w[3] > voided.get((w[2], w[0]), -1))
 gaps, t = [], started
 for s, e, _c in inner:
     if t and s > t: gaps.append((t, s))
@@ -207,9 +207,9 @@ for rid in reqs:
 # passing verify would otherwise leave the miss open. Rows of older fixes wait for the next fix of those rows.
 fu, nostart = None, 0   # a record with no start time cannot be placed before this close: skipped, counted (Lekhak TF-046)
 if started:
-    for r in jsonl("runs.jsonl"):
+    for at, r in enumerate(jsonl("runs.jsonl")):
         if r.get("kind", "run") == "run" and r.get("app") == app and r.get("cmd") == cmd and r.get("reqs_touched") \
-                and (r.get("cmd"), r.get("started")) not in voided:
+                and at > voided.get((r.get("cmd"), r.get("started")), -1):
             if not r.get("started"):
                 nostart += 1
             elif r["started"] < started and (fu is None or r["started"] > fu["started"]):

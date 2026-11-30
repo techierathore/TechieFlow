@@ -44,20 +44,18 @@
 #   goal.log         everything the harness printed, all cycles, timestamped
 #   goal-done.json   the agent's completion sentinel (tf-yolo.sh done [complete|blocked])
 #
-# WHEN A MODEL RUNS OUT (added 2026-09-10, MISS-TechieFlow-20260910-01). A usage limit used to mean
-# one thing: sleep until the reset. It now means: park that model in the per-machine cooldown file
-# (tf-model-pick.sh), ask the tier for the next model in its `fallbacks:` chain, re-bind so the
-# sub-agents move too, and start the next cycle straight away on that model. Only when the whole
-# chain is parked does the supervisor sleep, exactly as before. If the fallback is limited as well
-# the next cycle parks that one too, so an account-wide limit — every Claude model at once — costs
-# one wasted cycle and then behaves as it always did. `--no-fallback` turns all of it off.
+# WHEN A MODEL RUNS OUT (2026-09-10, MISS-TechieFlow-20260910-01). A usage limit used to mean
+# sleep until the reset. Now: park that model in the per-machine cooldown file
+# (tf-model-pick.sh), take the next model in the tier's `fallbacks:` chain, re-bind the
+# sub-agents, and start the next cycle at once on it. Only when the whole
+# chain is parked does the supervisor sleep. A limited fallback is parked by the next cycle too, so an
+# account-wide limit costs one wasted cycle. `--no-fallback` turns all of it off.
 #
 # How the agent is told to finish: the prompt preamble (below) instructs it to run
 # `bash .tfcore/utils/tf-yolo.sh done complete "<summary>"` when the goal is met,
 # or `... done blocked "<why>"` when only the owner can unblock it. A cycle that
 # ends with neither sentinel is classified from its output: USAGE LIMIT → sleep
-# until reset+buffer; CRASH/API error → exponential backoff (2m → 30m);
-# otherwise the agent simply stopped (asked a question / summarised) → re-prompt.
+# until reset+buffer; CRASH/API error → backoff (2m → 30m); else it stopped early → re-prompt.
 #
 # Harness invocation (verified flags — docs/Capability-Matrix.md):
 #   claude   -p "<prompt>" --permission-mode bypassPermissions --output-format stream-json --verbose
@@ -113,7 +111,7 @@ command -v python3 >/dev/null 2>&1 || { echo "python3 is required" >&2; exit 2; 
 
 STATE_DIR="$APP_DIR/.tfcore/.session"; mkdir -p "$STATE_DIR"
 STATE="$STATE_DIR/goal.json"; LOG="$STATE_DIR/goal.log"; DONE="$STATE_DIR/goal-done.json"
-YOLO_SH="$APP_DIR/.tfcore/utils/tf-yolo.sh"
+YOLO_SH="$APP_DIR/.tfcore/utils/tf-yolo.sh"; RES_SH="$(dirname "${BASH_SOURCE[0]}")/tf-resources.sh"
 PICK_SH="$APP_DIR/.tfcore/utils/tf-model-pick.sh"
 BIND_SH="$APP_DIR/.tfcore/utils/tf-routing-bind.sh"
 [[ -f "$PICK_SH" ]] || FALLBACK=0   # a project that predates tf-model-pick.sh keeps the old behaviour
@@ -546,6 +544,7 @@ export TF_YOLO=1
 # The flag we just wrote is OURS: cleared on every exit path, or later sessions here stop asking before a delete
 # with nothing on screen saying so. Only a flag whose source is `goal` goes; a `*yolo` set by hand stays.
 clear_goal_yolo() {
+  [[ -s "$APP_DIR/tests/.artifacts/resources.jsonl" ]] && bash "$RES_SH" --root "$APP_DIR" cleanup >>"$LOG" 2>&1   # its tests' leftovers go on any exit (30 Nov 2026)
   local f="$STATE_DIR/yolo.json"
   [[ -f "$f" ]] || return 0
   grep -q '"source":[[:space:]]*"goal"' "$f" 2>/dev/null || return 0

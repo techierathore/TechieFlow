@@ -1,10 +1,12 @@
 # build-phase
 
-`*build-phase {App}` implements every open row of the phase's checklist, smoke-tests each screen it changed, chains the verifier, and repairs what the verifier fails. It runs to completion: YOLO is its default mode, and the pass ends only when every row on the working list is at least `Implemented` or genuinely `Blocked`. Never edit the BRD or the mockups here; a specification gap is logged, not fixed. Never edit the checklist by shell: the Write tool, so the guards can see it.
+`*build-phase {App}` implements every open row of the phase's checklist, smoke-tests each screen it changed, chains the verifier, and repairs what the verifier fails. It runs to completion: YOLO is its default mode, and the pass ends only when every row on the working list is at least `Implemented` or genuinely `Blocked`. Never edit the checklist by shell: the Write tool, so the guards can see it.
 
 Before: `*estimate-phase {App}` (`estimate-phase.md`) is the step before this one for the `appPhase` phase: it records what the phase should cost in tokens and time, so `*handoff-phase` can set it beside what the runs measured. If `docs/metrics/estimates.jsonl` has no record for this phase, say so in the report's first line and carry on; the build is never blocked by a missing estimate.
 
 First: `bash .tfcore/utils/tf-phase.sh start build-phase {App}` prints the start time and marks the command running; a database migration is refused without that marker.
+
+Document step: when the owner's request asks for a change to the BRD, the UI design or the mockups, make it before step 1. `bash .tfcore/utils/tf-phase.sh start amend-docs {App}`, run `.tfcore/tasks/amend-docs.md` with the owner's words as its change (no question; its status gate writes the run record), then `bash .tfcore/utils/tf-phase.sh end amend-docs` and build. Outside that step the guard refuses those documents; a gap found while building is logged as a miss.
 
 ## Read
 
@@ -20,4 +22,4 @@ First: `bash .tfcore/utils/tf-phase.sh start build-phase {App}` prints the start
 6. Chain the verifier: execute `.tfcore/tasks/verify-phase.md` inline with scope `all`. Executing means its steps run here, boot to ledger; a smoke is not a verify, and `Verified` is written only by that run (the hook refuses it otherwise).
 7. Rows the verifier left `FAIL` or `Needs re-verify` re-enter step 1 in FIX mode, up to five cycles, each cycle with its own run record (`"mode":"fix"`). A row still failing after five cycles stays `FAIL` with a Remark naming the cycle count and the last defect, and goes into PROJECT-STATUS "Known blockers". The only rows allowed below `Implemented` at the end of a pass are `Blocked` by a logged library gap or waiting on something only the owner has (credentials, a device, a paid account, a product decision), each named in "Known blockers".
 8. Run the status gate (`.tfcore/tasks/_status-update-gate.md`). The run record carries `"cmd":"build-phase"`, `"mode":"build"` on a fresh pass or `"fix"` on a re-entry, `subagents` naming what was fanned out, and `build_result` as it was. In FIX mode, for every repaired row that had an open miss, append a `miss-fix` carrying the verifier's verdict (`bash .tfcore/utils/tf-emit.sh --open-miss REQ-…`, then `--next-fix-attempt`). When this pass is the last phase of a goal run, write the sentinel (`.tfcore/tasks/_yolo-mode.md`).
-9. Report: mode, clusters and builders, rows implemented, rows blocked and why, library gaps logged, specification gaps logged, the build rung, the smoke run, the verifier's counts, and the next command from the gate.
+9. Report: the document step when one ran, mode, clusters and builders, rows implemented, rows blocked and why, library gaps logged, specification gaps logged, the build rung, the smoke run, the verifier's counts, and the next command from the gate.
