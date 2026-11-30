@@ -208,8 +208,8 @@ def run_check(ctx, head, args, cwd):
         tpl = next((a for a in plain if "/" in a), None)
         if where or tpl:
             targets.append(where or tpl)
-        elif not ctx.tmp_inside:
-            ctx.found["run"].append("mktemp with no folder makes it in the system temp folder; use mktemp -d -p tests/.artifacts/tmp")
+        else:   # a Mac's mktemp ignores TMPDIR without a template (CI, 29 Nov 2026): the folder is always named
+            ctx.found["run"].append("mktemp with no folder of its own lands in the system temp folder on a Mac; name it: mktemp -d tests/.artifacts/tmp/<name>.XXXXXX")
     elif h in ("curl", "wget"):
         for k, a in enumerate(args[:-1]):
             if a in ("-o", "--output", "-O" if h == "wget" else "--x", "-P", "--directory-prefix"):
@@ -377,7 +377,7 @@ MESSAGES = {
     "git": "BLOCKED by TechieFlow: agents never run git, not even to read it, in any mode and in any folder (test folders "
            "and fixtures included). Read what changed from the files on disk, the checklist and a fresh build; the owner runs git.",
     "run": "BLOCKED by TechieFlow: this writes outside the project folder. Everything a run writes stays inside the project; "
-           "temporary files go under tests/.artifacts/tmp (mktemp -d -p tests/.artifacts/tmp). Machine "
+           "temporary files go under tests/.artifacts/tmp (mktemp -d tests/.artifacts/tmp/<name>.XXXXXX). Machine "
            "set-up is the owner's (setup-machine.sh). If the step cannot be done inside the project, leave it, say so in the "
            "closing message and carry on.",
     "screen": "BLOCKED by TechieFlow: the owner is using this screen (bash .tfcore/utils/tf-screen.sh status). No browser window "

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | App | TechieFlow |
-| Count | 432 logged: 61 open, 368 fixed, 1 will not fix, 2 withdrawn |
+| Count | 433 logged: 61 open, 369 fixed, 1 will not fix, 2 withdrawn |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
 | Updated | 2026-11-29 |
 
@@ -75,10 +75,11 @@
 | MISS-TechieFlow-20260904-01 | 2026-09-04 by owner | not sorted | no sentence recorded (wrong-behaviour, other, why: instruction-ignored) |
 | (no id, record 55) | 2026-09-05 by owner | not sorted | The first Session 4a task table put the owner questions inside table cells and the rows were too wide to read in a terminal, against the plain-words rule. |
 
-## Fixed (368)
+## Fixed (369)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
+| MISS-TechieFlow-20261129-10 | 2026-11-29 by owner | 2026-11-29 by log-miss | the check was too weak | 30 Nov: the Mac job of Validate failed on run_env_29a and FR-89/FR-90: a Mac's mktemp -d with no template ignores TMPDIR and uses the system folder, so the 29 Nov guard let a bare mktemp through on a Mac and it still wrote outside the project, and its suggested -p does not exist on a Mac. Fixed 30 N |
 | MISS-TechieFlow-20261129-08 | 2026-11-29 by owner | 2026-11-29 by log-miss | said and ignored | Maintainer slip 29 Nov: the owner's paste said nothing outside the project; I wrote two search scripts into the session scratch folder under /tmp, and one run of the new case against the old scripts made a folder in /tmp. All three deleted; the case now falls back to a folder inside its own scratch |
 | MISS-TechieFlow-20261129-07 | 2026-11-29 by owner | 2026-11-29 by log-miss | said and ignored | Maintainer slip 29 Nov: the owner's paste said git is refused, reading included; my first step ran git status, which the old hook let through in YOLO, before I rewrote the guard. The new block-git.sh refused my next git call |
 | MISS-TechieFlow-20261129-06 | 2026-11-29 by owner | 2026-11-29 by log-miss | the check was too weak | 29 Nov run: the closing check asked an agent for a next command even when the owner's prompt said to give none. Fixed 29 Nov: tf-owner-text.py reads the owner's own last prompt and does not ask when it says no next command (case closing_29) |

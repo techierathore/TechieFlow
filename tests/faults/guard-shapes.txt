@@ -41,7 +41,10 @@ run | BLOCK | curl -s https://example.invalid -o /tmp/runs.json
 run | BLOCK | tee -a ~/.zshrc < x
 run | BLOCK | node tf-verify-screens.mjs --json-out /tmp/s.json
 run | BLOCK | rm -rf /tmp/a-run-folder
+run | BLOCK | d="$(mktemp -d)"
+run | BLOCK | mktemp -d /tmp/x.XXXXXX
 run | ALLOW | echo hi > tests/.artifacts/x.txt 2>/dev/null
+run | ALLOW | mktemp -d tests/.artifacts/tmp/probe.XXXXXX
 run | ALLOW | cp /var/outside-the-project/a.md docs/a.md
 run | ALLOW | python3 -m http.server 9301 --directory /var/outside-the-project >/dev/null 2>&1
 run | ALLOW | grep -n x /var/outside-the-project/*.md 2>&1 | head

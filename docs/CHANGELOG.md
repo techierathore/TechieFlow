@@ -10,6 +10,14 @@
 
 ## Not yet tagged (after the last tag)
 
+- **The Mac's mktemp (owner, 2026-11-30; Windows).** Validate's Mac job failed on `run_env_29a`, FR-89 and FR-90 (run
+  46295602059, commit 2ed7ff3; the Linux job passed). On a Mac `mktemp -d` with no template ignores TMPDIR and makes
+  its folder under `/var/folders`, so the guard of 29 Nov, which let a bare `mktemp` through once the run's
+  environment was set, still let a Mac run write outside the project, and the `-p` it suggested does not exist there.
+  `tf_guard.py` now refuses every `mktemp` that names no folder, on every system, and points at
+  `mktemp -d tests/.artifacts/tmp/<name>.XXXXXX`; `run_env_29a` names its folder through `$TMPDIR`; two shapes added to
+  `guard-shapes.txt`. MISS-TechieFlow-20261129-10 (the stream dates it in UTC). Only the next Mac job proves it.
+
 - **Three rules made hooks: no git, nothing outside the project, not the owner's screen; Chatur TF-052 again and
   TF-055; the closing check and an owner's "no next command" (owner, 2026-11-29; Windows). Not deployed.**
   In two days four runs broke rules written only as sentences. Git: `block-git.sh` let reads through in YOLO and

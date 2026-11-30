@@ -73,7 +73,8 @@ run_env_29() {
   ef="$d/env-file"; : > "$ef"
   printf '{"session_id":"s1","transcript_path":"/nonexistent","hook_event_name":"SessionStart"}' \
     | CLAUDE_ENV_FILE="$ef" CLAUDE_PROJECT_DIR="$d/proj" TF_OWNER_SCREEN=1 bash "$H/session-pointer.sh" > "$d/start.out" 2>&1
-  # mktemp lands where the env file says; with no env file, in a fallback inside this scratch folder (never /tmp).
+  # mktemp "$TMPDIR/…" lands where the env file says (a Mac's bare mktemp -d ignores TMPDIR, so the case names it);
+# with no env file, in a fallback inside this scratch folder (never /tmp).
   # On WSL with the project on a Windows drive, Linux tools keep /tmp (that drive holds no socket files) and only TMP and
   # TEMP, which reach the Windows tools, point inside: then the case checks the lines and runs no mktemp.
   mkdir -p "$d/fallback"
@@ -84,9 +85,9 @@ run_env_29() {
       && ok run_env_29a "the session-start hook gives every later command TMP and TEMP inside the project (Windows tools, via WSLENV); Linux tools on a Windows drive keep /tmp" \
       || bad run_env_29a "TMPDIR|TMP|TEMP gave '${t:-nothing}'; env file: $(head -c 200 "$ef" | tr '\n' ' ')"
   else
-    t="$(env -i HOME="$HOME" PATH="$PATH" TMPDIR="$d/fallback" bash -c ". '$ef' 2>/dev/null; cd '$d/proj' && mktemp -d" 2>/dev/null)"
+    t="$(env -i HOME="$HOME" PATH="$PATH" TMPDIR="$d/fallback" bash -c ". '$ef' 2>/dev/null; cd '$d/proj' && mktemp -d \"\$TMPDIR/run.XXXXXX\"" 2>/dev/null)"
     [[ "$t" == "$want/"* ]] && grep -q 'npm_config_cache=' "$ef" \
-      && ok run_env_29a "the session-start hook gives every later command TMPDIR inside the project: mktemp -d lands in tests/.artifacts/tmp" \
+      && ok run_env_29a "the session-start hook gives every later command TMPDIR inside the project: mktemp -d "$TMPDIR/…" lands in tests/.artifacts/tmp" \
       || bad run_env_29a "mktemp -d gave '${t:-nothing}'; env file: $(head -c 200 "$ef" | tr '\n' ' ')"
   fi
   [[ -f "$d/proj/.tfcore/.session/owner-screen.json" ]] && grep -q 'TF_OWNER_SCREEN=1' "$ef" && grep -q 'owner is using this screen' "$d/start.out" \
