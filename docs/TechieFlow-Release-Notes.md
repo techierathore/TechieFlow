@@ -1,7 +1,7 @@
-# TechieFlow v1.4.0 — release notes
+# TechieFlow — release notes for the next release
 
-The text to paste into the GitHub release for tag `v1.4.0`. It follows v1.3.2. The full record is the
-"v1.4.0 (since v1.3.2)" section of `docs/CHANGELOG.md`.
+The text to paste into the GitHub release for the next tag, whatever number the owner gives it. It follows v1.3.2.
+The full record is the "Not yet tagged (since v1.3.2)" section of `docs/CHANGELOG.md`.
 
 ## What is new
 
@@ -90,7 +90,7 @@ a run to type `dotnet build`, `dotnet test` or `BASE_URL=… npx playwright test
 data. The two checks print each file and line: `python3 .tfcore/utils/tf-db-reach.py --root . --app <App>` and
 `python3 .tfcore/utils/tf-standards-scan.py --root .`.
 
-`BASE_URL` and `CDP_URL` are still set for a test run in this version; they go at v1.5.
+`BASE_URL` and `CDP_URL` are still set for a test run in this release; they go in a later one.
 
 The screen and mockup checks changed. Run `*verify` on a phase after the update and read the findings that appear
 or go before you trust a status that moved.

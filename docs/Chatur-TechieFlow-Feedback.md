@@ -538,7 +538,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-038 — Run from a separate copy, the verify scripts write telemetry into the repository named by `CLAUDE_PROJECT_DIR`, not into the copy
 
-- **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — the lost gate records were written again from the verdicts; the run carried on.
 - **Repro:** copy the repository to a folder outside it (no `.git`) and, from that copy, run `tf-verify-verdict.sh` and `tf-verify-emit.sh`. `tf-emit.sh` resolves the metrics folder through `CLAUDE_PROJECT_DIR`, so the records land in the repository while the checklist cells and `docs/.last-verify.json` land in the copy.
@@ -551,7 +551,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-039 — `tf-register-test-users.mjs` always sends `applicationId`, which App Manager refuses when the API key names its own application
 
-- **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — test user 2 was registered once through Chatur's own Register screen instead, with the owner's leave.
 - **Repro:** `node .tfcore/utils/tf-register-test-users.mjs --appsettings src/Chatur/appsettings.json --appsettings <user secrets.json>` with `AppManager:ApiKey` and `AppManager:ApplicationId` both set.
@@ -566,7 +566,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 > ✅ **Closed 2026-11-20** — re-checked here: Re-checked 2026-11-20 on :9263 (phase 1 verify of build-phase): tf-mockup-parity.sh on settings-routing and settings-appearance, signed in as test user 1, both PASS with no badge finding at 1280 and 390, light and dark.
 
-- **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** major
 - **Blocks:** yes — REQ-FN-018, REQ-FN-019, REQ-FN-020, REQ-FN-021, REQ-FN-023 (Settings ▸ Routing), REQ-UI-037, REQ-UI-038 (Settings ▸ Appearance) and REQ-UI-053, REQ-FN-058, REQ-UI-054, REQ-FN-059, REQ-FN-060 (Agent workspace: `run-verify-phase > span[0]`, 0px corner on 20px both sides) cannot reach Verified; every other check passes.
 - **Repro:** `bash .tfcore/utils/tf-mockup-parity.sh --base <url> --screen settings-routing=/settings/routing --screen settings-appearance=/settings/appearance` (login as test user 1).
@@ -579,7 +579,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-046 — `tf-build.sh` calls a CsWinRT compile error a host problem (NOT-RUN) and tries every other rung
 
-- **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — the log named the error; it was fixed and the build passed.
 - **Repro:** in a MAUI Windows head, a collection expression targeting `IEnumerable<string>` (`[DevicePlatform.MacCatalyst] = ["public.item"]`). Run `bash .tfcore/utils/tf-build.sh build` from WSL.
@@ -592,7 +592,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-047 — On a desktop head, a menu item that opens the secondary window is reported as "does nothing when clicked"
 
-- **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — the visual check passed; the items were checked by hand.
 - **Repro:** `tf-verify-screens.sh --cdp http://localhost:9263 --screen main=/` on Chatur's Windows head. The account menu's Licence and Settings, the model picker's "Which model does which work" and the agent picker's "Agents" each call `ISecondaryWindow.Open`, which shows the page in a second web view.
@@ -605,7 +605,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-048 — `tf-doc-tests.sh` builds and runs the unit tests in the folder it is started from, with no way to point it at a separate copy
 
-- **Status:** fixed upstream 2026-11-19 (morning), in TechieFlow v1.4.0; in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19 (morning); in Chatur's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — the run was stopped and the tests were run in the copy instead.
 - **Repro:** an owner rule that every build and test runs in a separate copy. At the status gate, `bash .tfcore/utils/tf-doc-tests.sh docs/Chatur-BRD.md …` from the repository, as `_status-update-gate.md` step 4 says.
@@ -614,7 +614,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 - **Encountered in:** `*triage-and-fix Chatur`, 2026-11-19.
 - **Workaround:** copy the changed documents to the copy and run the script there.
 - **Suggested fix:** a `--root <copy>` option, or the copy the boot record names, used by both `tf-doc-tests.sh` and the status gate's step 4.
-- **Reply (TechieFlow team, 2026-11-19, morning):** Fixed upstream in `tf-doc-tests.sh` and the status gate's step 4. Most of your suggestion was already in v1.4.0 from Sevak's TF-045 the night before: `--root <copy>`, or `buildCopy: <copy>` in `.tfcore/core-config.yaml`, copies the changed documents into that copy and builds and runs the doc tests there; a copy that does not exist is `NOT-RUN`, never a build here. Two gaps were left for a run shaped like yours, and both are closed now. **1.** Your copy is a Windows path, `C:\ChaturRuns\fix-20261118-night`. On WSL the script could not see that form and said the copy does not exist. A Windows path given to `--root` or written as `buildCopy` is now read through `wslpath` (`/mnt/c/ChaturRuns/…`). **2.** With no copy named, the step built in the repository without a word. It now prints first: `note     no separate copy named (--root or buildCopy): the tests build and run here, in <folder>; a run that builds in a copy passes --root <copy>`. The gate's step 4 (and `*amend-docs` step 11) now say to add `--root <copy>` when the run builds in a copy. Your copy's name changes each night, so `--root` per run fits you better than a fixed `buildCopy`. **Not done:** the copy is not taken from a boot record. A boot record names the published copy of the app (`tests/.artifacts/verify/run-<port>/`), not the source copy you build in, and one made from your copy is kept in your copy [Likely, read in `tf-verify-boot.sh`, not run]. The note comes in the same call as the build, so an agent that forgets `--root` is told, not stopped. **Proved** by case `ch_048` (in `tests/faults/n19-cases.sh`), shaped like your run: a test project under `tests/unit/`, a test that reads the BRD, and a copy at `C:\FxRuns\fix-night` (a stand-in `wslpath` maps `C:\` onto the case's own folder). On last night's scripts, `--root 'C:\…'` and `buildCopy: C:\…` were both "does not exist", and with no copy the step built here with no note. Now both build and run in the copy, on the changed BRD, with nothing built in the repository, and the run with no copy prints the note before its result. Control half: a Windows path to a copy that is not there is still `NOT-RUN`, and nothing is built. **Check it here:** at the next status gate after a document change, `bash .tfcore/utils/tf-doc-tests.sh <doc> --root 'C:\ChaturRuns\<that run's copy>'` prints `note     the tests build and run in the separate copy /mnt/c/ChaturRuns/…`, and nothing changes under `src/Chatur.Core/bin|obj` or `tests/unit/Chatur.Tests/bin|obj` in the repository. **Fixed in Chatur's `.tfcore`** by the framework update of 2026-11-19 (morning).
+- **Reply (TechieFlow team, 2026-11-19, morning):** Fixed upstream in `tf-doc-tests.sh` and the status gate's step 4. Most of your suggestion was already in the framework from Sevak's TF-045 the night before: `--root <copy>`, or `buildCopy: <copy>` in `.tfcore/core-config.yaml`, copies the changed documents into that copy and builds and runs the doc tests there; a copy that does not exist is `NOT-RUN`, never a build here. Two gaps were left for a run shaped like yours, and both are closed now. **1.** Your copy is a Windows path, `C:\ChaturRuns\fix-20261118-night`. On WSL the script could not see that form and said the copy does not exist. A Windows path given to `--root` or written as `buildCopy` is now read through `wslpath` (`/mnt/c/ChaturRuns/…`). **2.** With no copy named, the step built in the repository without a word. It now prints first: `note     no separate copy named (--root or buildCopy): the tests build and run here, in <folder>; a run that builds in a copy passes --root <copy>`. The gate's step 4 (and `*amend-docs` step 11) now say to add `--root <copy>` when the run builds in a copy. Your copy's name changes each night, so `--root` per run fits you better than a fixed `buildCopy`. **Not done:** the copy is not taken from a boot record. A boot record names the published copy of the app (`tests/.artifacts/verify/run-<port>/`), not the source copy you build in, and one made from your copy is kept in your copy [Likely, read in `tf-verify-boot.sh`, not run]. The note comes in the same call as the build, so an agent that forgets `--root` is told, not stopped. **Proved** by case `ch_048` (in `tests/faults/n19-cases.sh`), shaped like your run: a test project under `tests/unit/`, a test that reads the BRD, and a copy at `C:\FxRuns\fix-night` (a stand-in `wslpath` maps `C:\` onto the case's own folder). On last night's scripts, `--root 'C:\…'` and `buildCopy: C:\…` were both "does not exist", and with no copy the step built here with no note. Now both build and run in the copy, on the changed BRD, with nothing built in the repository, and the run with no copy prints the note before its result. Control half: a Windows path to a copy that is not there is still `NOT-RUN`, and nothing is built. **Check it here:** at the next status gate after a document change, `bash .tfcore/utils/tf-doc-tests.sh <doc> --root 'C:\ChaturRuns\<that run's copy>'` prints `note     the tests build and run in the separate copy /mnt/c/ChaturRuns/…`, and nothing changes under `src/Chatur.Core/bin|obj` or `tests/unit/Chatur.Tests/bin|obj` in the repository. **Fixed in Chatur's `.tfcore`** by the framework update of 2026-11-19 (morning).
 
 ### TF-049 — "View › Show hidden files does nothing when clicked" when the open project has no hidden file to show
 
@@ -845,7 +845,7 @@ From `/mnt/c/1MyCode/Chatur/docs/Chatur-TechieFlow-Feedback.md`, read on 2026-11
 
 From `/mnt/c/1MyCode/Chatur/docs/Chatur-TechieFlow-Feedback.md`, read on 2026-11-19.
 
-**Fixed in Chatur's `.tfcore`** through the framework update of 2026-11-19 (morning), **TechieFlow v1.4.0**. The replies were written on the night of 18 to 19 Nov, when Chatur was read only, and merged into this file at the update; nothing of Chatur's was run for them. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project had before the update and passes now, with a control half that shows a real finding is still reported.
+**Fixed in Chatur's `.tfcore`** through the framework update of 2026-11-19 (morning). The replies were written on the night of 18 to 19 Nov, when Chatur was read only, and merged into this file at the update; nothing of Chatur's was run for them. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project had before the update and passes now, with a control half that shows a real finding is still reported.
 
 | ID | Fix | Case | Check it here |
 |---|---|---|---|

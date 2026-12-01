@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-12-01, Mac mini (the red pipeline; launch guards; Owner's test). |
+| Last updated | 2026-12-01, Mac mini (pipeline; launch guards; Owner's test). |
 | Branch | Work since Session 3 is on `dev`. The owner commits. |
 
 ---
@@ -55,7 +55,7 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 ## 3. Conventions an agent must honour
 
 - **Every command opens with a framework self-check.** `tf-phase.sh start` runs `tf-selfcheck.sh`, which points the framework's own scripts at this project's real files. A FAIL is the framework's, never the project's: log it in the project's framework-feedback file and carry on. It never blocks, writes nothing and grades nothing. `--report` prints the entry to paste; `TF_SKIP_SELFCHECK=1` skips it.
-- **Rules are hooks and checks, not sentences** (owner, 29 Nov to 1 Dec 2026): no git; nothing outside the project, the Windows side included (except the project's `Verify:InstallScript`); no edit under `.tfcore` while a suite run of the session is going; nothing on the screen while `tf-screen.sh` is on; secrets used, never shown (`tf-secret.sh`); test settings only from their file; no build into the repository's bin and obj; the BRD, UI design and mockups edited inside a build only in its document step. `block-git.sh` and `guard-run.sh` read `tf_guard.py`. Every verify starts with `tf-db-reach.py` and `tf-standards-scan.py`; `tf-resources.sh` drops what tests made, and the closing check refuses while anything is left. A rule a hook enforces is not repeated in prose.
+- **Rules are hooks and checks, not sentences** (owner, 29 Nov-1 Dec 2026): no git; nothing outside the project, the Windows side included (except the project's `Verify:InstallScript`); no edit under `.tfcore` while a suite run of the session is going; nothing on the screen while `tf-screen.sh` is on; secrets used, never shown (`tf-secret.sh`); test settings only from their file; no build into the repository's bin and obj; the BRD, UI design and mockups edited inside a build only in its document step. `block-git.sh` and `guard-run.sh` read `tf_guard.py`. Every verify starts with `tf-db-reach.py` and `tf-standards-scan.py`; `tf-resources.sh` drops what tests made, and the closing check refuses while anything is left. A rule a hook enforces is not repeated in prose.
 - **One checklist per application**, `docs/<App>-Checklist.md`, one table, the single source of truth. Never rendered to HTML. Never a dated `docs/qa/` or `docs/verify/` file, never a `-v2` copy.
 - **Every command ends at the status gate**: PROJECT-STATUS rewritten in its fixed shape, the documents it wrote checked by `tf-doc-check.sh`, the HTML re-rendered, one run record appended. A hook refuses to end the turn while any of that is undone.
 - **`Verified` is written only by an executed verify run.** A build's own smoke test cannot go past Implemented.
@@ -118,7 +118,7 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | **Not proved on real machines**: window restore, Mac `--env`, NAT fallback; check fixes since 10 Nov; the launch guards (the Mac mini has no Appium). | Maintainer |
 | **Chatur and TrStudio cannot verify until their tests change** (feedback replies, 1 Dec). | Those projects |
 | **TfLens** must read the miss stream before its figures are quotable. | Separate repo |
-| **v1.3.2 is the last tag; everything since is v1.4.0** (changelog). In seven projects to 19 Nov night, not TrStudio; 28 Nov's in two private apps; the rest in none. | Owner (tag, deploy) |
+| **v1.3.2 is the last tag; the owner names the next** (never in a file). In seven projects to 19 Nov, not TrStudio; 28 Nov's in two private apps; the rest in none. | Owner (tag, deploy) |
 | `tf-test-guard.sh` does not cover the Windows-side dotnet rungs. | Maintainer |
 | Linux CI has no Playwright: every browser case is counted skipped. Install it in `validate.yml`? | Owner decision |
 | `tests/requirements` grades FR lines naming one regression case by the whole suite. | Maintainer |

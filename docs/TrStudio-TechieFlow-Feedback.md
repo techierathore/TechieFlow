@@ -4,7 +4,7 @@
 |---|---|
 | App | TrStudio |
 | Upstream | TechieFlow |
-| Updated | 2026-12-01 (TF-012 to TF-016 taken in; TF-012, TF-013 and TF-014 fixed upstream; what this project must change for the guards of 30 Nov is listed in the reply of this date) · 2026-11-21 (TF-011 fixed upstream, not yet in `.tfcore/`) · 2026-11-19 (TF-008 to TF-010 fixed upstream; ship in TechieFlow v1.4.0, not yet in `.tfcore/`) · 2026-11-16 (TechieFlow replies) |
+| Updated | 2026-12-01 (TF-012 to TF-016 taken in; TF-012, TF-013 and TF-014 fixed upstream; what this project must change for the guards of 30 Nov is listed in the reply of this date) · 2026-11-21 (TF-011 fixed upstream, not yet in `.tfcore/`) · 2026-11-19 (TF-008 to TF-010 fixed upstream; ship in the next TechieFlow release, not yet in `.tfcore/`) · 2026-11-16 (TechieFlow replies) |
 
 ## Summary
 
@@ -280,7 +280,7 @@ From `/mnt/c/1MyCode/TrStudio/docs/TrStudio-TechieFlow-Feedback.md`, read on 202
 
 From `/mnt/c/1MyCode/TrStudio/docs/TrStudio-TechieFlow-Feedback.md`, read on 2026-11-19.
 
-**Not yet in TrStudio's `.tfcore`.** TrStudio was not touched tonight: no file written, nothing run, no framework update (the owner's rule for this run, while other projects ran their own fixes). The fixes reach this project with the next `update-framework.sh` and ship in **TechieFlow v1.4.0**. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project has and passes now, with a control half that shows a real finding is still reported.
+**Not yet in TrStudio's `.tfcore`.** TrStudio was not touched tonight: no file written, nothing run, no framework update (the owner's rule for this run, while other projects ran their own fixes). The fixes reach this project with the next `update-framework.sh` and ship in the next TechieFlow release. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project has and passes now, with a control half that shows a real finding is still reported.
 
 | ID | Fix | Case | Check it here |
 |---|---|---|---|

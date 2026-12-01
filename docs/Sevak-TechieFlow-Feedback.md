@@ -198,7 +198,7 @@ Nothing is blocked. TF-040 to TF-044 were re-checked on the Sevak app from a sep
 
 ### TF-045 — The status gate's doc-test step builds in the repository, with no way to use the separate copy (major, found 2026-11-17 in Sevak triage-and-fix)
 
-- **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in Sevak's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19; in Sevak's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Blocks:** no — the owner's install folder was not touched; the next Visual Studio build overwrites what was built.
 - **Severity:** major
 - **Repro:** the owner runs Sevak from the repository's `apps/Sevak/bin/Debug` this week and asked that nothing builds into any `bin` or `obj` folder of the repository. Every build, test and boot of the run was made in a copy (`/mnt/c/1MyCode/Sevak-copy-n17`). Then `_status-update-gate.md` step 4, `bash .tfcore/utils/tf-doc-tests.sh docs/Sevak-Checklist.md …`, found 15 test files reading the changed documents and ran `dotnet test` on `tests/Sevak.Tests` in the repository: `SevakDb`, `SevakDb.Cli`, `Sevak.Core`, `SevakScheduler` and `Sevak.Tests` were built into their own `bin\Debug\net10.0` there (log `tests/.artifacts/build/20261116T204729Z-test-936554.log`).
@@ -780,7 +780,7 @@ Fixed in the TechieFlow repository on 28 Nov 2026; in this project's `.tfcore/` 
 
 From `/mnt/c/1MyCode/Sevak/docs/Sevak-TechieFlow-Feedback.md`, read on 2026-11-19.
 
-**Fixed in Sevak's `.tfcore`** through the framework update of 2026-11-19 (morning), **TechieFlow v1.4.0**. The replies were written on the night of 18 to 19 Nov, when Sevak was read only, and merged into this file at the update; nothing of Sevak's was run for them. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project had before the update and passes now, with a control half that shows a real finding is still reported.
+**Fixed in Sevak's `.tfcore`** through the framework update of 2026-11-19 (morning). The replies were written on the night of 18 to 19 Nov, when Sevak was read only, and merged into this file at the update; nothing of Sevak's was run for them. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project had before the update and passes now, with a control half that shows a real finding is still reported.
 
 | ID | Fix | Case | Check it here |
 |---|---|---|---|

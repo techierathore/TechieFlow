@@ -18,7 +18,7 @@ Workaround / Suggested fix). One file per upstream owner; this one is TechieFlow
 
 ## Summary
 
-**TF-061 was fixed upstream on 2026-11-21**; not in `.tfcore/` yet (61 entries with it). **Nothing is blocked once TechieFlow v1.4.0 is in `.tfcore/`**: TF-059 and TF-060 were fixed upstream on 2026-11-19 and are not in this project yet; TF-059 holds REQ-UI-078 to REQ-UI-080 until then. 60 entries: 2 filed on 2026-11-18 and fixed upstream on 2026-11-19 (TF-059, TF-060), TF-058 re-checked and closed here on 2026-11-18, 20 fixed upstream awaiting re-check here (TF-018, TF-020, TF-021, TF-025 to TF-028, TF-030, TF-033 to TF-035, TF-042 to TF-044, TF-051 to TF-055, TF-057), 37 closed. TF-056 was re-checked and closed here on 2026-11-12. TF-045 to TF-048 were re-checked and closed here on 2026-09-14. TF-013 to TF-017, TF-019, TF-022 to TF-024, TF-029, TF-031, TF-032 and TF-036 were re-checked and closed here on 2026-09-11, and TF-037 to TF-041 on 2026-09-12 (the account is in `docs/TfLens-Feedback-Recheck-2026-09-12.md`). Every problem TfLens filed up to TF-054 is fixed in the framework: TF-013 to TF-022 on 2026-09-09 (the reply that day left out TF-013 to TF-017, which is why they showed open here), TF-023 to TF-036 on 2026-09-11, TF-037 to TF-041 on 2026-09-12, TF-042 to TF-045 on 2026-09-13, TF-046 to TF-050 on 2026-09-14, TF-051 and TF-052 on 2026-09-15, and TF-053 and TF-054 on 2026-10-12. A fix counts as done once re-checked here: run the entry's "Verify from here" step, then close it with `bash .tfcore/utils/tf-feedback.sh TfLens --close <ID> "<what you ran and what it showed>"`. `bash .tfcore/utils/tf-feedback.sh TfLens` prints the state of every entry. Never describe a fixed entry as an open problem.
+**TF-061 was fixed upstream on 2026-11-21**; not in `.tfcore/` yet (61 entries with it). **Nothing is blocked once the next TechieFlow release is in `.tfcore/`**: TF-059 and TF-060 were fixed upstream on 2026-11-19 and are not in this project yet; TF-059 holds REQ-UI-078 to REQ-UI-080 until then. 60 entries: 2 filed on 2026-11-18 and fixed upstream on 2026-11-19 (TF-059, TF-060), TF-058 re-checked and closed here on 2026-11-18, 20 fixed upstream awaiting re-check here (TF-018, TF-020, TF-021, TF-025 to TF-028, TF-030, TF-033 to TF-035, TF-042 to TF-044, TF-051 to TF-055, TF-057), 37 closed. TF-056 was re-checked and closed here on 2026-11-12. TF-045 to TF-048 were re-checked and closed here on 2026-09-14. TF-013 to TF-017, TF-019, TF-022 to TF-024, TF-029, TF-031, TF-032 and TF-036 were re-checked and closed here on 2026-09-11, and TF-037 to TF-041 on 2026-09-12 (the account is in `docs/TfLens-Feedback-Recheck-2026-09-12.md`). Every problem TfLens filed up to TF-054 is fixed in the framework: TF-013 to TF-022 on 2026-09-09 (the reply that day left out TF-013 to TF-017, which is why they showed open here), TF-023 to TF-036 on 2026-09-11, TF-037 to TF-041 on 2026-09-12, TF-042 to TF-045 on 2026-09-13, TF-046 to TF-050 on 2026-09-14, TF-051 and TF-052 on 2026-09-15, and TF-053 and TF-054 on 2026-10-12. A fix counts as done once re-checked here: run the entry's "Verify from here" step, then close it with `bash .tfcore/utils/tf-feedback.sh TfLens --close <ID> "<what you ran and what it showed>"`. `bash .tfcore/utils/tf-feedback.sh TfLens` prints the state of every entry. Never describe a fixed entry as an open problem.
 
 #### Detail
 
@@ -162,7 +162,7 @@ From `/mnt/c/1MyCode/TfLens/docs/TfLens-TechieFlow-Feedback.md`, read on 2026-11
 
 From `/mnt/c/1MyCode/TfLens/docs/TfLens-TechieFlow-Feedback.md`, read on 2026-11-19.
 
-**Fixed in TfLens's `.tfcore`** through the framework update of 2026-11-19 (morning), **TechieFlow v1.4.0**. The replies were written on the night of 18 to 19 Nov, when TfLens was read only, and merged into this file at the update; nothing of TfLens's was run for them. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project had before the update and passes now, with a control half that shows a real finding is still reported.
+**Fixed in TfLens's `.tfcore`** through the framework update of 2026-11-19 (morning). The replies were written on the night of 18 to 19 Nov, when TfLens was read only, and merged into this file at the update; nothing of TfLens's was run for them. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project had before the update and passes now, with a control half that shows a real finding is still reported.
 
 | ID | Fix | Case | Check it here |
 |---|---|---|---|
@@ -3504,7 +3504,7 @@ still caught — proved 2026-10-12 by a planted badge, which the gate reported a
 
 ## TF-059 — the mockup check now counts a mockup switch's empty track as a missing badge, failing every screen with a theme switch
 
-- **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in TfLens's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19; in TfLens's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** major
 - **Blocks:** yes — REQ-UI-078, REQ-UI-079 and REQ-UI-080 (Estimates) went from Verified to Needs re-verify on 2026-11-18 on this finding alone; any TfLens UI row graded by the mockup check will do the same. Nothing else is blocked.
 - **Repro:** `bash .tfcore/utils/tf-mockup-parity.sh --base <url> --screen estimates=/estimates --screen routing=/routing`. Every mockup's header draws the theme switch as `<button class="switch">` holding `svg.sun`, `svg.moon` and `<span class="trk"></span>` (36×20, `border-radius:999px`, filled, no text). The app draws the same control as two `LucideIcon`s and TrBlazeUI's `Switch` (`button[role="switch"]`, the track itself).
@@ -3519,7 +3519,7 @@ still caught — proved 2026-10-12 by a planted badge, which the gate reported a
 
 ## TF-060 — a later phase that changes an earlier phase's screen cannot attach that screen to its row
 
-- **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in TfLens's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19; in TfLens's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — REQ-UI-081 was Verified on its acceptance test, and the screen and mockup checks were run on `/routing` separately (`tests/.artifacts/verify/screens-tf058b.json`: render and visual OK, light and dark, 1280 and 390).
 - **Repro:** phase 4 adds one column to the Routing and economics screen, which belongs to phase 2 (REQ-UI-081). Writing `### Screen: Routing (/routing)` in `docs/TfLens-P4-UIDesign.md` fails `tf-doc-check.sh` ("is in phase 4's UIDesign but not in its Phases row", "has no fields table", "does not say what it shows when empty"); a section under any other name fails "is not in the template". Without it, `tf-verify-list.sh TfLens all --phase 4` prints "REQ-UI-081 — no screen resolved".

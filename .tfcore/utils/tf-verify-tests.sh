@@ -28,7 +28,7 @@
 # run longer than one call: `--no-build` (after one build) goes to `dotnet test`; `--from-log <log>` only parses the log
 # a cut-off call left once dotnet has finished it (refused while it has no end-of-run line), into the same JSON.
 # The address reaches the tests as Verify:BaseUrl (Verify:CdpUrl for a desktop head) in testsettings.Local.json,
-# put back after (tf-verify-settings.py), and until v1.5 as BASE_URL / CDP_URL too (Lekhak TF-021). A Mac Catalyst head
+# put back after (tf-verify-settings.py), and for now as BASE_URL / CDP_URL too (Lekhak TF-021). A Mac Catalyst head
 # (boot.json mode=appium) reaches them as APPIUM_URL, TF_BUNDLE_ID and TF_APP_PATH. Exit 0 ran (any results) · 2 nothing ran.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

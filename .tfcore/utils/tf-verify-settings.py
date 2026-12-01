@@ -11,7 +11,7 @@ for a desktop head) into tests/verify/testsettings.Local.json, the machine's own
 notes what those two keys held before; `back` puts them back as they were (a file `put` created is
 removed). Nothing else in the file is read out or printed: it holds this machine's passwords.
 
-BASE_URL and CDP_URL are still set for the tests as before, for one release (until v1.5), so a suite
+BASE_URL and CDP_URL are still set for the tests as before, for now (they go in a later release), so a suite
 that reads them keeps working; `--base` reaching neither is refused as before.
 Prints one line. Never fails the run: a file that is not plain JSON is left alone and the line says so.
 """

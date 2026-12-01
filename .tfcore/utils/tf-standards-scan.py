@@ -14,7 +14,7 @@ APPIUM_URL for a Mac head), what a shell or runner itself sets (CI, PATH, HOME, 
 own folders: USERPROFILE, LOCALAPPDATA, APPDATA, PROGRAMDATA, PROGRAMFILES), and a PowerShell line that gives a variable
 a value for the program the test starts (`$env:NAME = …` sets, it does not read). BASE_URL and
 CDP_URL are not allowed: tf-verify-tests.sh writes the same address into the settings file as Verify:BaseUrl and
-Verify:CdpUrl (tf-verify-settings.py) and sets the two variables only until v1.5.
+Verify:CdpUrl (tf-verify-settings.py) and still sets the two variables for now; they go in a later release.
 Exit 0 every rule holds, 1 a rule fails (each problem printed), 2 no such folder. Prints no value. Standard library only.
 """
 import os

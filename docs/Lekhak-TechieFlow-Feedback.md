@@ -8,7 +8,7 @@
 
 ## Summary
 
-46 entries: 0 blocking now, 0 open, TF-046 fixed upstream on 2026-11-19 (in TechieFlow v1.4.0, not yet in `.tfcore/`), TF-044 and TF-045 fixed upstream on 15 Nov and not yet re-checked, 3 more fixed upstream and not yet re-checked (TF-037, ships in TechieFlow v1.2.4; TF-038 and TF-039, ship in v1.3.0), 40 closed after a re-check here.
+46 entries: 0 blocking now, 0 open, TF-046 fixed upstream on 2026-11-19 (not yet in `.tfcore/`), TF-044 and TF-045 fixed upstream on 15 Nov and not yet re-checked, 3 more fixed upstream and not yet re-checked (TF-037, ships in TechieFlow v1.2.4; TF-038 and TF-039, ship in v1.3.0), 40 closed after a re-check here.
 
 Nothing is blocked. TF-044: a test filter with a space or "|" runs the whole unit suite. TF-045: the mockup check compares a screen that is still loading. TF-040 to TF-043 were closed on 15 Nov after a re-check on the running app; the two faults filed as TF-040 turned out to be the app's own start page and a database setting on this machine.
 
@@ -849,7 +849,7 @@ Nothing is blocked. TF-044: a test filter with a space or "|" runs the whole uni
 
 ### TF-046 — `tf-fix-close.sh` stops with `KeyError: 'started'` after writing the miss-fix, when a chained verify ran inside the fix window
 
-- **Status:** fixed upstream 2026-11-19, in TechieFlow v1.4.0; in Lekhak's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
+- **Status:** fixed upstream 2026-11-19; in Lekhak's `.tfcore/` from the framework update of 2026-11-19 (morning); not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no. The miss-fix record was written before the stop; only the rest of the script's output is lost.
 - **Repro:** Lekhak, `*build-phase` fix pass, 18 Nov 2026, one `verify-phase` run recorded inside the window:
@@ -872,7 +872,7 @@ Nothing is blocked. TF-044: a test filter with a space or "|" runs the whole uni
 
 From `/mnt/c/3AIGenCode/Lekhak/docs/Lekhak-TechieFlow-Feedback.md`, read on 2026-11-19.
 
-**Fixed in Lekhak's `.tfcore`** through the framework update of 2026-11-19 (morning), **TechieFlow v1.4.0**. The replies were written on the night of 18 to 19 Nov, when Lekhak was read only, and merged into this file at the update; nothing of Lekhak's was run for them. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project had before the update and passes now, with a control half that shows a real finding is still reported.
+**Fixed in Lekhak's `.tfcore`** through the framework update of 2026-11-19 (morning). The replies were written on the night of 18 to 19 Nov, when Lekhak was read only, and merged into this file at the update; nothing of Lekhak's was run for them. Each has a case in `tests/faults/n19-cases.sh` (run by `tests/faults/run.sh`) that fails on the scripts this project had before the update and passes now, with a control half that shows a real finding is still reported.
 
 | ID | Fix | Case | Check it here |
 |---|---|---|---|

@@ -8,27 +8,28 @@
 
 ---
 
-## Not yet tagged (after the last tag)
+## Not yet tagged (since v1.3.2)
 
-Nothing: everything to 1 Dec 2026 is in v1.4.0 below.
+v1.3.2 is the last published tag (`90014fa`, 21 Nov 2026; v1.3.1 is `15b61bb`, v1.3.0 is `96bea45`). What follows is
+in no tag yet. **The owner names the next tag when it is published; no file names it** (owner, 1 Dec 2026, evening: a
+number written ahead of a release was wrong twice: in this heading and the release notes' file name, and in three
+scripts' comments). The text to paste into the release is `docs/TechieFlow-Release-Notes.md`.
+This file has no section for v1.3.2 itself: which of the entries below it already carried was not read from git
+here, so the section is everything since v1.3.1 that is in the repository now. Until then `BASE_URL` and `CDP_URL`
+are still set for a test run; they go in a later release.
 
-## v1.4.0 (since v1.3.2)
-
-v1.3.2 is the last published tag (`90014fa`, 21 Nov 2026; v1.3.1 is `15b61bb`, v1.3.0 is `96bea45`). What follows
-is in no tag yet and goes out as **v1.4.0**: besides the fixes it adds a flag and a mode (`*develop-end-to-end
---no-git`, an existing app, every phase), settings keys (`buildCopy:`, `Verify:Launch`, `Verify:Published`,
-`Verify:InstallScript`, `Verify:Db`, `Verify:Screens:Sizes`), commands (`tf-plan-usage.sh`, `tf-long.sh`,
-`tf-screen.sh`, `tf-secret.sh`, `tf-resources.sh`, `setup-machine.sh`), the run guards of 29 and 30 Nov, a section of
-the usage guide (`Owner's test`) and an estimate method (Release Guide §1). The release notes to paste are
-`docs/TechieFlow-Release-Notes-v1.4.0.md`. Until 1 Dec 2026 this heading and the release notes said "since v1.3.1",
-and the entries of 28 Nov to 1 Dec stood under "Not yet tagged"; the owner corrected both on 1 Dec. This file has no
-section for v1.3.2 itself: which of the entries below it already carried was not read from git here, so the section
-is everything since v1.3.1 that v1.4.0 will hold, not a list of what is new to a project already on v1.3.2. The
-promise to drop `BASE_URL` and `CDP_URL` from `tf-verify-tests.sh` "at v1.5" stands; v1.4.0 keeps both.
+- **The pipeline's Node.js warning, and no version number written ahead (owner, 2026-12-01, evening; Mac mini).**
+  Run 46664966330 (commit 82f8c7b) was red with no failing case: the Linux job passed, and GitHub never gave the Mac
+  job a machine ("The job was not acquired by Runner of type hosted", "Internal server error"). Both workflows now
+  use `actions/checkout@v5` and `actions/setup-node@v5`, which run on Node.js 24, so the "Node.js 20 is deprecated"
+  warning goes. The release notes file lost the number in its name; every number for a release not yet made, in
+  this section, the briefing, the feedback replies and three script comments now says "the next release" or "a later
+  release". Of the last ten Validate runs seven were red: six on a case written on one system and first run on the
+  other by the pipeline (three on the Mac, two on Linux, one on both), one on GitHub's side. After these changes every `tests/*/run.sh` passed under /bin/bash 3.2 on the Mac mini, 14 of 14 in UTC and in Asia/Kolkata; `npm run validate` and `npm run test:install` pass. The new action versions are proved only when the pipeline next runs.
 
 - **The release named, and the two open misses closed with guards (owner, 2026-12-01, afternoon; Mac mini).**
   Owner's correction: the last published tag is v1.3.2, not v1.3.1; this section's heading and the release notes say
-  so, and the untagged entries were moved here. MISS-TechieFlow-20261201-06: the run guard read a word holding a
+  so. MISS-TechieFlow-20261201-06: the run guard read a word holding a
   variable as "not known", so `S=/private/tmp/x; cp -R a $S/b; cmd > $S/out` passed where the Write tool was refused.
   `tf_guard.py` now follows what the command itself sets (`NAME=value`, `export`, one variable built from another,
   `for NAME in …`; a value outside the project is kept over a later one); a variable the command does not set is
@@ -548,7 +549,7 @@ a new telemetry stream, so a minor version (owner, 2026-11-08).
     and applied by `tf-metrics.sh` and `tf-misses-md.py` (`sv_035`, SCHEMA.md §5.5.7).
   - **AstroLyfe TF-001** (`as_001`; the file was started here): `tf-verify-tests.sh` writes the boot address
     into `tests/verify/testsettings.Local.json` as `Verify:BaseUrl` / `Verify:CdpUrl` for the run and puts the
-    keys back after (`tf-verify-settings.py`); `BASE_URL` and `CDP_URL` stay set until v1.5. The
+    keys back after (`tf-verify-settings.py`); `BASE_URL` and `CDP_URL` stay set for now. The
     test-users check also reads `docs/<App>-TestNUsageDoc.md`, a section running to the next heading of its level.
   - **AppManager TF-031** (`am_031`): `tf-verify-list.py` printed the guide's Password column; it prints
     `password: set|not set` now and keeps no value in `list.json`. `tests/faults/secrets/scan.py` runs every
