@@ -37,6 +37,8 @@ import re
 import sys
 
 SELF_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, SELF_DIR)
+from tf_doc_schema import Schema, check_own, key_matches, norm_heading  # noqa: E402  (the schema block reader)
 TEMPLATE_DIR = os.path.normpath(os.path.join(SELF_DIR, "..", "templates", "v4custom"))
 
 # file-name suffix (lower-case) -> (doc id, template file)
@@ -112,23 +114,6 @@ ACC_TARGET, ACC_MAX = 20, 30   # owner, 2026-09-06 (miss 13): a line a person ca
 # ----------------------------------------------------------------------------
 # helpers
 # ----------------------------------------------------------------------------
-def norm_heading(text: str) -> str:
-    """'## 3. Users and roles (all)' -> 'users and roles'."""
-    h = text.strip().rstrip(":")
-    h = re.sub(r"^[#\s]*", "", h)
-    h = re.sub(r"^(?:§\s*)?\d+(?:\.\d+)*[.)]?\s+", "", h)  # leading numbering
-    h = re.sub(r"[\U0001F300-\U0001FAFF☀-➿]", "", h)  # emoji
-    h = re.sub(r"\s*[—(].*$", "", h)  # trailing qualifiers: "— …" or "(…)"
-    h = re.sub(r"\s+", " ", h).strip().lower()
-    return h
-
-
-def key_matches(declared_key: str, present_key: str) -> bool:
-    if declared_key.endswith("*"):
-        return present_key.startswith(declared_key[:-1].rstrip())
-    return declared_key == present_key
-
-
 def strip_comments(text: str) -> str:
     return re.sub(r"<!--.*?-->", "", text, flags=re.S)
 
@@ -216,65 +201,6 @@ def resolve(root: str, doc_path: str, link: str) -> bool:
 # ----------------------------------------------------------------------------
 # schema
 # ----------------------------------------------------------------------------
-class Schema:
-    def __init__(self, text: str):
-        self.doc = self.file = None
-        self.header = []
-        self.sections = []  # (name, flag, max_words)
-        self.budget = {}  # size -> (target, max)
-        self.entries = None  # (section name, h3 prefix)
-        self.per_entry = None  # (target, max)
-        self.max_lines = self.target_lines = None
-        self.rules = []
-        m = re.search(r"<!--\s*tf-schema\s*\n(.*?)-->", text, re.S)
-        if not m:
-            raise ValueError("no tf-schema block")
-        for raw in m.group(1).splitlines():
-            line = raw.strip()
-            if not line or line.startswith("#") or ":" not in line:
-                continue
-            key, val = line.split(":", 1)
-            key, val = key.strip().lower(), val.strip()
-            if key == "doc":
-                self.doc = val
-            elif key == "file":
-                self.file = val
-            elif key == "header":
-                self.header = [h.strip() for h in val.split(",") if h.strip()]
-            elif key == "section":
-                parts = [p.strip() for p in val.split("|")]
-                flag = parts[1].lower() if len(parts) > 1 and parts[1] else "required"
-                mx = None
-                for p in parts[2:]:
-                    mm = re.match(r"max\s+(\d+)", p, re.I)
-                    if mm:
-                        mx = int(mm.group(1))
-                self.sections.append((parts[0], flag, mx))
-            elif key == "budget":
-                for part in val.split("|"):
-                    bits = part.split()
-                    if len(bits) == 3:
-                        self.budget[bits[0].upper()] = (int(bits[1]), int(bits[2]))
-            elif key == "entries":
-                parts = [p.strip() for p in val.split("|")]
-                self.entries = (parts[0], parts[1] if len(parts) > 1 else "")
-            elif key == "per-entry":
-                bits = val.split()
-                self.per_entry = (int(bits[0]), int(bits[1]))
-            elif key == "max-lines":
-                self.max_lines = int(val)
-            elif key == "target-lines":
-                self.target_lines = int(val)
-            elif key == "rule":
-                self.rules.append(val.lower())
-
-    def declared(self, present_key: str):
-        for name, flag, mx in self.sections:
-            if key_matches(norm_heading(name), present_key):
-                return name, flag, mx
-        return None
-
-
 def load_schema(template_file: str) -> Schema:
     with open(os.path.join(TEMPLATE_DIR, template_file), encoding="utf-8") as fh:
         return Schema(fh.read())
@@ -527,7 +453,9 @@ def check_document(path: str, rep: Report, cli_size=None, root=None):
             rep.fail(rel, f'section "{name.rstrip("*")}" is missing{why}')
 
     # 3. budgets
-    total = word_count(body)
+    # a section with a word limit of its own (the UsageGuide's "Owner's test") is not counted here: tf_doc_schema.py
+    total = word_count(body) - check_own(schema, present, rel, rep, word_count, split_sections,
+                                         lambda rule, n, t: check_entry_rule(rule, n, t, rel, root, path, rep))
     if size in schema.budget:
         target, mx = schema.budget[size]
         # The budget holds the size's screen cap of entries. Each entry past it brings its own

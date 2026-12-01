@@ -483,7 +483,7 @@ PY
   stop_appium() { [[ -n "$APPIUM_PID" ]] && kill "$APPIUM_PID" 2>/dev/null; }
   RUNG="tf-build.sh build -f $TFM"; XNOTE=""; APP_PID=""
   if needs_refused; then   # TrStudio TF-013: never started without its arguments; a copy already running is attached to
-    APP="$(mac_running "$([[ -n "$PUB" ]] && /usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$PUB/Contents/Info.plist" 2>/dev/null || echo "$ASM")")"
+    APP="$(mac_running "$([[ -n "$PUB" ]] && plist_get CFBundleExecutable "$PUB" || echo "$ASM")")"
     [[ -n "$APP" ]] || { stop_appium; launch_refuse maccatalyst "$PROJECT" "no running copy of the app was found to attach to"; }
     ATTACH=1; RUNG="attached to a running copy"
   else
@@ -520,13 +520,14 @@ PY
     echo "NONE head=maccatalyst kind=host reason=the build wrote no .app under $B* (log $LOG)"; exit 2
   fi; fi; fi
   APP="$(cd "$APP" && pwd)"
-  BUNDLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Contents/Info.plist" 2>/dev/null)"
-  EXE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Contents/Info.plist" 2>/dev/null)"
+  BUNDLE="$(plist_get CFBundleIdentifier "$APP")"
+  EXE="$(plist_get CFBundleExecutable "$APP")"
   if [[ -z "$ATTACH" ]]; then
   if OLD="$(pgrep -f "$APP/Contents/MacOS/$EXE" | head -1)" && [[ -n "$OLD" ]]; then
     stop_appium; write_state maccatalyst none "" "" "" "$PROJECT" "another copy of $EXE is already running (pid $OLD)" host "$PLATFORM"
     echo "NONE head=maccatalyst kind=host reason=another copy of $EXE is already running (pid $OLD), and mac2 would attach to either; stop it first"; exit 2
   fi
+  mac_stray_refuse   # the owner's own copy is open: nothing is opened beside it (TrStudio TF-013, TF-014)
   MARK="$DIR/.launch-$APORT"; : > "$MARK"; ROOT_LOG="$PWD/$LOG"
   # Opened the way Finder opens it: macOS kills a sandboxed app started from its binary directly
   # ("Killed: 9"). Its output goes to the log through open's own options.

@@ -22,7 +22,9 @@ EVERY PROCESS THE RUN STARTED carries TF_DEVELOP_RUN=<run id> in its environment
 exports and every child inherits, including a web server the agent starts in a session of its own (the
 AstroLyfe run left one listening on port 5201 after it stopped). `stop` finds them by that mark (Linux:
 /proc; elsewhere `ps -E`), sends TERM, then KILL to any left after ten seconds. A database container is a
-service, not a process of the run: it is kept, so --resume finds its data.
+service, not a process of the run: it is kept, so --resume finds its data. macOS 27 shows no environment for
+Apple's own programs (bash and sleep among them), so off Linux the run's processes are also found by family
+(kin(): the supervisor's own process group and every descendant of a process already found).
 
 follow --next returns at the next step start or end, the next verify result, a heartbeat, or the run's end:
 for a harness whose background commands report once, when they exit (OpenCode). Without --next it prints
@@ -108,6 +110,26 @@ def marked(run_id):
         f = line.split(None, 1)
         if len(f) == 2 and f[0].isdigit() and int(f[0]) not in skip and re.search(re.escape(mark) + r"(\s|$)", f[1]): out.append(int(f[0]))
     return out
+
+
+def kin(sup, found):
+    """More of the run's pids where `ps -E` hides environments (see the header): the supervisor's process group when
+    it leads one (tf_setsid gave the run its own), and every descendant of the supervisor or of a pid in `found`.
+    Never this process or its parents. Empty on Linux, where /proc shows every environment."""
+    if os.path.isdir("/proc/self"): return set()
+    try: listing = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid="], capture_output=True, text=True).stdout
+    except Exception: return set()
+    rows = [tuple(int(x) for x in l.split()) for l in listing.splitlines() if len(l.split()) == 3 and all(x.isdigit() for x in l.split())]
+    parent = {a: b for a, b, _g in rows}
+    skip, pid = set(), os.getpid()
+    while pid > 1 and pid not in skip: skip.add(pid); pid = parent.get(pid, 1)
+    out = {a for a, _b, g in rows if sup and g == sup} if any(a == sup and g == sup for a, _b, g in rows) else set()
+    seed = set(found) | out | ({sup} if sup else set())
+    while True:
+        more = {a for a, b, _g in rows if b in seed and a not in seed}
+        if not more: break
+        seed |= more
+    return (seed - set(found) - {sup}) - skip
 
 
 def alive(st):
@@ -276,6 +298,7 @@ def stop(root):
     if ok: pids.add(int(st["pid"]))
     names = {}
     sup = int(st.get("pid") or 0)
+    pids |= kin(sup if ok else 0, pids)
     for pid in sorted(pids, key=lambda x: x != sup):   # the supervisor first, so it cannot record the goal's exit
         try: names[pid] = open(f"/proc/{pid}/comm").read().strip()
         except OSError: names[pid] = "?"

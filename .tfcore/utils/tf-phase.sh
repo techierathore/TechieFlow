@@ -47,7 +47,10 @@ case "${1:-}" in
     if [[ -f "$FILE" && -z "$(find "$FILE" -mmin +1440 2>/dev/null)" ]]; then
       OC="$(sed -n 's/.*"cmd":"\([^"]*\)".*/\1/p' "$FILE")"; OA="$(sed -n 's/.*"app":"\([^"]*\)".*/\1/p' "$FILE")"
       OS="$(sed -n 's/.*"started":"\([^"]*\)".*/\1/p' "$FILE")"
-      [[ -n "$OC" && -n "$OS" && "$OC" != "$CMD" && "$OC" != "goal" && "$OS" != "$NOW" ]] \
+      # Two starts inside one second are still two commands: the old `"$OS" != "$NOW"` test dropped the outer
+      # command then, so a document step started in the build's first second ended by removing the build's marker
+      # and the document guard with it (docs_30 failed on every fast machine, 30 Nov 2026).
+      [[ -n "$OC" && -n "$OS" && "$OC" != "$CMD" && "$OC" != "goal" ]] \
         && OUTER="\"outer\":{\"cmd\":\"$OC\",\"app\":\"$OA\",\"started\":\"$OS\"},"
       # A command the task files run inside another one keeps the outer command's document baseline
       # (TrBlazeUI TF-002: *triage-and-fix started verify-phase and metrics-report, each wrote a new

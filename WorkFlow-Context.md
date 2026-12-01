@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-11-30, Windows (the owner's data rules as guards; the Linux pipeline case). |
+| Last updated | 2026-12-01, Mac mini (the red pipeline; launch guards; Owner's test). |
 | Branch | Work since Session 3 is on `dev`. The owner commits. |
 
 ---
@@ -55,7 +55,7 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 ## 3. Conventions an agent must honour
 
 - **Every command opens with a framework self-check.** `tf-phase.sh start` runs `tf-selfcheck.sh`, which points the framework's own scripts at this project's real files. A FAIL is the framework's, never the project's: log it in the project's framework-feedback file and carry on. It never blocks, writes nothing and grades nothing. `--report` prints the entry to paste; `TF_SKIP_SELFCHECK=1` skips it.
-- **Rules are hooks and checks, not sentences** (owner, 29-30 Nov 2026): no git; nothing outside the project, the Windows side included (the one exception is the project's install script, `Verify:InstallScript`); nothing on the screen while `tf-screen.sh` is on; secrets used, never shown (`tf-secret.sh` hands one to a program); test settings only from the test settings file; no build into the repository's bin and obj; the BRD, UI design and mockups edited inside a build only in its document step. `block-git.sh` and `guard-run.sh` read `tf_guard.py` and `tf_guard_data.py`. Every verify starts with `tf-db-reach.py` and `tf-standards-scan.py`; `tf-resources.sh` drops what tests made, and the closing check refuses while anything is left. A rule a hook enforces is not repeated in prose.
+- **Rules are hooks and checks, not sentences** (owner, 29 Nov to 1 Dec 2026): no git; nothing outside the project, the Windows side included (except the project's `Verify:InstallScript`); no edit under `.tfcore` while a suite run of the session is going; nothing on the screen while `tf-screen.sh` is on; secrets used, never shown (`tf-secret.sh`); test settings only from their file; no build into the repository's bin and obj; the BRD, UI design and mockups edited inside a build only in its document step. `block-git.sh` and `guard-run.sh` read `tf_guard.py`. Every verify starts with `tf-db-reach.py` and `tf-standards-scan.py`; `tf-resources.sh` drops what tests made, and the closing check refuses while anything is left. A rule a hook enforces is not repeated in prose.
 - **One checklist per application**, `docs/<App>-Checklist.md`, one table, the single source of truth. Never rendered to HTML. Never a dated `docs/qa/` or `docs/verify/` file, never a `-v2` copy.
 - **Every command ends at the status gate**: PROJECT-STATUS rewritten in its fixed shape, the documents it wrote checked by `tf-doc-check.sh`, the HTML re-rendered, one run record appended. A hook refuses to end the turn while any of that is undone.
 - **`Verified` is written only by an executed verify run.** A build's own smoke test cannot go past Implemented.
@@ -89,7 +89,7 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 | `.tfcore/tasks/` | One file per command, plus the three shared rule files every command loads (`_status-update-gate`, `_smoke-test-policy`, `_metrics-emit-gate`) and `_yolo-mode`. |
 | `.tfcore/templates/v4custom/` | Twenty-four templates, sixteen carrying a schema block. Each human document's template opens with its own; phase 2 onward of a Large project has its own BRD and UIDesign templates (`app-phase-brd-tmpl.md`, `app-phase-uidesign-tmpl.md`). |
 | `.tfcore/standards/` | The technology-neutral coding standards and the .NET set. |
-| `.tfcore/hooks/` | Fourteen shell hooks and `tf_guard.py` with `tf_guard_data.py`, which two share. Ten refuse; four keep house. |
+| `.tfcore/hooks/` | Fourteen shell hooks and `tf_guard.py` with its two helper files, which two share. Ten refuse; four keep house. |
 | `.tfcore/utils/` | The scripts, `tf-*`. Every mechanical step of every task is one of these. |
 | `.tfcore/telemetry/` | `SCHEMA.md` (read before emitting), `install-metrics.sh`, `tf-metrics.sh`, the `pre-commit` template the owner installs. |
 | `.tfcore/core-config.yaml` | Per-project settings: application name, size, kind, phase, which documents load. |
@@ -115,13 +115,14 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | Three requirements name a **script that has not been written**: FR-58, FR-60, FR-61. The idea-stage commands still emit no run record (FR-34, FR-60). | Maintainer |
 | **Model routing is enabled in three repositories.** Turn one on with `bash .tfcore/utils/tf-routing.sh on` (Routing-Guide §2b). | Owner decision, per project |
 | **Open misses**: `docs/TechieFlow-Misses.md`. | Maintainer |
-| **Not proved on real machines**: window restore, Mac `--env`, NAT fallback. The check fixes since 2026-11-10: fixtures only. | Maintainer |
+| **Not proved on real machines**: window restore, Mac `--env`, NAT fallback; check fixes since 10 Nov; the launch guards (the Mac mini has no Appium). | Maintainer |
+| **Chatur and TrStudio cannot verify until their tests change** (feedback replies, 1 Dec). | Those projects |
 | **TfLens** must read the miss stream before its figures are quotable. | Separate repo |
-| **The untagged changes to 19 Nov night are in seven projects** since 20 Nov, replies merged; not TrStudio. **21 Nov's six fixes**: in no project. **28 Nov's**: in two private apps, replies merged. | Owner (tag, deploy) |
-| **Seeds and tests run under `tf-test-guard.sh`**: no write to the project's repository. Windows-side dotnet rungs uncovered. | Maintainer |
+| **v1.3.2 is the last tag; everything since is v1.4.0** (changelog). In seven projects to 19 Nov night, not TrStudio; 28 Nov's in two private apps; the rest in none. | Owner (tag, deploy) |
+| `tf-test-guard.sh` does not cover the Windows-side dotnet rungs. | Maintainer |
 | Linux CI has no Playwright: every browser case is counted skipped. Install it in `validate.yml`? | Owner decision |
 | `tests/requirements` grades FR lines naming one regression case by the whole suite. | Maintainer |
-| Drop `BASE_URL`/`CDP_URL` from `tf-verify-tests.sh` at the next minor release; `testsettings.Local.json` carries the address (14 Nov). | Maintainer |
+| Drop `BASE_URL`/`CDP_URL` from `tf-verify-tests.sh` at the next minor release. | Maintainer |
 | **TrBlazeUI TR-004**: disabled menu items lack `aria-disabled`; the menu bar ignores Escape. `tf-menus.mjs` works around both. | TrBlazeUI |
 | **Mockup parity pairs live rows with sample rows by position** (MISS-TechieFlow-20261003-02), so data in another order gives row-level icon findings; Chatur's Repository rows are blocked on it. | Maintainer |
 | **Blazor Hybrid heads owe OS zoom** (standards §9b): TrSetup lacks it and the macOS 27 scene rule; TrStudio's is unbuilt (GitHub Packages 401); one private project unchecked. | Those projects |
@@ -129,9 +130,9 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | **TrSetup tracks thousands of build-output files**; `bash .tfcore/utils/tf-gitignore-audit.sh <repo>` prints the fix. | Owner action |
 | **Both library packages need republishing** so the persona fixes reach consumers (TR-002, TR-RAG-002). | Owner action |
 | **TechieRag holds two products in one repository**, which the one-checklist assumption cannot resolve: split the repo, or teach telemetry about it. | Owner decision |
-| **Mockup parity needs anchored mockups.** A project whose mockups carry no `data-testid` is reported ungradeable, never passed. Per-project work. | Per project |
+| **Mockup parity needs anchored mockups.** A project whose mockups carry no `data-testid` is reported ungradeable. | Per project |
 | **The scripts are not technology-neutral, though the personas and tasks are**: `tf-build.sh` is .NET's and the browser layer Playwright's, so another stack gets only the documents and telemetry (MISS-TechieFlow-20260912-06). | Owner decision |
-| Two owner-owned HTML documents name the pre-2026 layout (reported, never edited). | Owner action |
+| Two owner-owned HTML documents name the pre-2026 layout. | Owner action |
 
 
 ---

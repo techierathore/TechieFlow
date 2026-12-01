@@ -291,7 +291,7 @@ sv_025() {
   cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   ( cd "$d" && tf_timeout 120 node tf-mockup-parity.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen support=/support/ --widths 1280,390 --json-out "$d/parity.json" >/dev/null 2>&1 )
   kill "$srv" 2>/dev/null
   local par
@@ -325,7 +325,7 @@ SH
   chmod +x "$d/bin/node"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"   # not `sleep 1`: a cold python took longer on the Mac mini and assets_login_b failed once (1 Dec 2026)
   ( cd "$d/with" && TF_FAKE_NODE_LOG="$d/with.log" PATH="$d/bin:$PATH" bash "$UTILS/tf-assets.sh" --base "http://127.0.0.1:$port" --paths / --json-out "$d/with.json" >/dev/null 2>&1 )
   ( cd "$d/without" && TF_FAKE_NODE_LOG="$d/without.log" PATH="$d/bin:$PATH" bash "$UTILS/tf-assets.sh" --base "http://127.0.0.1:$port" --paths / --json-out "$d/without.json" >/dev/null 2>&1 )
   kill "$srv" 2>/dev/null
@@ -346,7 +346,7 @@ _parity() {
   cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   ( cd "$d" && tf_timeout 120 node tf-mockup-parity.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen "$2=$3" --widths 1280,390 --json-out "$d/parity.json" ${TF_PARITY_ARGS:-} >/dev/null 2>&1 )
   kill "$srv" 2>/dev/null
   [[ -f "$d/parity.json" ]] || { echo "NO-RESULT"; return; }
@@ -563,7 +563,7 @@ tf_058() {
   cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   ( cd "$d" && tf_timeout 300 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen repos=/repos/ --widths 1280,390 --themes light \
       --render-wait 500 --wait 300 --no-menus --json-out "$d/s.json" --shots-dir "$d/shots" > "$d/s.log" 2>&1 )
   kill "$srv" 2>/dev/null
@@ -725,7 +725,7 @@ await b.close();
 JS
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   out="$(cd "$d" && tf_timeout 90 node run.mjs "http://127.0.0.1:$port" 2>&1 | tail -1)"
   kill "$srv" 2>/dev/null
   grep -q '"arrived":true,"reset":true,"path":"/today"' <<<"$out" \
@@ -767,7 +767,7 @@ SH
 _run_tests() {   # <dir> <args…>: tf-verify-tests.sh in the fixture, with its cdp address up; prints its output
   local d="$1" srv; shift
   python3 -m http.server "$(cat "$d/port")" --bind 127.0.0.1 --directory "$d/cdp" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$(cat "$d/port")"   # not `sleep 1` (sv_026b failed once the same way)
   ( cd "$d" && TF_FX_LOG="$d/log" PATH="$d/bin:$PATH" NODE_PATH="$d/node_modules" tf_timeout 120 bash .tfcore/utils/tf-verify-tests.sh "$@" 2>&1 )
   kill "$srv" 2>/dev/null
 }
@@ -1088,7 +1088,7 @@ ch_035() {
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"; cp "$UTILS"/tf-*.mjs "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   ( cd "$d" && tf_timeout 200 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" $a --no-menus --json-out "$d/s.json" --shots-dir "$d/shots" > "$d/s.log" 2>&1
     tf_timeout 200 node tf-mockup-parity.mjs --base "http://127.0.0.1:$port" $a --json-out "$d/p.json" > "$d/p.log" 2>&1 )
   kill "$srv" 2>/dev/null
@@ -1249,7 +1249,7 @@ _screens() {
   cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   ( cd "$d" && tf_timeout 300 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen "$2=/$2/" --widths 1280,390 --themes light \
       --render-wait 500 --wait 300 --no-menus --json-out "$d/s.json" --shots-dir "$d/shots" > "$d/s.log" 2>&1 )
   kill "$srv" 2>/dev/null
@@ -1451,7 +1451,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/n29-cases.sh"  # Chatur TF-052 again, TF-
 source "$(dirname "${BASH_SOURCE[0]}")/n29-guard-cases.sh"  # the three run guards, the runtime layer, the closing check
 # from 30 Nov 2026 a case file adds its own names, so the list below need not grow: N30_CASES+=(name …)
 N30_CASES=()
-for f in "$(dirname "${BASH_SOURCE[0]}")"/n30-*.sh; do [[ -f "$f" ]] && source "$f"; done
+for f in "$(dirname "${BASH_SOURCE[0]}")"/n30-*.sh "$(dirname "${BASH_SOURCE[0]}")"/d[0-9]*-cases.sh; do [[ -f "$f" ]] && source "$f"; done
 
 # --- run ----------------------------------------------------------------------------------
 echo "# tests/faults — one case per fault found by reading the code"

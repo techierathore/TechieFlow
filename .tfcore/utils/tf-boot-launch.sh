@@ -66,6 +66,32 @@ resolve_published() {
   return 0
 }
 
+# plist_get <key> <.app>: a value from the app's Info.plist, or nothing. PlistBuddy asked about a file that is not
+# there prints "File Doesn't Exist, Will Create: <path>" on stdout with exit 1, and that sentence went to the mac2
+# session as the bundle id (la_013mb failed on every Mac, 30 Nov 2026). No file, or a failed read, is an empty value:
+# the session then reads the id of the running copy itself.
+plist_get() {
+  local f="$2/Contents/Info.plist" v
+  [[ -f "$f" ]] || return 1
+  v="$(/usr/libexec/PlistBuddy -c "Print $1" "$f" 2>/dev/null)" || return 1
+  printf '%s' "$v"
+}
+# mac_stray_refuse: with launch arguments set, a copy of the app running without them is the owner's own, on the
+# owner's own data, and mac2 could hand the session that copy instead of the test copy. Then NONE kind=launch-args:
+# nothing is opened beside it and nothing is quit (owner, 1 Dec 2026). Reads $APP, $BUNDLE, $LARGS; tf-appium.mjs
+# strayCopies() does the looking, as it does before every session.
+mac_stray_refuse() {
+  [[ ${#LARGS[@]} -gt 0 ]] || return 0
+  local stray why
+  stray="$(TF_B="$BUNDLE" TF_P="$APP" TF_L="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "${LARGS[@]}")" node --input-type=module -e "
+import { strayCopies } from '$HERE/tf-appium.mjs';
+console.log(strayCopies(process.env.TF_B, process.env.TF_P, JSON.parse(process.env.TF_L)).map((c) => c.app + (c.pid ? ' (pid ' + c.pid + ')' : '')).join(', '));" 2>/dev/null | tail -1)"
+  [[ -n "$stray" ]] || return 0
+  stop_appium; why="$stray is running without the project's launch arguments (${LARGS[*]}), so it is on the owner's own data"
+  write_state maccatalyst none "" "" "" "$PROJECT" "not started: $why" launch-args "$PLATFORM"
+  echo "NONE head=maccatalyst kind=launch-args reason=not started: $why, and a mac2 session could pick it up instead of the test copy. Nothing was opened and nothing was quit; quit that copy, then start again"
+  exit 2
+}
 # the .app a running copy of <executable> was started from, on a Mac (empty when none runs)
 mac_running() { ps -A -ww -o command= 2>/dev/null | grep -E "\.app/Contents/MacOS/${1//./\\.}( |\$)" | head -1 | sed -E 's#(\.app)/Contents/MacOS/.*#\1#'; }
 

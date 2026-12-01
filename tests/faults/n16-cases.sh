@@ -50,7 +50,7 @@ EOF
   own0="$(_g git -C "$p" rev-list --all --count)"; br0="$(_g git -C "$p" for-each-ref refs/heads | wc -l | tr -d ' ')"
   local port srv; port="$(_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$p/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   ( cd "$p" && _g tf_timeout 200 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --list list.json --widths 1280 --themes light --no-menus --json-out "$p/s.json" --shots-dir "$p/shots" > "$p/s.log" 2>&1 )
   kill "$srv" 2>/dev/null
   own1="$(_g git -C "$p" rev-list --all --count)"; br1="$(_g git -C "$p" for-each-ref refs/heads | wc -l | tr -d ' ')"
@@ -222,7 +222,7 @@ if(c.dataset.mode==="outside")document.addEventListener("mousedown",function(e){
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"; cp "$UTILS"/tf-*.mjs "$d/"
   port="$(_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   ( cd "$d" && tf_timeout 300 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen events=/events/ --screen stuck=/stuck/ --screen real=/real/ \
       --widths 1280,390 --themes light,dark --no-menus --json-out "$d/s.json" --shots-dir "$d/shots" > "$d/s.log" 2>&1 )
   kill "$srv" 2>/dev/null

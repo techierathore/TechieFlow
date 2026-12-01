@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout">
   <nav class="side">
     <h1>TechieFlow — Document Schemas</h1>
-    <div class="sub">Last rendered: 2026-09-11</div>
+    <div class="sub">Last rendered: 2026-12-01</div>
     <div class="group">Contents</div>
     <ol>
         <li><a href="#how-a-schema-works">1. How a schema works</a></li>
@@ -138,7 +138,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
   </nav>
   <main>
     <h1>TechieFlow — Document Schemas</h1>
-    <div class="subtitle">Rendered 2026-09-11 &middot; source <code>TechieFlow-Document-Schemas.md</code></div>
+    <div class="subtitle">Rendered 2026-12-01 &middot; source <code>TechieFlow-Document-Schemas.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -180,7 +180,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <hr>
-<h2 id="how-a-schema-works">1. How a schema works<a class="anchor-link" href="#how-a-schema-works">#</a></h2>
+<h2 id="how-a-schema-works"><a id="1-how-a-schema-works"></a>1. How a schema works<a class="anchor-link" href="#how-a-schema-works">#</a></h2>
 <p>Each template opens with a short block inside an HTML comment, so it never shows in a rendered page. The block says, in a fixed form:</p>
 <ul>
 <li>which file the template produces (<code>docs/&lt;App&gt;-BRD.md</code>);
@@ -195,7 +195,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p>One script, <code>tf-doc-check.sh</code>, reads the block for a document and checks the document against it. It prints one line per problem, in words a person can act on, and exits with a failure when anything is wrong. The status gate runs it on every human document a command wrote. A failing document means the phase does not close.</p>
 <p>The owner does not read the machine blocks. This page is the readable version of the same rules.</p>
 <hr>
-<h2 id="size-kind-and-what-counts-as-a-screen">2. Size, kind, and what counts as a screen<a class="anchor-link" href="#size-kind-and-what-counts-as-a-screen">#</a></h2>
+<h2 id="size-kind-and-what-counts-as-a-screen"><a id="2-size-kind-and-what-counts-as-a-screen"></a>2. Size, kind, and what counts as a screen<a class="anchor-link" href="#size-kind-and-what-counts-as-a-screen">#</a></h2>
 <p>The size is chosen at day-1 and written into <code>core-config.yaml</code> and every document header. The definition was agreed on 2026-09-04 (D-3, FR-09):</p>
 <table>
 <thead><tr><th>Size</th><th>Screens</th><th>Roles</th><th>Requirements</th></tr></thead>
@@ -233,10 +233,10 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </ul>
 <p><strong>Where the size and kind are asked.</strong> Greenfield day-1 asks one more question after the concept: "Size: Small, Medium or Large? From the concept I count N screens and N roles, so I propose X." Brownfield day-1 counts the routes in the code and confirms the same way. The answer is written to <code>appSize:</code> and <code>appKind:</code> in <code>core-config.yaml</code> and into every document header. <code>*amend-docs</code> reads the cap from there and proposes a phase split when an addition would pass it (FR-10; wired in Session 4a).</p>
 <hr>
-<h2 id="the-documents">3. The documents<a class="anchor-link" href="#the-documents">#</a></h2>
+<h2 id="the-documents"><a id="3-the-documents"></a>3. The documents<a class="anchor-link" href="#the-documents">#</a></h2>
 <p>For each document: what it is for, the sections a Small app needs, what Medium and Large add, the budget, and the row rules. "Removed" means the section was in the old template and is no longer allowed; existing content in a project is not deleted by anything.</p>
-<p><strong>Budgets are a target and a maximum</strong> (owner, 2026-09-04: a single hard number makes the AI truncate). The checker warns above the target and fails only above the maximum. Word counts exclude code blocks, diagrams and comments. Truncation is stopped by the content rules, not the budget: a document that drops a screen, a field, a requirement or a row to fit fails on those rules first, so the only way to meet a budget is shorter prose. The only fixed numbers are Coding Standards and the checklist Remarks cell.</p>
-<h3 id="brd-docs-brd-md">3.1 BRD — <code>docs/&lt;App&gt;-BRD.md</code><a class="anchor-link" href="#brd-docs-brd-md">#</a></h3>
+<p><strong>Budgets are a target and a maximum</strong> (owner, 2026-09-04: a single hard number makes the AI truncate). The checker warns above the target and fails only above the maximum. Word counts exclude code blocks, diagrams and comments. Truncation is stopped by the content rules, not the budget: a document that drops a screen, a field, a requirement or a row to fit fails on those rules first, so the only way to meet a budget is shorter prose. A budget holds as many per-screen entries as the size allows screens (10 Small, 20 Medium and per Large phase); each entry past that adds its own per-entry target and maximum, so a DevGuide or UsageGuide of a 54-screen app is never asked to drop screens (2026-09-18, AppManager TF-023). The only fixed numbers are Coding Standards and the checklist Remarks cell.</p>
+<h3 id="brd-docs-brd-md"><a id="31-brd--docs-brdmd"></a>3.1 BRD — <code>docs/&lt;App&gt;-BRD.md</code><a class="anchor-link" href="#brd-docs-brd-md">#</a></h3>
 <p>What it is for: the owner's statement of what the product does, screen by screen, with one numbered requirement per thing the verifier will test. Produced at day-1 together with the Architecture and the mockups (D-1, D-2).</p>
 <table>
 <thead><tr><th>Order</th><th>Section</th><th>Small</th><th>Medium / Large</th><th>Content rule</th></tr></thead>
@@ -258,7 +258,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p>Removed: Business objectives (folded into Summary), Component sketch (the Architecture owns it), Feature catalog (repeated the ledger), Success metrics, Table of Contents (the renderer builds it), the footer.</p>
 <p>Budget: Small 6,000 target, 8,000 maximum. Medium 10,000 target, 15,000 maximum. Large: the Medium figures per phase. Checks: requirement ids unique and within the size cap; every mockup link points at a file that exists; the screens table has the five columns; the set of screens equals the UIDesign's (dialog rows excluded).</p>
 <p><strong>Phase 2 onward of a Large project</strong> (<code>docs/&lt;App&gt;-P&lt;n&gt;-BRD.md</code>, template <code>app-phase-brd-tmpl.md</code>, 2026-09-11, TfLens TF-024). The phase-1 BRD above holds everything that belongs to the whole application; a later phase's BRD holds only its own screens and requirements, because two copies of one fact become two answers the day one is amended. Its sections, in the same order as above: Summary, Screens and flow, Requirements, Non-functional requirements (only when the phase adds its own), Development status, and <strong>Where the rest lives</strong> — a table that must link to the phase-1 BRD. Scope, Users and roles, Context diagram, Constraints and assumptions and Risks are not in it, and the checker calls them strangers if they appear. Same budget and checks as above. Until this template existed every phase BRD was graded against the whole-project one, which asked for the six sections it must not have: 20 findings on TfLens's two phase BRDs, none repairable without copying phase 1.</p>
-<h3 id="architecture-docs-architecture-md">3.2 Architecture — <code>docs/&lt;App&gt;-Architecture.md</code><a class="anchor-link" href="#architecture-docs-architecture-md">#</a></h3>
+<h3 id="architecture-docs-architecture-md"><a id="32-architecture--docs-architecturemd"></a>3.2 Architecture — <code>docs/&lt;App&gt;-Architecture.md</code><a class="anchor-link" href="#architecture-docs-architecture-md">#</a></h3>
 <p>What it is for: the technical decisions, once, so no phase re-invents them. Produced at day-1. Read at every build.</p>
 <table>
 <thead><tr><th>Order</th><th>Section</th><th>Small</th><th>Medium / Large</th><th>Content rule</th></tr></thead>
@@ -276,7 +276,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </table>
 <p>Removed: Deployment (decided after UAT; how a developer runs the application is in the UsageGuide), Primary data flow (folded into the Component map as the request list), Target architecture (replaced by the status column), Sources harvested, Table of Contents.</p>
 <p>Budget: Small 2,500 target, 3,500 maximum. Medium 4,000 target, 6,000 maximum. Checks: the stack table, the solution table, the request list, the ER diagram and the four-column decisions table are all present. <strong>Added 2026-09-06 (owner, after the MyDiary review; miss 16):</strong> the Stack decisions table has a row for each of questions 1 to 8 and 11 (9 and 10 are decided after UAT); for an app, one Solution structure row is named exactly the app, and <code>&lt;App&gt;.App</code> is refused.</p>
-<h3 id="uidesign-docs-uidesign-md">3.3 UIDesign — <code>docs/&lt;App&gt;-UIDesign.md</code><a class="anchor-link" href="#uidesign-docs-uidesign-md">#</a></h3>
+<h3 id="uidesign-docs-uidesign-md"><a id="33-uidesign--docs-uidesignmd"></a>3.3 UIDesign — <code>docs/&lt;App&gt;-UIDesign.md</code><a class="anchor-link" href="#uidesign-docs-uidesign-md">#</a></h3>
 <p>What it is for: one section per screen, mapping every region to a control and listing every field, beside the mockup. The build implements from it; the verifier compares the built screen to it. Optional for libraries.</p>
 <table>
 <thead><tr><th>Order</th><th>Section</th><th>Small</th><th>Medium / Large</th><th>Content rule</th></tr></thead>
@@ -292,7 +292,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p>Budget: 300 words plus the per-screen figures, so a ten-screen Small app is 2,800 words target and 4,300 maximum. Checks: every screen has its mockup, its two tables and its three states; every mockup file in <code>docs/mockups/</code> is linked from a screen (a warning otherwise).</p>
 <p><strong>Mockup rules</strong> (owner, 2026-09-05, Sitting 4a; FR-53). The mockups are one click-through set, not separate pictures: every link and form action opens a mockup that exists; every screen can be reached by clicking from the sign-in page (or the home page when there is none); every screen has a way out; a button that does not navigate shows a message; sign-in needs no credentials, the button alone navigates; and every mockup carries <code>data-testid</code> anchors, because the verifier compares only anchored elements. The checker refuses the set otherwise. <strong>Added 2026-09-06 after the owner found the MiMo MyDiary set broken by hand (miss 15):</strong> navigation is a link (<code>&lt;a href="screen.html"&gt;</code>) or a form action, never a script, because a script dies in any viewer without scripts and the click-through cannot be checked without running one; every menu item leads to its screen; a link is resolved from the mockup folder the way a browser does, not by its file name; every stylesheet a mockup names exists. In a brownfield repository, mockups found outside <code>docs/mockups/</code> are moved there first (<code>tf-mockups-locate.sh</code>), so there is only ever one mockup folder.</p>
 <p><strong>Phase 2 onward of a Large project</strong> (<code>docs/&lt;App&gt;-P&lt;n&gt;-UIDesign.md</code>, template <code>app-phase-uidesign-tmpl.md</code>, owner 2026-09-11). The same split as the phase BRD in §3.1. Phase 1 keeps what every phase shares: the UI library and theme in its header, the Design system, the one Click-through flow across every phase and the Branding guide. A later phase's UIDesign holds only its own <code>### Screen:</code> entries, written and checked exactly as above, and a <strong>Where the rest lives</strong> table that must link to the phase-1 UIDesign. Until this template existed each phase UIDesign was asked for the phase-1 header rows and sections: 10 findings on TfLens's two phase files, none repairable without copying phase 1.</p>
-<h3 id="checklist-docs-checklist-md">3.4 Checklist — <code>docs/&lt;App&gt;-Checklist.md</code><a class="anchor-link" href="#checklist-docs-checklist-md">#</a></h3>
+<h3 id="checklist-docs-checklist-md"><a id="34-checklist--docs-checklistmd"></a>3.4 Checklist — <code>docs/&lt;App&gt;-Checklist.md</code><a class="anchor-link" href="#checklist-docs-checklist-md">#</a></h3>
 <p>An agent document. The owner does not review it and it is never rendered. Only the row rules matter.</p>
 <p>Sections, in order: Goal, Requirements Status (the one table), then one section per page or group holding the detail entries. No other sections: a <code>UAT Bugs</code> or <code>Feedback tracker</code> section goes into the misses stream instead.</p>
 <p>Row rules, each checked by script:</p>
@@ -320,7 +320,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <li>A Remarks cell that says something is "not present" or "not found" must name the path that was tried (FR-27; added in Sitting 4a, 2026-09-05).
 </li>
 </ol>
-<h3 id="coding-standards-docs-coding-standards-md">3.5 Coding Standards — <code>docs/&lt;App&gt;-Coding-Standards.md</code><a class="anchor-link" href="#coding-standards-docs-coding-standards-md">#</a></h3>
+<h3 id="coding-standards-docs-coding-standards-md"><a id="35-coding-standards--docs-coding-standardsmd"></a>3.5 Coding Standards — <code>docs/&lt;App&gt;-Coding-Standards.md</code><a class="anchor-link" href="#coding-standards-docs-coding-standards-md">#</a></h3>
 <p>Decided 2026-09-04: the standards are baked into the framework, and the .NET set is a framework document with guidance on how to edit it, the way model routing is done.</p>
 <table>
 <thead><tr><th>Where</th><th>File</th><th>Content</th><th>Size</th></tr></thead>
@@ -331,16 +331,17 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <p>The per-project file stays because the verifier's standards check and the build read it, and because a developer joining the project needs one starting point. <code>update-framework.sh</code> now copies the <code>standards</code> folder into every project.</p>
-<h3 id="project-status-project-status-md">3.6 PROJECT-STATUS — <code>PROJECT-STATUS.md</code><a class="anchor-link" href="#project-status-project-status-md">#</a></h3>
+<h3 id="project-status-project-status-md"><a id="36-project-status--project-statusmd"></a>3.6 PROJECT-STATUS — <code>PROJECT-STATUS.md</code><a class="anchor-link" href="#project-status-project-status-md">#</a></h3>
 <p>The owner's report (2026-09-04): agents fill it with long accounts of what they did and fixed, and the next-command section is not in a fixed place and shows one harness only. Two causes were found: the hook watches only the harness's file-write tool, so a write through the shell is not seen; and it checks headings and length, not content.</p>
 <p>Sections, fixed, in order, with a word limit each: Where I am (80), Next command to run (60), Open requirements (200), Known blockers (150), Verification log (250), Library feedback summary (60), Standards compliance (60), Deferred / future (100). Same for every size and kind.</p>
 <p>Rules: at most 120 lines, 60 as the target. <strong>Next command to run holds exactly two one-line code blocks, the first labelled Claude Code and the second OpenCode</strong>, so each can be copied on its own. Verification log keeps the last five rows, and no cell in it exceeds 20 words: a result is a count, not a story. Open requirements shows counts by status and at most ten named rows.</p>
 <p>The fix, built: the checker enforces all of the above at the status gate whichever way the file was written; a shell write to PROJECT-STATUS (redirection, tee, cp, mv, sed -i, a script) is refused by the guard hook in both harnesses; since Sitting 4a (2026-09-05) the Stop hook also refuses to end a turn while the status file fails the checker, its HTML is stale, the BRD's Development status table is older than the checklist, or no run record follows the status write (OpenCode receives the same message as a nudge, since it has no blocking Stop hook).</p>
-<h3 id="usageguide-docs-usageguide-md">3.7 UsageGuide — <code>docs/&lt;App&gt;-UsageGuide.md</code><a class="anchor-link" href="#usageguide-docs-usageguide-md">#</a></h3>
+<h3 id="usageguide-docs-usageguide-md"><a id="37-usageguide--docs-usageguidemd"></a>3.7 UsageGuide — <code>docs/&lt;App&gt;-UsageGuide.md</code><a class="anchor-link" href="#usageguide-docs-usageguide-md">#</a></h3>
 <p>What it is for: the owner's test plan. Who to sign in as, how to start it, what to click on every screen and what should happen. Started at day-1, finished at handoff.</p>
 <table>
 <thead><tr><th>Order</th><th>Section</th><th>Small</th><th>Medium / Large</th><th>Content rule</th></tr></thead>
 <tbody>
+<tr><td>0</td><td>Owner's test</td><td>optional</td><td>optional</td><td>The owner's own walk-through, when there is one, first in the file so it is found without reading the screen entries (2026-12-01, Chatur TF-058). One <code>###</code> per part, each with the three lines of a screen entry and at most 120 words. One section per system when the walk-through differs: <code>## Owner's test (Mac)</code>, <code>## Owner's test (Windows)</code>. At most 3,600 words a section, and not counted in the guide's budget.</td></tr>
 <tr><td>1</td><td>Test users</td><td>required</td><td>required</td><td>One table: user, password source, role, exists.</td></tr>
 <tr><td>2</td><td>Execution guide</td><td>required</td><td>required</td><td>Prerequisites, then start commands in a code block, one per line.</td></tr>
 <tr><td>3</td><td>How to test, screen by screen</td><td>required</td><td>required</td><td>One <code>###</code> per screen, at most 120 words: who to sign in as, numbered steps, the expected result, the REQ ids covered.</td></tr>
@@ -352,7 +353,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </table>
 <p>Removed: Smoke checklist (folded into section 3), the separate Setup and Deployment sections (folded into the Execution guide), the long section titles.</p>
 <p>Budget: Small 2,500 target, 3,500 maximum. Medium 4,000 target, 6,000 maximum.</p>
-<h3 id="devguide-docs-devguide-md">3.8 DevGuide — <code>docs/&lt;App&gt;-DevGuide.md</code><a class="anchor-link" href="#devguide-docs-devguide-md">#</a></h3>
+<h3 id="devguide-docs-devguide-md"><a id="38-devguide--docs-devguidemd"></a>3.8 DevGuide — <code>docs/&lt;App&gt;-DevGuide.md</code><a class="anchor-link" href="#devguide-docs-devguide-md">#</a></h3>
 <p>What it is for: a developer's map from each screen to the code that serves it, written so the developer can set breakpoints and debug it. Produced automatically when the build completes the checklist (D-7), refreshed at handoff.</p>
 <table>
 <thead><tr><th>Order</th><th>Section</th><th>Small</th><th>Medium / Large</th><th>Content rule</th></tr></thead>
@@ -368,7 +369,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p>Line numbers are taken from the code at the time of writing and refreshed at handoff; the function name is what a developer searches for when a line has moved.</p>
 <p>Removed: How to use this guide, How to fix a bug with this guide (boilerplate), Table of Contents.</p>
 <p>Budget: Small 4,000 target, 6,000 maximum. Medium 7,000 target, 10,000 maximum.</p>
-<h3 id="productguide-docs-productguide-md">3.9 ProductGuide — <code>docs/&lt;App&gt;-ProductGuide.md</code><a class="anchor-link" href="#productguide-docs-productguide-md">#</a></h3>
+<h3 id="productguide-docs-productguide-md"><a id="39-productguide--docs-productguidemd"></a>3.9 ProductGuide — <code>docs/&lt;App&gt;-ProductGuide.md</code><a class="anchor-link" href="#productguide-docs-productguide-md">#</a></h3>
 <p>What it is for: the end user's manual, task by task, with a screenshot per task. On demand.</p>
 <table>
 <thead><tr><th>Order</th><th>Section</th><th>Small</th><th>Medium / Large</th><th>Content rule</th></tr></thead>
@@ -381,7 +382,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <p>Budget: Small 2,500 target, 3,500 maximum. Medium 4,500 target, 6,500 maximum.</p>
-<h3 id="deployment-checklist-docs-deployment-checklist-md-agreed-2026-09-04-template-checker-rules-and-deploy-checklist-built-2026-09-06">3.10 Deployment Checklist — <code>docs/&lt;App&gt;-Deployment-Checklist.md</code> (agreed 2026-09-04; template, checker rules and <code>*deploy-checklist</code> built 2026-09-06)<a class="anchor-link" href="#deployment-checklist-docs-deployment-checklist-md-agreed-2026-09-04-template-checker-rules-and-deploy-checklist-built-2026-09-06">#</a></h3>
+<h3 id="deployment-checklist-docs-deployment-checklist-md-agreed-2026-09-04-template-checker-rules-and-deploy-checklist-built-2026-09-06"><a id="310-deployment-checklist--docs-deployment-checklistmd-agreed-2026-09-04-template-checker-rules-and-deploy-checklist-built-2026-09-06"></a>3.10 Deployment Checklist — <code>docs/&lt;App&gt;-Deployment-Checklist.md</code> (agreed 2026-09-04; template, checker rules and <code>*deploy-checklist</code> built 2026-09-06)<a class="anchor-link" href="#deployment-checklist-docs-deployment-checklist-md-agreed-2026-09-04-template-checker-rules-and-deploy-checklist-built-2026-09-06">#</a></h3>
 <p>Raised by the owner in this session: the two existing deployment checklists (TfLens, TechieBlog) are a mess and the document needs a schema like the others. The survey of those two confirmed it. Both are long (6,500 and 12,200 words), one has eight checkboxes and the other none, both re-describe the same secrets in three or four places, one mixes a local Docker path with the production path in one file, one carries a variable that another section says was deleted, and one says on its first page that the pipeline is settled and on its last that it has never run against the real server.</p>
 <p>What it is for: the steps to put the application on its host, produced after UAT from the pipeline guidance document the owner supplies (Stack Q9 and Q10). One document per hosting target. Running the application locally is not in it; that is the UsageGuide's Execution guide.</p>
 <table>
@@ -401,17 +402,17 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </table>
 <p>Rules: every item in sections 3 to 6 is a checkbox; no narrative sections; one hosting target per document. Budget 2,500 target, 4,000 maximum, every size.</p>
 <p>Produced by a small new command, <code>*deploy-checklist &lt;App&gt; &lt;pipeline-document&gt;</code>, built in Sitting 4b beside the handoff task, because handoff runs before UAT and deployment comes after.</p>
-<h3 id="phases-docs-phases-md-agreed-2026-09-05-sitting-4b-large-projects-only">3.11 Phases — <code>docs/&lt;App&gt;-Phases.md</code> (agreed 2026-09-05, Sitting 4b; Large projects only)<a class="anchor-link" href="#phases-docs-phases-md-agreed-2026-09-05-sitting-4b-large-projects-only">#</a></h3>
+<h3 id="phases-docs-phases-md-agreed-2026-09-05-sitting-4b-large-projects-only"><a id="311-phases--docs-phasesmd-agreed-2026-09-05-sitting-4b-large-projects-only"></a>3.11 Phases — <code>docs/&lt;App&gt;-Phases.md</code> (agreed 2026-09-05, Sitting 4b; Large projects only)<a class="anchor-link" href="#phases-docs-phases-md-agreed-2026-09-05-sitting-4b-large-projects-only">#</a></h3>
 <p>What it is for: the one place that says which screens and requirements belong to which phase of a Large project. Written at day-1 when the size comes out Large, or by <code>*amend-docs</code> when a project grows past Medium; the owner reviews it with the BRD. A Small or Medium project does not have this file.</p>
 <table>
 <thead><tr><th>Order</th><th>Section</th><th>Content rule</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>Header table</td><td>App, Kind, Size (Large), Date</td></tr>
-<tr><td>1</td><td>Phases</td><td>One table: phase, name, screens, BRD range, status (planned, building, done). A range is <code>BRD-a to BRD-b</code>; an item added to an earlier phase after a later one exists takes the next free id and the row gets a second range, comma-separated (2026-09-06).</td></tr>
+<tr><td>1</td><td>Phases</td><td>One table: phase, name, screens, BRD range, status (planned, building, done, kept-whole). <code>kept-whole</code> marks a phase finished before the size cap that the owner chose to keep as one document; its requirement cap and word maximum are then WARN, not FAIL (Lekhak TF-029, 2026-10-11). A range is <code>BRD-a to BRD-b</code>; an item added to an earlier phase after a later one exists takes the next free id and the row gets a second range, comma-separated (2026-09-06).</td></tr>
 </tbody>
 </table>
 <p>Checks: every screen in the UIDesign files sits in exactly one phase; every phase row has its BRD and checklist files; each phase's BRD ids fall inside that phase's range; no <code>BRD-N</code> or <code>REQ-</code> id appears in two phases. Budget 300 target, 600 maximum.</p>
-<h3 id="brief-docs-brief-md-schema-added-2026-09-08-the-one-page-day-1-reads">3.14 Brief — <code>docs/&lt;App&gt;-Brief.md</code> (schema added 2026-09-08; the one page day-1 reads)<a class="anchor-link" href="#brief-docs-brief-md-schema-added-2026-09-08-the-one-page-day-1-reads">#</a></h3>
+<h3 id="brief-docs-brief-md-schema-added-2026-09-08-the-one-page-day-1-reads"><a id="314-brief--docs-briefmd-schema-added-2026-09-08-the-one-page-day-1-reads"></a>3.14 Brief — <code>docs/&lt;App&gt;-Brief.md</code> (schema added 2026-09-08; the one page day-1 reads)<a class="anchor-link" href="#brief-docs-brief-md-schema-added-2026-09-08-the-one-page-day-1-reads">#</a></h3>
 <p>What it is for: the cheapest place to be wrong. Day-1 turns it into the Architecture, the BRD and the mockups, so an error here is corrected in two minutes and an error found later is corrected in a phase.</p>
 <p>It replaced a 221-line inherited template with twelve sections — executive summary, problem statement, goals and metrics, KPIs, post-MVP vision, expansion opportunities — that produced a document nobody read and nothing checked. The framework's own review says what a brief is: <em>"a one-page brief: product, users, must-do, out of scope."</em></p>
 <table>
@@ -426,7 +427,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <p>Checks: "Must do" is a numbered list and not prose, and holds at most 25 lines — longer than that and it is a BRD, not a brief; no glossary; 60 lines target, 120 maximum. Written by <code>*create-project-brief</code>, which also renders it, because the owner reads it.</p>
-<h3 id="decision-request-docs-decision-request-md-owner-2026-09-08-fr-65">3.12 Decision Request — <code>docs/&lt;App&gt;-Decision-Request.md</code> (owner, 2026-09-08; FR-65)<a class="anchor-link" href="#decision-request-docs-decision-request-md-owner-2026-09-08-fr-65">#</a></h3>
+<h3 id="decision-request-docs-decision-request-md-owner-2026-09-08-fr-65"><a id="312-decision-request--docs-decision-requestmd-owner-2026-09-08-fr-65"></a>3.12 Decision Request — <code>docs/&lt;App&gt;-Decision-Request.md</code> (owner, 2026-09-08; FR-65)<a class="anchor-link" href="#decision-request-docs-decision-request-md-owner-2026-09-08-fr-65">#</a></h3>
 <p>What it is for: the one place a command puts a choice only the owner can make. Before this existed, an agent argued the choice out in the terminal, or wrote an unshaped document of its own — the thing that made a question hard to find and filled the context it was competing with.</p>
 <p>The rules that matter more than the shape:</p>
 <ul>
@@ -452,7 +453,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <p>Checks: every decision has its options table and its recommendation; the paste-back section holds one block per decision; no glossary; 120 lines target, 260 maximum. It is a human document, so it is rendered to HTML — that is what the owner reads.</p>
-<h3 id="feedback-docs-feedback-md-shape-fixed-2026-09-08-fr-66">3.13 Feedback — <code>docs/&lt;App&gt;-&lt;Upstream&gt;-Feedback.md</code> (shape fixed 2026-09-08; FR-66)<a class="anchor-link" href="#feedback-docs-feedback-md-shape-fixed-2026-09-08-fr-66">#</a></h3>
+<h3 id="feedback-docs-feedback-md-shape-fixed-2026-09-08-fr-66"><a id="313-feedback--docs--feedbackmd-shape-fixed-2026-09-08-fr-66"></a>3.13 Feedback — <code>docs/&lt;App&gt;-&lt;Upstream&gt;-Feedback.md</code> (shape fixed 2026-09-08; FR-66)<a class="anchor-link" href="#feedback-docs-feedback-md-shape-fixed-2026-09-08-fr-66">#</a></h3>
 <p>What it is for: reporting a defect in something this project does not own — the framework, or a library. <strong>Reporting is never refused</strong>, whatever the severity, whatever the day; what is fixed is the shape. One file per upstream, never a combined one, because each upstream reads only its own.</p>
 <ul>
 <li><strong>Every entry answers <code>Blocks:</code> in its first word — <code>yes</code> or <code>no</code>.</strong> That word decides whether the run stops. <code>yes</code> names the row that cannot proceed; <code>no</code> says what was done instead.
@@ -475,8 +476,8 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </table>
 <p>Checks: the eight fields on every live entry; <code>Blocks:</code> starting <code>yes</code> or <code>no</code>, and a <code>no</code> that says what was done instead; the per-entry cap on live entries; the Summary naming what is blocked; no glossary. An entry may be written as <code>###</code> under Entries or, as every file wrote them before this schema, as its own <code>##</code> section — both are read the same way.</p>
 <hr>
-<h2 id="the-checker-as-built">4. The checker, as built<a class="anchor-link" href="#the-checker-as-built">#</a></h2>
-<p><code>bash .tfcore/utils/tf-doc-check.sh</code> takes document paths, or <code>--app &lt;App&gt;</code> to check every human document of that app plus <code>PROJECT-STATUS.md</code>. For each document it finds the template by file name, reads the schema block, and checks:</p>
+<h2 id="the-checker-as-built"><a id="4-the-checker-as-built"></a>4. The checker, as built<a class="anchor-link" href="#the-checker-as-built">#</a></h2>
+<p><code>bash .tfcore/utils/tf-doc-check.sh</code> takes document paths, or <code>--app &lt;App&gt;</code> to check every human document of that app plus <code>PROJECT-STATUS.md</code>. For each document it finds the template by file name, reads the schema block, and checks. The name's app must be an app of that folder, one with a BRD or checklist beside it, so <code>docs/AppManager-api-usage-guide.md</code> next to <code>docs/AppManager-BRD.md</code> is skipped as not the framework's (2026-09-18, AppManager TF-024); a folder with neither checks every name. It checks:</p>
 <ol>
 <li>Header fields present and filled in (Size, Kind where required). A document without a Size falls back to the BRD's header, then to <code>core-config.yaml</code>.
 </li>
@@ -498,7 +499,7 @@ FAIL PROJECT-STATUS.md: "Next command to run" must hold exactly two code blocks,
 <p>Where it runs: step 7b of the status gate (<code>_status-update-gate.md</code>), on the documents the command wrote, before the HTML render. Both harnesses run it, because it is a shell script called from the task. Since Sitting 4a (2026-09-05) the Stop hook runs it on PROJECT-STATUS.md as well, so a skipped step cannot end the turn.</p>
 <p>Self-test: <code>bash tests/doc-check/run.sh</code> builds a minimal Small app document set (nine documents, two mockups, two screenshots) that passes with no findings, and a broken twin that fails on twenty lines, one per planted defect (thirteen from Session 3; the rule 11 remark and six mockup click-through defects added in Sitting 4a). This is the FR-14 check; the distribution pipeline runs it.</p>
 <hr>
-<h2 id="what-changed-in-the-framework">5. What changed in the framework<a class="anchor-link" href="#what-changed-in-the-framework">#</a></h2>
+<h2 id="what-changed-in-the-framework"><a id="5-what-changed-in-the-framework"></a>5. What changed in the framework<a class="anchor-link" href="#what-changed-in-the-framework">#</a></h2>
 <table>
 <thead><tr><th>Change</th><th>Where</th></tr></thead>
 <tbody>
@@ -514,7 +515,7 @@ FAIL PROJECT-STATUS.md: "Next command to run" must hold exactly two code blocks,
 </table>
 <p>Task references to the old template sections (for example "BRD §4 Development status" in the status gate and split-brd's reading of "§10 Functional requirements") are updated when those tasks are shrunk in Session 4. Until then the day-1 tasks point at the new sections and the other tasks still name the old ones.</p>
 <hr>
-<h2 id="what-the-checker-says-about-existing-documents">6. What the checker says about existing documents<a class="anchor-link" href="#what-the-checker-says-about-existing-documents">#</a></h2>
+<h2 id="what-the-checker-says-about-existing-documents"><a id="6-what-the-checker-says-about-existing-documents"></a>6. What the checker says about existing documents<a class="anchor-link" href="#what-the-checker-says-about-existing-documents">#</a></h2>
 <p>Run on 2026-09-04 in report mode on fourteen projects. Every project fails, as expected: the shape did not exist before today. The count is findings, one line each.</p>
 <table>
 <thead><tr><th>Project</th><th>Findings</th><th>The main reasons</th></tr></thead>
@@ -530,8 +531,8 @@ FAIL PROJECT-STATUS.md: "Next command to run" must hold exactly two code blocks,
 </table>
 <p>Every existing project fails on the acceptance line and on the two-block next command, because neither rule existed until today. That is not evidence the rules are too strict; it is why they exist. The owner's decision (§7.1, item 8) is that existing projects are reported with <code>--warn</code>, each finding logged as a miss, and repaired through <code>*amend-docs</code> when the project is next worked on.</p>
 <hr>
-<h2 id="decisions">7. Decisions<a class="anchor-link" href="#decisions">#</a></h2>
-<h3 id="taken-on-2026-09-04">7.1 Taken on 2026-09-04<a class="anchor-link" href="#taken-on-2026-09-04">#</a></h3>
+<h2 id="decisions"><a id="7-decisions"></a>7. Decisions<a class="anchor-link" href="#decisions">#</a></h2>
+<h3 id="taken-on-2026-09-04"><a id="71-taken-on-2026-09-04"></a>7.1 Taken on 2026-09-04<a class="anchor-link" href="#taken-on-2026-09-04">#</a></h3>
 <table>
 <thead><tr><th>#</th><th>Decision</th><th>Result</th></tr></thead>
 <tbody>
@@ -554,7 +555,7 @@ FAIL PROJECT-STATUS.md: "Next command to run" must hold exactly two code blocks,
 <p>| E | Deployment Checklist schema (§3.10) | Accepted as listed. |
 | F | Which command produces it | A small new command, <code>*deploy-checklist &lt;App&gt; &lt;pipeline-document&gt;</code>, built in Sitting 4b. |
 | G | Tenth document in the Reset Plan | Yes; the plan now lists it under Session 3 and Sitting 4b. |</p>
-<h3 id="taken-on-2026-09-05-sitting-4b">7.2 Taken on 2026-09-05 (Sitting 4b)<a class="anchor-link" href="#taken-on-2026-09-05-sitting-4b">#</a></h3>
+<h3 id="taken-on-2026-09-05-sitting-4b"><a id="72-taken-on-2026-09-05-sitting-4b"></a>7.2 Taken on 2026-09-05 (Sitting 4b)<a class="anchor-link" href="#taken-on-2026-09-05-sitting-4b">#</a></h3>
 <table>
 <thead><tr><th>#</th><th>Decision</th><th>Result</th></tr></thead>
 <tbody>
@@ -566,10 +567,10 @@ FAIL PROJECT-STATUS.md: "Next command to run" must hold exactly two code blocks,
 <tr><td>M</td><td>Service-library map (2026-09-06)</td><td>Lives in the DevGuide, for the developer who maintains the library: one entry per public service with registration, call chain and where to break. The UsageGuide's library section becomes "How to call it": install, register, one call per service or component.</td></tr>
 </tbody>
 </table>
-<h3 id="still-open">7.3 Still open<a class="anchor-link" href="#still-open">#</a></h3>
+<h3 id="still-open"><a id="73-still-open"></a>7.3 Still open<a class="anchor-link" href="#still-open">#</a></h3>
 <p>Nothing.</p>
 <hr>
-<h2 id="misses-logged-in-this-session">8. Misses logged in this session<a class="anchor-link" href="#misses-logged-in-this-session">#</a></h2>
+<h2 id="misses-logged-in-this-session"><a id="8-misses-logged-in-this-session"></a>8. Misses logged in this session<a class="anchor-link" href="#misses-logged-in-this-session">#</a></h2>
 <p>Framework defects found during Session 3, each recorded in <code>docs/metrics/misses.jsonl</code> with the sentence below (the sentence itself is stored in a readable file from Session 5, per D-10).</p>
 <table>
 <thead><tr><th>Miss</th><th>What</th></tr></thead>

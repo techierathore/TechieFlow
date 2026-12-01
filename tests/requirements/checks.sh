@@ -295,15 +295,15 @@ _faults_hold() { local out; out="$(bash "$ROOT/tests/faults/run.sh" "$1" 2>&1)"
   grep -q '^ok' <<<"$out" && ! grep -q '^FAIL' <<<"$out" && return 0
   echo "$1: $(grep -m1 '^FAIL' <<<"$out" || grep -v '^[[:space:]]*$' <<<"$out" | tail -1)" >&2; return 1; }
 fr_88() { _faults_hold guards_29; }
-fr_89() { _faults_hold guards_29 && _faults_hold run_env_29; }
+fr_89() { _faults_hold guards_29 && _faults_hold run_env_29 && _faults_hold var_01; }
 fr_90() { _faults_hold guards_29 && _faults_hold run_env_29; }
 # FR-91 to FR-99 (owner, 2026-11-30): the owner's data rules, each proved by its fault cases.
 _all_hold() { local c; for c in "$@"; do _faults_hold "$c" || return 1; done; }
 fr_91() { _all_hold guards_30 secret_30 mask_30 mask_30b harness_30; }
-fr_92() { _all_hold guards_30 standards_30 db_reach_30e; }
+fr_92() { _all_hold guards_30 standards_30 standards_01 db_reach_30e; }
 fr_93() { _all_hold guards_30 res_30h; }
 fr_94() { _all_hold guards_30 bd_067 bd_067w; }
-fr_95() { _all_hold la_013 la_013m la_013s; }
+fr_95() { _all_hold la_013 la_013m la_013s launch_01; }
 fr_96() { _all_hold db_reach_30a db_reach_30b db_reach_30c db_reach_30d; }
 fr_97() { _all_hold res_30a res_30b res_30c res_30d res_30e res_30f res_30g; }
 fr_98() { _all_hold guards_30; }

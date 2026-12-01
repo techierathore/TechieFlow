@@ -79,6 +79,7 @@ _n30_wboot() {   # <dir> <port> [boot args…] -> the start's output
   local d="$1" p="$2"; shift 2
   tf_timeout 120 cat < <(cd "$d" && TF_BOOT_PLATFORM=wsl HOME="$d/home" PATH="$d/bin:/usr/bin:/bin" bash "$UTILS/tf-verify-boot.sh" start --head windows --port "$p" "$@" 2>&1)
 }
+_n30_logged() { local i=0; while [[ $i -lt 50 && ! -s "$1" ]]; do sleep 0.1; i=$((i+1)); done; }   # <file>: wait until the stand-in has written it
 _n30_stop() { ( cd "$1" && HOME="$1/home" PATH="$1/bin:/usr/bin:/bin" bash "$UTILS/tf-verify-boot.sh" stop --port "$2" ) >/dev/null 2>&1; }
 _n30_rec() {   # <boot record> <python expression over s> -> its value
   python3 -c 'import json,sys
@@ -153,7 +154,7 @@ bd_067() {
 bd_067w() {
   local d p out line
   d="$(_n30_win_fx bd067w)"; p="$(_free_port)"
-  out="$(_n30_wboot "$d" "$p")"; _n30_stop "$d" "$p"
+  out="$(_n30_wboot "$d" "$p")"; _n30_logged "$d/cmd.log"; _n30_stop "$d" "$p"
   line="$(grep -m1 'dotnet run' "$d/cmd.log" 2>/dev/null)"
   grep -q '^BOOTED head=windows mode=cdp' <<<"$out" && [[ "$line" == *"dotnet run --project src/Fx/Fx.csproj -f net10.0-windows10.0.19041.0 --artifacts-path $d/tests/.artifacts/build"* ]] \
     && ok bd_067wa "the Windows head is built into tests/.artifacts/build and started from there" \
@@ -162,14 +163,14 @@ bd_067w() {
     && ok bd_067wb "control: with no launch settings the Windows head starts as before, with its DevTools port and no arguments" \
     || bad bd_067wb "cmd.exe ran: ${line:-nothing}"
   d="$(_n30_win_fx bd067wp)"; p="$(_free_port)"
-  out="$(_n30_wboot "$d" "$p" --published "$d/pub")"; _n30_stop "$d" "$p"
+  out="$(_n30_wboot "$d" "$p" --published "$d/pub")"; _n30_logged "$d/cmd.log"; _n30_stop "$d" "$p"
   line="$(tail -1 "$d/cmd.log" 2>/dev/null)"
   grep -q '^BOOTED head=windows mode=cdp .*published=' <<<"$out" && [[ "$line" == *"cd /d $d/pub&& $d/pub/Fx.exe"* && "$line" != *"dotnet"* ]] \
     && ok bd_067wc "--published <folder> starts that build's Fx.exe from its folder, and builds nothing" \
     || bad bd_067wc "$(grep -E '^(BOOTED|NONE)|unknown' <<<"$out" | cut -c1-160) // cmd.exe ran: ${line:-nothing}"
   d="$(_n30_win_fx bd067ws)"; p="$(_free_port)"
   printf '{"Verify": {"Published": "%s/pub/Fx.exe"}}\n' "$d" > "$d/tests/verify/testsettings.json"
-  out="$(_n30_wboot "$d" "$p")"; _n30_stop "$d" "$p"
+  out="$(_n30_wboot "$d" "$p")"; _n30_logged "$d/cmd.log"; _n30_stop "$d" "$p"
   line="$(tail -1 "$d/cmd.log" 2>/dev/null)"
   [[ "$line" == *"$d/pub/Fx.exe"* && "$line" != *"dotnet run"* ]] \
     && ok bd_067wd "the test-settings key Verify:Published does the same" \
@@ -210,12 +211,14 @@ la_013() {
   # with the arguments set, every launch carries them: dotnet run after --, a published exe after its name
   d="$(_n30_win_fx la013a)"; p="$(_free_port)"
   printf '{"Verify": {"Launch": {"NeedsArguments": true, "Arguments": "--profile Verify"}}}\n' > "$d/tests/verify/testsettings.json"
-  out="$(_n30_wboot "$d" "$p")"; _n30_stop "$d" "$p"
-  local l1 l2; l1="$(tail -1 "$d/cmd.log" 2>/dev/null)"; : > "$d/cmd.log"
-  out="$out$(_n30_wboot "$d" "$p" --published "$d/pub")"; _n30_stop "$d" "$p"; l2="$(tail -1 "$d/cmd.log" 2>/dev/null)"
+  # the stand-in cmd.exe is started in the background and the stand-in relay answers without it, so BOOTED can come
+  # before cmd.exe has written its line, and stop then ends it unwritten (failed 1 run in 13 on the Mac mini, 1 Dec 2026)
+  out="$(_n30_wboot "$d" "$p")"; _n30_logged "$d/cmd.log"; _n30_stop "$d" "$p"
+  local l1 l2 o1; l1="$(tail -1 "$d/cmd.log" 2>/dev/null)"; : > "$d/cmd.log"; o1="$(grep -E '^(BOOTED|NONE)' <<<"$out" | head -1 | cut -c1-120)"
+  out="$out$(_n30_wboot "$d" "$p" --published "$d/pub")"; _n30_logged "$d/cmd.log"; _n30_stop "$d" "$p"; l2="$(tail -1 "$d/cmd.log" 2>/dev/null)"
   grep -Eq -- 'dotnet run .* -- +--profile Verify$' <<<"$l1" && [[ "$l2" == *"Fx.exe --profile Verify" ]] \
     && ok la_013c "Verify:Launch:Arguments goes with every Windows launch (after -- for dotnet run, after the exe)" \
-    || bad la_013c "dotnet run: ${l1:-nothing} // published: ${l2:-nothing}"
+    || bad la_013c "dotnet run: ${l1:-nothing} (the boot said: ${o1:-nothing}) // published: ${l2:-nothing}"
 }
 
 # --- TrStudio TF-013/TF-014, Sevak TF-013 (rule e) on the Mac boot -------------------------------------------------------
@@ -317,6 +320,23 @@ la_013m() {
   grep -q '^BOOTED head=maccatalyst mode=appium ' <<<"$out" && [[ "$(tail -1 "$d/open.log" 2>/dev/null)" == *"--args -ApplePersistenceIgnoreState YES" ]] \
     && ok la_013me "control: a project with no launch settings is built and opened as before" \
     || bad la_013me "$(grep -E '^(BOOTED|NONE)' <<<"$out" | cut -c1-160) // open: $(tail -1 "$d/open.log" 2>/dev/null)"
+  # owner, 1 Dec 2026: the installed app is open on the owner's own library when the boot starts
+  d="$(_n30_mac_fx la013mf)"
+  printf '{"Verify": {"Launch": {"NeedsArguments": true, "Arguments": "--library test-verify"}}}\n' > "$d/tests/verify/testsettings.json"
+  printf '  501 %s/inst/Fx.app/Contents/MacOS/Fx\n' "$d" > "$d/app.running"
+  out="$(_n30_mboot "$d")"; _n30_mdone "$d"
+  grep -q "^NONE head=maccatalyst kind=launch-args reason=not started: $d/inst/Fx.app (pid 501) is running without the project's launch arguments" <<<"$out" \
+    && [[ ! -e "$d/open.log" && ! -s "$d/sessions.log" ]] \
+    && ok la_013mf "Mac: with the owner's own copy open (no launch arguments), the boot opens nothing beside it and asks for no session" \
+    || bad la_013mf "$(grep -E '^(BOOTED|NONE)' <<<"$out" | cut -c1-200) // open: $(tail -1 "$d/open.log" 2>/dev/null) // sessions: $(grep -c . "$d/sessions.log" 2>/dev/null)"
+  d="$(_n30_mac_fx la013mg)"
+  printf '{"Verify": {"Launch": {"NeedsArguments": true, "Arguments": "--library test-verify"}}}\n' > "$d/tests/verify/testsettings.json"
+  printf '  777 /Applications/Other.app/Contents/MacOS/Other\n' > "$d/app.running"
+  printf '#!/usr/bin/env bash\n[[ "$*" == *Other.app* ]] && echo com.other.app || echo com.fx.app\n' > "$d/bin/plutil"
+  out="$(_n30_mboot "$d")"; _n30_mdone "$d"
+  grep -q '^BOOTED head=maccatalyst mode=appium ' <<<"$out" && [[ "$(tail -1 "$d/open.log" 2>/dev/null)" == *"--library test-verify" ]] \
+    && ok la_013mg "control: another program running without those arguments stops nothing; the test copy is opened with them" \
+    || bad la_013mg "$(grep -E '^(BOOTED|NONE)' <<<"$out" | cut -c1-200) // open: $(tail -1 "$d/open.log" 2>/dev/null)"
 }
 
 # --- TrStudio TF-014 (rule e) in tf-appium.mjs: a screen check's mac2 session closed the running test copy --------------
@@ -332,7 +352,8 @@ la_013s() {
 [[ -f "__D__/running" ]] && { echo 4242; exit 0; }
 exit 1
 SH
-  tf_sed_inplace "s#__D__#$d#g" "$d/bin/pgrep"; printf '#!/usr/bin/env bash\necho com.fx.app\n' > "$d/bin/plutil"; chmod +x "$d/bin/"*
+  tf_sed_inplace "s#__D__#$d#g" "$d/bin/pgrep"; printf '#!/usr/bin/env bash\necho com.fx.app\n' > "$d/bin/plutil"
+  printf '#!/usr/bin/env bash\n[[ -f "%s/ps.out" ]] && cat "%s/ps.out"\nexit 0\n' "$d" "$d" > "$d/bin/ps"; chmod +x "$d/bin/"*   # the programs "running": none unless ps.out says
   cat > "$d/s.mjs" <<'JS'
 const calls = [];
 globalThis.fetch = async (url, opt = {}) => {
@@ -373,6 +394,15 @@ JS
   out="$(_s '' "$A" TF_OWNER_SCREEN=1)"
   [[ "$out" == *'skipped: the owner is using this screen'* && "$out" == *'"posted":0'* ]] \
     && ok la_013sf "control: the owner's screen switch still opens no session" || bad la_013sf "${out:0:240}"
+  # owner, 1 Dec 2026: the installed app open on the owner's own library, with no arguments, while a check runs
+  local L='{"launch_args":["--library","test-verify"],"needs_args":true}'
+  touch "$d/running"; printf '  501 /Applications/Fx.app/Contents/MacOS/Fx\n' > "$d/ps.out"; out="$(_s "$L" "$A")"
+  [[ "$out" == *'"error":"not attached: /Applications/Fx.app (pid 501) is running without the project'* && "$out" == *'"posted":0'* ]] \
+    && ok la_013sg "a copy running without the project's launch arguments is the owner's own: no session is asked for, and it is named" \
+    || bad la_013sg "${out:0:300}"
+  printf '  502 /Apps/Fx.app/Contents/MacOS/Fx --library test-verify\n' > "$d/ps.out"; out="$(_s "$L" "$A")"; rm -f "$d/running" "$d/ps.out"
+  [[ "$out" == *'"appium:bundleId":"com.fx.app"'* && "$out" == *'"appium:noReset":true'* && "$out" != *appPath* ]] \
+    && ok la_013sh "control: the test copy, running with the arguments, is picked up by bundle id" || bad la_013sh "${out:0:300}"
 }
 
 N30_CASES+=(bd_067 bd_067w la_013 la_013m la_013s)

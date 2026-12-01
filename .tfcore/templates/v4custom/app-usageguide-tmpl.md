@@ -2,6 +2,7 @@
 doc: usageguide
 file: docs/{App}-UsageGuide.md
 header: App, Kind, Size, Date
+section: Owner's test | optional | own 3600
 section: Test users | required
 section: Execution guide | required
 section: How to test, screen by screen | required
@@ -28,6 +29,11 @@ rule: entry-expected
      120 words: who to sign in as, numbered steps, the expected result, the REQ ids covered.
      The Execution guide is copy-pasteable commands, one per line, no narrative. Hosting and production
      deployment are not here; they are in the Deployment Checklist after UAT.
+     "Owner's test" is the owner's own walk-through, when the owner has one: first in the file, so it is found without
+     reading the screen entries. One `###` per part, in the order the owner does them, each with the same three lines
+     as a screen entry and at most 120 words. One section per system when the walk-through differs: "Owner's test (Mac)",
+     "Owner's test (Windows)". It has a word limit of its own (3,600 a section) and is not counted in the guide's
+     budget. Leave the section out when there is no such walk-through; never put its parts under "How to test".
      For a library, "How to call it" says how a consumer installs and registers the package and gives one call
      example per public service or component; the maintainer's map of each service is the DevGuide's. -->
 
@@ -39,6 +45,16 @@ rule: entry-expected
 | Kind | app or library |
 | Size | Small, Medium or Large |
 | Date | {YYYY-MM-DD} |
+
+## Owner's test
+
+{Only when the owner has a walk-through of their own. One section per system when it differs: "Owner's test (Mac)", "Owner's test (Windows)". Otherwise leave this section out.}
+
+### {Part 1: what it proves}
+- **Sign in as:** {user # from the table}
+- **Steps:** 1) {action} 2) {action} 3) {action}
+- **Expected:** {what proves it works}
+- **Covers:** {REQ ids}
 
 ## Test users
 

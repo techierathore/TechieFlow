@@ -141,7 +141,7 @@ HTML
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"; cp "$UTILS"/tf-*.mjs "$d/"
   port="$(_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   ( cd "$d" && tf_timeout 300 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen main=/ --widths 1280 --themes light \
       --render-wait 800 --wait 300 --json-out "$d/s.json" --shots-dir "$d/shots" > "$d/s.log" 2>&1 )
   kill "$srv" 2>/dev/null
@@ -187,7 +187,7 @@ ch_051() {
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"; cp "$UTILS"/tf-*.mjs "$d/"
   port="$(_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   ( cd "$d" && tf_timeout 300 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen backdrop=/backdrop/ --screen close=/close/ --screen never=/never/ \
       --widths 390 --themes light,dark --no-menus --json-out "$d/s.json" --shots-dir "$d/shots" > "$d/s.log" 2>&1 )
   kill "$srv" 2>/dev/null
@@ -227,7 +227,7 @@ as_065() {
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"; cp "$UTILS"/tf-*.mjs "$d/"
   port="$(_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
-  sleep 1
+  _n30_wait_port "$port"
   for t in auto light,dark; do
     ( cd "$d" && tf_timeout 300 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen lightonly=/lightonly/ --screen realdark=/realdark/ --screen both=/both/ \
         --widths 1280 --themes "$t" --no-menus --json-out "$d/s-${t%%,*}.json" --shots-dir "$d/shots" > "$d/s-${t%%,*}.log" 2>&1 )

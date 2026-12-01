@@ -57,6 +57,24 @@ export function macRunning(bundleId, appPath) {
   if (appPath && appPid(appPath)) return true;
   return !!bundleId && run('osascript', ['-e', `application id "${bundleId.replace(/"/g, '')}" is running`]) === 'true';
 }
+// The owner's own copy (owner, 1 Dec 2026). With launch arguments set, a copy of the app that runs without them is
+// on the owner's own data, and a session by bundle id picks up whichever copy macOS hands it: with the installed app
+// open on the owner's library, the check clicked through that library. strayCopies() names every running copy of
+// the app (from this .app, or any .app with this bundle id) whose command line does not carry the arguments; a
+// session is refused while one runs. Nothing is quit: the copy is the owner's.
+export function strayCopies(bundleId, appPath, args) {
+  if (!args || !args.length) return [];
+  const own = (appPath || '').replace(/\/$/, ''), want = ` ${args.join(' ')} `;
+  const idOf = (app) => run('plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', `${app}/Contents/Info.plist`]);
+  const bid = bundleId || (own ? idOf(own) : ''), ids = new Map(), out = [];
+  for (const line of run('ps', ['-A', '-ww', '-o', 'pid=,command=']).split('\n')) {
+    const m = line.match(/^\s*(?:(\d+)\s+)?(\/.*?\.app)\/Contents\/MacOS\/(.*)$/);
+    if (!m) continue;
+    if (m[2] !== own) { if (!bid) continue; if (!ids.has(m[2])) ids.set(m[2], idOf(m[2])); if (ids.get(m[2]) !== bid) continue; }
+    if (!`${m[3]} `.includes(want)) out.push({ pid: m[1] || '', app: m[2] });
+  }
+  return out;
+}
 export async function openSession(url, { bundleId, appPath = '', automationName = 'Mac2', platformName = 'mac', environment = null, launch = null, extra = {} } = {}) {
   // the owner's screen switch (tf-screen.sh): a desktop session brings the app's window up, so none opens while it is on
   if (process.env.TF_OWNER_SCREEN === '1' || existsSync(`${process.env.TF_PROJECT_DIR || process.cwd()}/.tfcore/.session/owner-screen.json`))
@@ -65,6 +83,9 @@ export async function openSession(url, { bundleId, appPath = '', automationName 
   const { args, needs } = launch || launchArgs();
   const running = macRunning(bundleId, appPath);
   const bid = bundleId || (running && appPath ? run('plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', `${appPath.replace(/\/$/, '')}/Contents/Info.plist`]) : '');
+  const stray = strayCopies(bid, appPath, args);
+  if (stray.length)
+    throw new Error(`not attached: ${stray.map((c) => `${c.app}${c.pid ? ` (pid ${c.pid})` : ''}`).join(', ')} is running without the project's launch arguments (${args.join(' ')}), so it is on the owner's own data, and a session could pick it up instead of the test copy. Nothing was started or clicked. Quit that copy, then run this again`);
   if (running && !bid) throw new Error(`not attached: a copy of ${appPath} is running and its bundle id is unknown, so a session would start it again; pass bundleId`);
   if (!running && needs && !args.length)
     throw new Error(`not launched: the project marks the app as needing launch arguments (Verify:Launch:NeedsArguments) and Verify:Launch:Arguments is empty, and no running copy${bid ? ` of ${bid}` : ''} was found to attach to; start the test copy with its arguments, or set Verify:Launch:Arguments`);

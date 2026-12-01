@@ -4,7 +4,7 @@
 _n29_serve() {   # <dir> -> starts a server on a free port for <dir>/site; prints "port pid"
   local port; port="$(_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$1/site" >/dev/null 2>&1 &
-  printf '%s %s' "$port" "$!"; sleep 1
+  printf '%s %s' "$port" "$!"; _n30_wait_port "$port"   # until it answers, not a fixed second
 }
 
 # --- Chatur TF-055: a shortcut written for the other system, and a part drawn for one system only, failed render ------
@@ -27,6 +27,21 @@ HTML
 <div role="menu" id="project-pop" data-testid="project-pop"><button role="menuitem" onclick="location.hash='b'">Build Ctrl+B</button><button role="menuitem" onclick="location.hash='s'">Stop Ctrl+Shift+R</button></div></div>
 <script>document.addEventListener('keydown',function(e){if(e.key==='Escape')document.getElementById('project-pop').classList.remove('o')})</script></body></html>
 HTML
+  # the same menu in the markup Chatur's own menu bar is made of (TrBlazeUI's MenubarItem and MenubarShortcut, read on
+  # 1 Dec 2026): a div with role=menuitem, the shortcut in a child span pushed to the right, Stop greyed while nothing
+  # runs. "Run" is drawn without the flex row, so its text reads "RunCtrl+R" with no space before the shortcut.
+  mkdir -p "$d/site/real"
+  sed -e 's#<button role="menuitem">Stop#<button role="menuitem">Run<span class="sub">⌘R</span></button><button role="menuitem">Stop#' -e 's#<button role="menuitem">Publish</button>##' \
+    "$d/docs/mockups/main.html" > "$d/docs/mockups/real.html"
+  cat > "$d/site/real/index.html" <<'HTML'
+<!doctype html><html><head><meta charset="utf-8"><style>[role=menu]{display:none;width:240px}[role=menu].o{display:block}.it{display:flex;align-items:center;padding:4px 8px}
+.sc{margin-left:auto;font-size:12px;letter-spacing:.1em;opacity:.6}[data-disabled]{pointer-events:none;opacity:.5}</style></head><body><h1 data-testid="title">Workbench</h1>
+<div data-testid="menu-project"><button aria-controls="project-pop" onclick="document.getElementById('project-pop').classList.toggle('o')">Project</button>
+<div role="menu" id="project-pop" data-testid="project-pop"><div role="menuitem" class="it" tabindex="-1" data-testid="menu-project-build" onclick="location.hash='b'">Build<span class="sc" data-testid="menu-project-build-shortcut">Ctrl+B</span></div>
+<div role="menuitem" tabindex="-1" data-testid="menu-project-run" onclick="location.hash='r'">Run<span data-testid="menu-project-run-shortcut">Ctrl+R</span></div>
+<div role="menuitem" class="it" tabindex="-1" aria-disabled="true" data-disabled="" data-testid="menu-project-stop">Stop<span class="sc" data-testid="menu-project-stop-shortcut">Ctrl+Shift+R</span></div></div></div>
+<script>document.addEventListener('keydown',function(e){if(e.key==='Escape')document.getElementById('project-pop').classList.remove('o')})</script></body></html>
+HTML
 }
 ch_055() {
   [[ -n "$(_pw_dir)" ]] || { printf 'skipped: ch_055 — needs playwright\n'; return; }
@@ -38,7 +53,10 @@ ch_055() {
     ( cd "$d" && TF_APP_PLATFORM=$os tf_timeout 300 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen main=/ --widths 1280 --themes light \
         --render-wait 1500 --wait 300 --json-out "$d/s-$os.json" --shots-dir "$d/shots" > "$d/s-$os.log" 2>&1 )
   done
+  ( cd "$d" && TF_APP_PLATFORM=windows tf_timeout 300 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --mockups docs/mockups --screen real=/real/ --widths 1280 --themes light \
+      --render-wait 1500 --wait 300 --json-out "$d/s-real.json" --shots-dir "$d/shots" > "$d/s-real.log" 2>&1 )
   kill "$srv" 2>/dev/null
+  local real; real="$(python3 -c 'import json,re,sys; t=open(sys.argv[1]).read(); print(len(json.loads(t)["screens"]), sorted(set(re.findall(r"has no \\\"(\w+)\\\" item", t))))' "$d/s-real.json" 2>&1)"
   out="$(python3 - "$d" <<'PY' 2>&1
 import json, sys
 for os_ in ("windows", "mac"):
@@ -53,6 +71,9 @@ PY
   grep -q '^windows .* -$' <<<"$out" && grep -q '^mac .* note$' <<<"$out" \
     && ok ch_055b "a part drawn for the Mac only is not owed on Windows, and is still owed when the app runs on a Mac" \
     || bad ch_055b "$(tr '\n' '/' <<<"$out")"
+  [[ "$real" == "1 []" ]] \
+    && ok ch_055c "in the markup Chatur's menu bar is made of (shortcut in a child span, Stop greyed, one row with no space before its shortcut) Build, Run and Stop are the mockup's items" \
+    || bad ch_055c "screens and items read as missing: $real // $(tail -2 "$d/s-real.log" | tr '\n' '/' | cut -c1-200)"
 }
 
 # --- Chatur TF-052, again: three menus read as "opens nothing" after the walk switched the project's branch ----------

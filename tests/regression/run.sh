@@ -1258,7 +1258,7 @@ sys.path.insert(0, os.path.join(root, ".tfcore", "utils"))
 import tf_feedback
 cased = {"TF-%s" % n for n in re.findall(r"(?m)^tf_0?(\d{2,3})\(\)", suite)}
 cased = {("TF-%03d" % int(c[3:])) for c in cased}
-# a project whose own numbering overlaps that of TfLens has its cases under its own prefix
+# numbering that overlaps that of TfLens: cases under the own prefix (TrStudio: ts_, in tests/faults)
 own = {"AppManager": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^am_0?(\d{2,3})\(\)", suite)},
        "Chatur": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^ch_0?(\d{2,3})\(\)", suite)},
        "TrBlazeUI": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^tb_0?(\d{2,3})\(\)", suite)},
@@ -1266,7 +1266,7 @@ own = {"AppManager": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^am_0?(\d{2,3
        "Lekhak": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^lk_0?(\d{2,3})\(\)", suite)},
        "Sevak": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^sv_0?(\d{2,3})\(\)", suite)},
        "TechieRag": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^tr_0?(\d{2,3})\(\)", suite)},
-       "MyDiary": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^md_0?(\d{2,3})\(\)", suite)}}
+       "MyDiary": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^md_0?(\d{2,3})\(\)", suite)}, "TrStudio": set()}
 for f in sorted(glob.glob(os.path.join(root, "docs", "*-TechieFlow-Feedback.md"))):
     app = os.path.basename(f).split("-")[0]
     for e in tf_feedback.entries(f):

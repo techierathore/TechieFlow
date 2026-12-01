@@ -176,6 +176,7 @@ What it is for: the owner's test plan. Who to sign in as, how to start it, what 
 
 | Order | Section | Small | Medium / Large | Content rule |
 |---|---|---|---|---|
+| 0 | Owner's test | optional | optional | The owner's own walk-through, when there is one, first in the file so it is found without reading the screen entries (2026-12-01, Chatur TF-058). One `###` per part, each with the three lines of a screen entry and at most 120 words. One section per system when the walk-through differs: `## Owner's test (Mac)`, `## Owner's test (Windows)`. At most 3,600 words a section, and not counted in the guide's budget. |
 | 1 | Test users | required | required | One table: user, password source, role, exists. |
 | 2 | Execution guide | required | required | Prerequisites, then start commands in a code block, one per line. |
 | 3 | How to test, screen by screen | required | required | One `###` per screen, at most 120 words: who to sign in as, numbered steps, the expected result, the REQ ids covered. |

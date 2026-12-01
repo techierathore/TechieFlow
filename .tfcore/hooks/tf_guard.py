@@ -28,6 +28,7 @@ import shlex
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tf_guard_suite as suite  # noqa: E402  no edit under .tfcore while this session's suite run is going (1 Dec 2026)
 import tf_guard_data as data  # noqa: E402  the owner's data rules of 30 Nov: secrets, settings, the Windows side, builds
 
 SEPS = {";", "&&", "||", "|", "&", "(", ")", "\n", "|&", ";;", "{", "}"}
@@ -73,8 +74,9 @@ class Ctx:
         self.root, self.cwd, self.screen, self.tmp_inside = root, cwd, screen, tmp_inside
         self.home = os.path.expanduser("~").rstrip("/")
         self.memory = os.path.join(self.home, ".claude", "projects", re.sub(r"[^A-Za-z0-9]", "-", root), "memory")
-        self.found = {"git": [], "run": [], "screen": [], "secret": [], "settings": [], "windows": [], "build": [], "docs": []}
+        self.found = {"git": [], "run": [], "screen": [], "secret": [], "settings": [], "windows": [], "build": [], "docs": [], "launch": [], "suite": []}
         self.rm = self.sudo = self.wipe = self.no_data = False
+        self.vars, self.session = {}, ""   # NAME=value set in the command itself (owner, 1 Dec 2026); the session's id
 
     def resolve(self, p, cwd=None):
         """an absolute path for a word, or None when it holds a variable this cannot know"""
@@ -90,14 +92,23 @@ class Ctx:
         for v, val in (("HOME", self.home), ("TMPDIR", tmp), ("TMP", tmp), ("TEMP", tmp), ("PWD", cwd or self.cwd),
                        ("CLAUDE_PROJECT_DIR", self.root), ("TF_PROJECT_DIR", self.root)):
             p = re.sub(r"\$\{%s(?::-[^}]*)?\}|\$%s(?![A-Za-z0-9_])" % (v, v), lambda m, val=val: val, p)
+        for _ in range(4):   # a path held in a variable the command itself set: S=/tmp/x; cp a "$S/b"
+            q = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)", lambda m: self.vars.get(m.group(1) or m.group(2), m.group(0)), p)
+            if q == p:
+                break
+            p = q
         if p.startswith("~"):
             p = self.home + p[1:]
         if "$" in p or "`" in p or p.startswith("<("):
             return None
         return os.path.normpath(os.path.join(cwd or self.cwd, p))
 
-    def outside(self, p, cwd=None):
+    def outside(self, p, cwd=None, write=True):
         a = self.resolve(p, cwd)
+        if write and a is not None and not DEV_OK.match(a) and (a + "/").startswith(self.root + "/"):
+            why = suite.refuses(self.root, self.session, a)
+            if why and why not in self.found["suite"]:
+                self.found["suite"].append(why)
         if a is None or DEV_OK.match(a):
             return None
         if a == self.root or a.startswith(self.root + "/") or a.startswith(self.memory + "/") or a == self.memory:
@@ -180,6 +191,9 @@ def code_check(ctx, code, kind):
     m = outside_write(code)
     if m:
         ctx.found["run"].append(f"a program that writes to {m}…")
+    why = suite.code(ctx.root, ctx.session, code)
+    if why:
+        ctx.found["suite"].append(why)
     if not ctx.no_data:
         data.check_code(ctx, code)
     if ctx.screen and HEADED.search(code):
@@ -398,6 +412,20 @@ def scan(ctx, cmd, depth=0, cwd=None):
     lex = shlex.shlex(text, posix=True, punctuation_chars=";&|()<>")
     lex.whitespace_split, lex.commenters = True, ""
     toks = list(lex)
+    # what the command itself puts in a variable, before any word is read: NAME=value, and `for NAME in a b`. A value
+    # that is outside the project is kept over a later one, so a path cannot be laundered through a second assignment.
+    for i, t in enumerate(toks):
+        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)=(.+)$", t, re.S)
+        vals = [m.group(2)] if m else []
+        if t == "for" and i + 2 < len(toks) and toks[i + 2] == "in":
+            j = i + 3
+            while j < len(toks) and toks[j] not in SEPS:
+                vals.append(toks[j])
+                j += 1
+        name = m.group(1) if m else (toks[i + 1] if vals else "")
+        for v in vals:
+            if name not in ctx.vars or not ctx.outside("$" + name, cwd, write=False):
+                ctx.vars[name] = v
     groups, cur, redirect = [], [], False
     for t in toks:
         if redirect:
@@ -457,6 +485,12 @@ MESSAGES = {
             "logged as a miss, not fixed in the documents.",
     "build": "BLOCKED by TechieFlow: builds never write into the repository's bin and obj, which the owner's own copy of the app "
              "may be running from. Build with bash .tfcore/utils/tf-build.sh, or add --artifacts-path tests/.artifacts/build.",
+    "launch": "BLOCKED by TechieFlow: this project's app is never started without its launch arguments (Verify:Launch in "
+              "tests/verify/testsettings.json): without them it opens on the owner's own data. Start it with bash "
+              ".tfcore/utils/tf-verify-boot.sh start, which passes them, or give them after --args.",
+    "suite": "BLOCKED by TechieFlow: a framework script is not changed while a suite run this session started is still going: "
+             "the suites' fixtures link to the live scripts, so the run's result could not be trusted. Wait for the run to end "
+             "(or stop it), then make the change and run the suites again.",
     "screen": "BLOCKED by TechieFlow: the owner is using this screen (bash .tfcore/utils/tf-screen.sh status). No browser window "
               "that is not headless, no app window, no desktop driver, no screenshot of the screen. Skip the check that needs "
               "one and list it as skipped, never as passed.",
@@ -476,6 +510,7 @@ def main(argv):
     except OSError:
         marker = False
     ctx = Ctx(root, cwd, owner_screen(root), marker)
+    ctx.session = str(payload.get("session_id") or "")
     tool, ti = payload.get("tool_name") or "Bash", payload.get("tool_input") or {}
     if tool in ("Read", "Grep", "Glob", "LS", "Write", "Edit", "MultiEdit", "NotebookEdit") and mode == "run":
         why = data.check_tool(ctx, tool, ti)
@@ -490,6 +525,8 @@ def main(argv):
         o = ctx.outside(p) if p else None
         if o:
             say("BLOCK run", MESSAGES["run"], f" - the {tool} tool writes {o}")
+        if ctx.found["suite"]:
+            say("BLOCK suite", MESSAGES["suite"], f" - {ctx.found['suite'][0]}")
         data.doc_write(ctx, p)
         if ctx.found["docs"]:
             say("BLOCK docs", MESSAGES["docs"], f" - {ctx.found['docs'][0]}")
@@ -497,6 +534,8 @@ def main(argv):
             say("BLOCK screen", MESSAGES["screen"], " - this file opens a browser window or takes a screenshot of the screen")
         say("ALLOW")
     cmd = str(ti.get("command") or "")
+    if mode == "run":
+        suite.note(root, ctx.session, cmd)
     try:
         scan(ctx, cmd)
     except Exception:
@@ -510,7 +549,7 @@ def main(argv):
         if ctx.found["git"]:
             say("BLOCK git", MESSAGES["git"], *[f" - {x}" for x in dict.fromkeys(ctx.found["git"])][:4])
         say("ASK_RM" if ctx.rm or ctx.sudo else "ALLOW")
-    for guard in ("secret", "settings", "screen", "windows", "build", "docs", "run"):
+    for guard in ("secret", "settings", "screen", "windows", "build", "launch", "docs", "suite", "run"):
         if ctx.found[guard]:
             say(f"BLOCK {guard}", MESSAGES[guard], *[f" - {x}" for x in dict.fromkeys(ctx.found[guard])][:4])
     say("ALLOW")

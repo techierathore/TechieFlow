@@ -35,6 +35,7 @@ a | ALLOW | bash | echo "$HOME"
 a | ALLOW | Read | tests/verify/testsettings.json
 a | ALLOW | Edit | docs/notes.md
 # b — test settings come from the test settings file, never from the environment or the command line
+b | BLOCK | bash | CDP_URL=http://127.0.0.1:9222 npx playwright test tests/verify/desktop-head.spec.ts
 b | BLOCK | bash | TEST_PASSWORD=abc npx playwright test
 b | BLOCK | bash | export E2E_BASE_URL=http://localhost:5099
 b | BLOCK | bash | DB_CONNECTION_STRING="Host=x;Password=y" dotnet test --artifacts-path tests/.artifacts/build

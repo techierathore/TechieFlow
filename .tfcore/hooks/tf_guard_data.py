@@ -29,7 +29,7 @@ import re
 
 SECRET_NAME = re.compile(r"(?i)pass(word|wd)?\b|passwd|pwd\b|secret|token|api_?key|apikey|access_?key|private_?key|"
                          r"conn(ection)?_?str(ing)?|connectionstrings?(__|:)|database_?url|db_?url|credential|password")
-TEST_NAME = re.compile(r"(?i)^(tests?|e2e|verify|uat|it)_|_(base_?url|user(name)?|email|login)$|^base_?url$|^(app|api)_?url$")
+TEST_NAME = re.compile(r"(?i)^(tests?|e2e|verify|uat|it)_|_(base_?url|user(name)?|email|login)$|^(base|cdp)_?url$|^(app|api)_?url$")
 ENV_OK = re.compile(r"^(TF_[A-Z0-9_]*|TZ|CI|LANG|LC_[A-Z]+|PATH|HOME|TMPDIR|TMP|TEMP|DOTNET_[A-Z0-9_]+|ASPNETCORE_ENVIRONMENT|"
                     r"NODE_OPTIONS|NODE_PATH|NO_COLOR|FORCE_COLOR|DEBUG|PYTHONPATH|PYTHONDONTWRITEBYTECODE|WSLENV|DISPLAY|"
                     r"WAYLAND_DISPLAY|PWDEBUG|HEADED|HEADLESS|npm_config_[a-z_]+|PIP_[A-Z_]+|GIT_[A-Z_]+)$")
@@ -68,6 +68,23 @@ def install_script(root):
         return str(((s.get("Verify") or {}).get("InstallScript")) or "").strip().replace("\\", "/")
     except (OSError, ValueError, AttributeError):
         return ""
+
+
+def launch_rule(root):
+    """(the app needs launch arguments, the arguments) from the project's test settings: Verify:Launch:NeedsArguments and
+    Verify:Launch:Arguments, the owner's Local file over the committed one. Only those two keys are read."""
+    needs, want = False, []
+    for name in ("testsettings.json", "testsettings.Local.json"):
+        try:
+            la = (json.load(open(os.path.join(root, "tests", "verify", name), encoding="utf-8-sig")).get("Verify") or {}).get("Launch") or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        if "NeedsArguments" in la:
+            needs = str(la["NeedsArguments"]).lower() in ("true", "1", "yes")
+        if "Arguments" in la:
+            v = la["Arguments"]
+            want = [str(x) for x in v] if isinstance(v, list) else [t.strip("\"'") for t in re.findall(r"\"[^\"]*\"|'[^']*'|\S+", str(v))]
+    return needs, want
 
 
 def win_to_posix(p):
@@ -149,6 +166,22 @@ def check(ctx, head, args, words, cwd, raw_head):
                 f["windows"].append("this writes outside the project on the Windows side")
         if INSTALLER.search(raw_head) or any(INSTALLER.search(a) for a in args[:1]) and h in WIN_SHELLS:
             f["windows"].append("this runs an installer")
+    # --- launch (TrStudio TF-013, owner 1 Dec 2026) ---------------------------------------------------------------
+    # The project's own app, opened by hand with `open` or by the program inside its .app, without the launch
+    # arguments the project names: it would open on the owner's own data. Another app (Docker, Simulator) is not ours.
+    if h == "open" or ".app/Contents/MacOS/" in raw_head:
+        needs, want = launch_rule(ctx.root)
+        mine = os.path.basename(ctx.root).lower()
+        words_ = [a.strip("\"'") for a in args]
+        if h == "open":
+            cut = words_.index("--args") if "--args" in words_ else len(words_)
+            target, given = " ".join(words_[:cut]), words_[cut + 1:]
+            starts = (".app" in target or " -a " in f" {target} " or " -b " in f" {target} ") and " -R " not in f" {target} "
+        else:
+            target, given, starts = raw_head, words_, True
+        has = bool(want) and any(given[i:i + len(want)] == want for i in range(len(given)))
+        if (needs or want) and starts and mine and mine in target.lower() and not has:
+            f["launch"].append(f"`{head}` starts the app without {' '.join(want) if want else 'the launch arguments the project marks as needed'}")
     # --- build ----------------------------------------------------------------------------------------------------
     if h in ("dotnet", "dotnet.exe", "msbuild", "msbuild.exe") or (h in WIN_SHELLS and re.search(r"(?i)\bdotnet(\.exe)?\s+(build|run|test|publish|restore|pack|msbuild|watch)\b", joined)):
         sub = (args[:1] or [""])[0].lower() if h.startswith("dotnet") else "msbuild"

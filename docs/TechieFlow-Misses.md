@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | App | TechieFlow |
-| Count | 450 logged: 61 open, 386 fixed, 1 will not fix, 2 withdrawn |
+| Count | 457 logged: 61 open, 393 fixed, 1 will not fix, 2 withdrawn |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-11-30 |
+| Updated | 2026-12-01 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
@@ -75,10 +75,17 @@
 | MISS-TechieFlow-20260904-01 | 2026-09-04 by owner | not sorted | no sentence recorded (wrong-behaviour, other, why: instruction-ignored) |
 | (no id, record 55) | 2026-09-05 by owner | not sorted | The first Session 4a task table put the owner questions inside table cells and the rows were too wide to read in a terminal, against the plain-words rule. |
 
-## Fixed (386)
+## Fixed (393)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
+| MISS-TechieFlow-20261201-07 | 2026-12-01 by owner | 2026-12-01 by log-miss | the framework never said it | 1 Dec: the maintainer changed framework scripts while the first full run of every suite was still going; the verify suite's fixture links to the live scripts, so that run's verify and requirements results could not be trusted, and a test server was left listening on port 5117 until it was found two |
+| MISS-TechieFlow-20261201-06 | 2026-12-01 by owner | 2026-12-01 by log-miss | the check was too weak | 1 Dec: for two hours the run kept its working files (suite outputs, copies of the scripts with a rule switched off) in the session's temp folder outside the project: the run guard refuses the Write tool there, but a Bash command that writes through a path held in a shell variable (S=/private/tmp/…; |
+| MISS-TechieFlow-20261201-05 | 2026-12-01 by owner | 2026-12-01 by log-miss | the check was too weak | 1 Dec: the standards scan of 30 Nov counted a PowerShell line that sets a variable for the app a test starts, and Windows' own LOCALAPPDATA folder, as settings read from the environment (8 of Chatur's 71 findings, none a test could change), and the run guard let CDP_URL=… through where it refused BA |
+| MISS-TechieFlow-20261201-04 | 2026-12-01 by owner | 2026-12-01 by log-miss | the framework never said it | 1 Dec: after the launch-arguments fix of 30 Nov (TrStudio TF-013, TF-014) the owner's own library could still be driven two ways: with the owner's own copy of the app open, a Mac session by bundle id could be handed that copy, and a run could type open on the app with no arguments, the line TrStudio |
+| MISS-TechieFlow-20261201-03 | 2026-12-01 by owner | 2026-12-01 by log-miss | the check was too weak | 1 Dec, first run on the Mac mini (macOS 27.2.1): develop-end-to-end --stop left the goal runner running, because ps -E shows no environment for Apple's own programs there (bash, sleep) and stop found a run's processes only by their TF_DEVELOP_RUN mark; dev_stop failed on every run under /bin/bash. F |
+| MISS-TechieFlow-20261201-02 | 2026-12-01 by owner | 2026-12-01 by log-miss | the check was too weak | 1 Dec: the pipeline's Mac job was red since 30 Nov on la_013mb: PlistBuddy prints File Doesn't Exist, Will Create on stdout for a missing Info.plist and the Mac boot used that sentence as the app's bundle id; the case was written on Windows and never run on a Mac before it was checked in. Fixed 1 De |
+| MISS-TechieFlow-20261201-01 | 2026-12-01 by owner | 2026-12-01 by log-miss | the check was too weak | 1 Dec: the pipeline was red on both jobs since 30 Nov (run 46440509970, docs_30a and docs_30b): tf-phase.sh start dropped the outer command when the inner one started in the same second, so a document step begun in a build's first second ended by removing the build's marker and its document guard; t |
 | MISS-TechieFlow-20261130-17 | 2026-11-30 by owner | 2026-11-30 by log-miss | the app's spec | 30 Nov: a voided run cannot be recorded again with its right figures: tf-emit.sh --void-run and tf-metrics.sh name a run by cmd and started, so the corrected record carries the same pair and is voided too, and its time leaves every figure (found when the 30 Nov framework-reset record, typed files_wr |
 | MISS-TechieFlow-20261130-16 | 2026-11-30 by owner | 2026-11-30 by log-miss | said and ignored | Maintainer slip 30 Nov: while reading AstroLyfe's committed test settings to design the checks I printed its test users' e-mail addresses into the conversation; no password or key, but personal data the run did not need. From then on only key names and counts were printed |
 | MISS-TechieFlow-20261130-15 | 2026-11-30 by owner | 2026-11-30 by log-miss | said and ignored | Maintainer slip 30 Nov: with three helpers running suites at once, one helper deleted every tests/.artifacts/faults.* folder and stopped a faults run, which could have hit another helper's run; a suite left a static server on port 5117 and a test-results folder at the repository root, which failed F |

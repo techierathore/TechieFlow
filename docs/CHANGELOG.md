@@ -10,6 +10,83 @@
 
 ## Not yet tagged (after the last tag)
 
+Nothing: everything to 1 Dec 2026 is in v1.4.0 below.
+
+## v1.4.0 (since v1.3.2)
+
+v1.3.2 is the last published tag (`90014fa`, 21 Nov 2026; v1.3.1 is `15b61bb`, v1.3.0 is `96bea45`). What follows
+is in no tag yet and goes out as **v1.4.0**: besides the fixes it adds a flag and a mode (`*develop-end-to-end
+--no-git`, an existing app, every phase), settings keys (`buildCopy:`, `Verify:Launch`, `Verify:Published`,
+`Verify:InstallScript`, `Verify:Db`, `Verify:Screens:Sizes`), commands (`tf-plan-usage.sh`, `tf-long.sh`,
+`tf-screen.sh`, `tf-secret.sh`, `tf-resources.sh`, `setup-machine.sh`), the run guards of 29 and 30 Nov, a section of
+the usage guide (`Owner's test`) and an estimate method (Release Guide §1). The release notes to paste are
+`docs/TechieFlow-Release-Notes-v1.4.0.md`. Until 1 Dec 2026 this heading and the release notes said "since v1.3.1",
+and the entries of 28 Nov to 1 Dec stood under "Not yet tagged"; the owner corrected both on 1 Dec. This file has no
+section for v1.3.2 itself: which of the entries below it already carried was not read from git here, so the section
+is everything since v1.3.1 that v1.4.0 will hold, not a list of what is new to a project already on v1.3.2. The
+promise to drop `BASE_URL` and `CDP_URL` from `tf-verify-tests.sh` "at v1.5" stands; v1.4.0 keeps both.
+
+- **The release named, and the two open misses closed with guards (owner, 2026-12-01, afternoon; Mac mini).**
+  Owner's correction: the last published tag is v1.3.2, not v1.3.1; this section's heading and the release notes say
+  so, and the untagged entries were moved here. MISS-TechieFlow-20261201-06: the run guard read a word holding a
+  variable as "not known", so `S=/private/tmp/x; cp -R a $S/b; cmd > $S/out` passed where the Write tool was refused.
+  `tf_guard.py` now follows what the command itself sets (`NAME=value`, `export`, one variable built from another,
+  `for NAME in …`; a value outside the project is kept over a later one); a variable the command does not set is
+  still not known and passes. Cases `var_01a`, `var_01b`; FR-89 names it. MISS-TechieFlow-20261201-07: new
+  `tf_guard_suite.py`. A Bash command that names a suite's run.sh marks `.tfcore/.session/suite-run.json` with the
+  session's id; while such a run is alive with its working folder inside the project, a write under `.tfcore` (its
+  `.session` folder apart) is refused: the Edit and Write tools, `sed -i` and `perl -pi`, a redirect, `cp`, and a program that names a
+  `.tfcore` path and writes a file. Another session, a read and a file elsewhere pass; with no such process left the
+  mark is removed. Cases `suite_01a`, `suite_01b`. Both cases fail on the hooks of the morning. Not covered: a
+  document or a test file edited during a run (the owner's rule names scripts under `.tfcore`), and a suite started
+  from another window. The first full run of the afternoon went red in the goal suite: `suite_01`'s stand-in left a
+  `sleep 120` behind, which that suite reads as its own leftover; the stand-in now sleeps 97 seconds and is ended
+  with its child. Second run, nothing the suites read edited while it went: 14 of 14 under /bin/bash 3.2 in UTC and
+  14 of 14 in Asia/Kolkata with the browser cases on (faults 286 cases, regression 452); `npm run validate` and
+  `npm run test:install` pass. The Linux job was not run.
+
+- **The first framework run on the Mac mini: the red pipeline, the owner's own copy, the owner's test (owner,
+  2026-12-01; Mac, macOS 27.2.1). Not deployed.** Pipeline run 46440509970 (commit 4b68e35) was red on both jobs for
+  three cases, read from the run page's annotations. `docs_30a`, `docs_30b` (Linux and Mac, both zones):
+  `tf-phase.sh start` dropped the outer command when the inner one started in the same second (`"$OS" != "$NOW"`), so
+  a document step started in a build's first second ended by removing the build's marker; the test is gone from the
+  condition. `la_013mb` (Mac): `PlistBuddy` prints "File Doesn't Exist, Will Create: …" on stdout for a missing
+  Info.plist and that sentence became the bundle id; new `plist_get` in `tf-boot-launch.sh` returns nothing for a
+  missing file. Seen only on this Mac, under /bin/bash: `dev_stop` failed on every run because macOS 27 shows no
+  environment for Apple's own programs in `ps -E` (bash and sleep among them; measured), so `--stop` could not find
+  the goal runner by its TF_DEVELOP_RUN mark; `tf-develop-watch.py` `kin()` now also takes the supervisor's process
+  group and every descendant of a found process. TrStudio TF-013/TF-014, three more guards: `strayCopies()` in
+  `tf-appium.mjs` names a running copy of the app without the project's launch arguments (the owner's own), and
+  `openSession` refuses while one runs (`la_013sg`, control `la_013sh`); `mac_stray_refuse` stops the Mac boot before
+  it opens anything beside it (`la_013mf`, control `la_013mg`); the run guard refuses a typed command that starts the
+  project's own app without the arguments, `open` on its .app, by name or bundle id, or the program inside it (rule
+  `launch` in `tf_guard_data.py`, cases `launch_01a`, `launch_01b`). Chatur TF-055 was fixed on 29 Nov; new case
+  `ch_055c` proves it in the markup of TrBlazeUI's MenubarItem and MenubarShortcut. Chatur TF-058 (a second TF-055
+  in Chatur's file): the UsageGuide template's first section is `Owner's test`, optional, once per system
+  (`Owner's test (Mac)`), `own 3600`: a section with a word limit of its own, not counted in the document's budget,
+  its parts under the entry rules (cases `ug_058a`, `ug_058b`; Schemas §3.7). The schema reader moved from
+  `tf-doc-check.py` to new `tf_doc_schema.py`, so the checker stays under its size ceiling. Found while listing what
+  the projects must change: `tf-standards-scan.py` counted `$env:NAME = …` (a variable a test sets for the app it
+  starts) and Windows' own LOCALAPPDATA as settings read from the environment, 8 of Chatur's 71 findings (cases
+  `standards_01a`, `standards_01b`); `CDP_URL=… cmd` passed the guard where `BASE_URL=… cmd` was refused (one shape
+  added to guard-shapes-30.txt). New case file `tests/faults/d01-cases.sh`; `run.sh` sources `d[0-9]*-cases.sh`.
+  FR-92 and FR-95 name the new cases. Replies, with the list of what each project must change for the guards of
+  30 Nov, in `docs/Chatur-TechieFlow-Feedback.md` and `docs/TrStudio-TechieFlow-Feedback.md` (TF-012 to TF-016 and
+  TF-056 to TF-058 taken in; `replies_complete` now knows TrStudio's numbering is its own). Each new case fails with
+  its rule taken out. Cases that failed once and passed alone, all races in a fixture, none in a script: `la_013c`
+  (1 run in 13: the stand-in cmd.exe is started in the background and `stop` could end it before it wrote its line;
+  the Windows-launch cases now wait for the line, and the failure names what the boot printed) and, on the cold
+  first run, `assets_login_b` and `sv_026b` (`sleep 1` after starting a test server; the 17 such places in
+  `tests/faults` now wait until the server answers). Two misses left open that morning and closed in the afternoon (the entry above): a Bash write through a path held in a
+  shell variable passes the outside-the-project guard (this run kept its working files in the session's temp folder
+  for two hours that way), and nothing stops an edit while a suite run is still going (the first full run's verify
+  and requirements results were spoiled so, and a test server stayed on port 5117). Last run, nothing edited while
+  it went: every `tests/*/run.sh` under /bin/bash 3.2, 14 of 14 in UTC (97 browser cases skipped, as in the pipeline)
+  and 14 of 14 in Asia/Kolkata with the browser cases on (faults 282 cases, regression 452, none failed; one skipped
+  that needs /proc); `npm run validate` and `npm run test:install` pass. The Linux job was not run. No app window was opened: Appium is not
+  installed on this Mac, so the live Mac suite printed SKIP; the browser cases ran headless from a Playwright found
+  in the npm cache.
+
 - **The three half-rules closed, and a void that names only what came before it (owner, 2026-11-30, second pass;
   Windows). Not deployed.** (j) `tf-phase.sh start` records the test server's databases (`tf-resources.sh snapshot`);
   the closing check names a database new since then under any name, never dropping it (`forget db` once dropped by
@@ -152,13 +229,6 @@
   `plan_usage`, in both time zones. Usage guide section "Plan usage". `scripts/measure-projects.py` counts
   `tf-text-fit.mjs` as a screen-side script. Comments in `tf-verify-screens.mjs`, `tf-menus.mjs` and
   `tf-mockup-parity.mjs` were shortened by as much as the code added.
-
-## v1.4.0 (since v1.3.1)
-
-v1.3.1 is the tag at `15b61bb` (v1.3.0 is `96bea45`). What follows is in no tag yet and goes out as **v1.4.0**,
-not v1.3.2: besides the fixes it adds a flag and a mode (`*develop-end-to-end --no-git`, an existing app, every
-phase), a settings key (`buildCopy:`) and an estimate method, nothing removed (Release Guide §1). The release notes
-to paste are `docs/TechieFlow-Release-Notes-v1.4.0.md`.
 
 - **Three Chatur faults, one AstroLyfe fault and a test case (2026-11-21, later; Windows). Deployed nowhere.**
   Chatur TF-049 (`tf-menus.mjs`, MISS-TechieFlow-20261121-04): a tickable menu item that changed nothing the walk

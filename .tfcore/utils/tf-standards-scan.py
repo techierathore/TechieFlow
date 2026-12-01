@@ -10,7 +10,9 @@ and AddEnvironmentVariables (C#), os.environ / os.getenv (Python), $env:X (Power
 are read from tests/verify/testsettings.json with the owner's testsettings.Local.json over it (the stack's own
 appsettings-style reader in C#; a small reader in TypeScript, as AstroLyfe's tests/verify/_settings.ts does).
 Not settings, and so allowed: the framework's own hand-over to a seed or a test run that has no settings key (TF_*, and
-APPIUM_URL for a Mac head), and what a shell or runner itself sets (CI, PATH, HOME, TMPDIR, TEMP, TMP, TZ, PWD). BASE_URL and
+APPIUM_URL for a Mac head), what a shell or runner itself sets (CI, PATH, HOME, TMPDIR, TEMP, TMP, TZ, PWD, and Windows'
+own folders: USERPROFILE, LOCALAPPDATA, APPDATA, PROGRAMDATA, PROGRAMFILES), and a PowerShell line that gives a variable
+a value for the program the test starts (`$env:NAME = …` sets, it does not read). BASE_URL and
 CDP_URL are not allowed: tf-verify-tests.sh writes the same address into the settings file as Verify:BaseUrl and
 Verify:CdpUrl (tf-verify-settings.py) and sets the two variables only until v1.5.
 Exit 0 every rule holds, 1 a rule fails (each problem printed), 2 no such folder. Prints no value. Standard library only.
@@ -21,7 +23,7 @@ import sys
 
 SKIP = {"node_modules", "bin", "obj", ".artifacts", ".git", ".tfcore", ".claude", ".opencode", "dist", "build", ".verify", "playwright-report", "test-results"}
 CODE = (".ts", ".tsx", ".js", ".mjs", ".cjs", ".cs", ".py", ".ps1", ".java", ".kt")
-ALLOWED = re.compile(r"^(TF_[A-Z0-9_]*|APPIUM_URL|CI|PATH|HOME|TMPDIR|TEMP|TMP|TZ|PWD|USERPROFILE)$")
+ALLOWED = re.compile(r"^(TF_[A-Z0-9_]*|APPIUM_URL|CI|PATH|HOME|TMPDIR|TEMP|TMP|TZ|PWD|USERPROFILE|LOCALAPPDATA|APPDATA|PROGRAMDATA|PROGRAMFILES)$")
 READS = [
     re.compile(r"process\.env\.([A-Za-z_][A-Za-z0-9_]*)"),
     re.compile(r"process\.env\[\s*['\"`]([^'\"`]+)['\"`]\s*\]"),
@@ -70,6 +72,10 @@ def main(argv):
                     for m in rx.finditer(line):
                         name = next((g for g in m.groups() if g), "") if m.groups() else ""
                         if name and ALLOWED.match(name):
+                            continue
+                        # `$env:NAME = …` gives a value to the program the test starts (the app's own test-data
+                        # switch); it reads nothing. Chatur's installed-app tests were failed for it (1 Dec 2026).
+                        if rx.pattern.startswith(r"\$env:") and re.match(r"\s*=(?!=)", line[m.end():]):
                             continue
                         problems.append(f"        {rel}:{no} reads {name or 'the environment'} from the environment")
     print(("PASS" if not problems else "FAIL") + f"  test code reads its settings from the test settings file, never from the environment ({files} test files read)")
