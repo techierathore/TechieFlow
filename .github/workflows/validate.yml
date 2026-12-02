@@ -5,7 +5,7 @@
 #   npm run test:install   the installer against the three shell scripts in a temporary folder
 # The second job runs them on a stock Mac: Apple's bash 3.2 at /bin/bash and the BSD tools,
 # with Homebrew taken off PATH, plus every tests/*/run.sh under /bin/bash. Both jobs run every
-# tests/*/run.sh twice, in UTC and in Asia/Kolkata (UTC+5:30). tests/install-scripts runs the three
+# tests/*/run.sh in Asia/Kolkata (UTC+5:30), and again in UTC all but the three that read no clock (2 Dec 2026). tests/install-scripts runs the three
 # install scripts and setup-machine.sh the way an owner types them, from zsh, sh and bash.
 name: Validate
 
@@ -43,16 +43,20 @@ jobs:
       - name: Test the installer against the shell scripts
         run: npm run test:install
 
-      # Every suite twice: in UTC, the runner's own zone, and in Asia/Kolkata (UTC+5:30), where
+      # In UTC, the runner's own zone (all but the suites that read no clock), and in Asia/Kolkata (UTC+5:30), where
       # an owner's Mac found a case that UTC hides. A script that mixes local and UTC time fails
       # the second run only.
-      - name: Every tests/*/run.sh (TZ=UTC)
+      - name: Every tests/*/run.sh that reads the clock, again (TZ=UTC)
         if: always()
         env:
           TZ: UTC
         run: |
           failed=""
+          # run once, in Asia/Kolkata only: these read no clock of their own (requirements runs the other suites
+          # again inside itself). tests/faults case zone_once fails when a suite listed here names a clock-reading script.
+          once=" install-scripts mirror requirements "
           for suite in tests/*/run.sh; do
+            case "$once" in *" $(basename "$(dirname "$suite")") "*) echo "SKIP $suite (runs once, in Asia/Kolkata)"; continue ;; esac
             echo "::group::$suite"
             rc=0; bash "$suite" > "$RUNNER_TEMP/suite.out" 2>&1 || rc=$?; cat "$RUNNER_TEMP/suite.out"
             if [ "$rc" -eq 0 ]; then echo "PASS $suite"; else echo "FAIL $suite (exit $rc)"; failed="$failed $suite"
@@ -155,13 +159,17 @@ jobs:
         if: always()
         run: /bin/bash tests/portability/run.sh
 
-      - name: Every tests/*/run.sh under /bin/bash (TZ=UTC)
+      - name: Every tests/*/run.sh that reads the clock, again, under /bin/bash (TZ=UTC)
         if: always()
         env:
           TZ: UTC
         run: |
           failed=""
+          # run once, in Asia/Kolkata only: these read no clock of their own (requirements runs the other suites
+          # again inside itself). tests/faults case zone_once fails when a suite listed here names a clock-reading script.
+          once=" install-scripts mirror requirements "
           for suite in tests/*/run.sh; do
+            case "$once" in *" $(basename "$(dirname "$suite")") "*) echo "SKIP $suite (runs once, in Asia/Kolkata)"; continue ;; esac
             echo "::group::$suite"
             rc=0; /bin/bash "$suite" > "$RUNNER_TEMP/suite.out" 2>&1 || rc=$?; cat "$RUNNER_TEMP/suite.out"
             if [ "$rc" -eq 0 ]; then echo "PASS $suite"; else echo "FAIL $suite (exit $rc)"; failed="$failed $suite"

@@ -25,8 +25,8 @@
 #   .tfcore/utils/tf-verify-verdict.py  .tfcore/utils/tf-status-facts.py
 #   .tfcore/utils/tf-render-html.py     .tfcore/utils/tf-checklist-edit.py
 #   .tfcore/utils/tf-brd-status.py      .tfcore/hooks/guard-verify.sh   .tfcore/utils/tf-develop-watch.py
-# A new script that reads the local clock is added to this list. CI (validate.yml) still runs every
-# tests/*/run.sh in UTC and in Asia/Kolkata. The portability check (tests/portability) and the
+# A new script that reads the local clock is added to this list. CI (validate.yml) runs every
+# tests/*/run.sh in Asia/Kolkata, and in UTC all but three. The portability check (tests/portability) and the
 # install-route comparison (npm run test:install) also run after every fix (owner, 2026-11-11;
 # docs/TechieFlow-Release-Guide.md).
 #

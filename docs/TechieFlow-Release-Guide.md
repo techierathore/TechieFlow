@@ -135,7 +135,7 @@ Commit the changes as usual and push to `main`. Every push runs the **Validate**
 | Package contents | `npm pack --dry-run` works, ships every file the shell scripts deploy, and ships no local-only file. |
 | Installer test | The installer and the three shell scripts produce identical folders, for brownfield, greenfield and update. |
 
-The Validate workflow does more than the release does. It runs as two jobs, one on Linux and one on a stock Mac (Apple's bash 3.2 at `/bin/bash` and the BSD tools, with Homebrew taken off the path). Each job runs `npm run validate`, `npm run test:install` and then every `tests/*/run.sh` twice, once with the time zone set to UTC and once to Asia/Kolkata, so a script that mixes local and UTC time fails. The Mac job also runs the portability check on its own. All of it must be green.
+The Validate workflow does more than the release does. It runs as two jobs, one on Linux and one on a stock Mac (Apple's bash 3.2 at `/bin/bash` and the BSD tools, with Homebrew taken off the path). Each job runs `npm run validate`, `npm run test:install` and then every `tests/*/run.sh` with the time zone set to Asia/Kolkata, and again in UTC all but the three that read no clock (`install-scripts`, `mirror`, `requirements`), so a script that mixes local and UTC time fails. The Mac job also runs the portability check on its own. All of it must be green.
 
 Run these two before a release, and after every fix as well (owner, 2026-11-11: main went red on 10 Nov because a fix skipped them). One checks the shell scripts against a stock Mac, the other compares the two install routes.
 

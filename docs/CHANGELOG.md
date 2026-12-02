@@ -18,6 +18,16 @@ This file has no section for v1.3.2 itself: which of the entries below it alread
 here, so the section is everything since v1.3.1 that is in the repository now. Until then `BASE_URL` and `CDP_URL`
 are still set for a test run; they go in a later release.
 
+- **The pipeline's second time zone only where a clock is read (owner, 2026-12-02; Mac mini).** Validate ran all
+  fourteen suites in UTC and again in Asia/Kolkata. The second zone guards one fault, a script that mixes local and
+  UTC time. Both jobs now run every suite in Asia/Kolkata, and in UTC all but `install-scripts`, `mirror` (no clock)
+  and `requirements` (it runs the other suites again inside itself, about 8 of a pass's 18 minutes here). Measured
+  first: eleven of the fourteen suites name a clock-reading script, so the saving is about a quarter of the suite
+  time, not the half the maintainer had told the owner. New case `zone_once` (`tests/faults/d02-cases.sh`): the
+  Asia/Kolkata pass leaves nothing out, the two jobs' lists are the same, and a suite left out of the UTC pass names
+  no script from the clock-readers list at the top of `tests/regression/run.sh`; control: a list with `goal` in it
+  is refused. Fails on the workflow of 1 Dec. Release Guide §3 says the same.
+
 - **The pipeline's Node.js warning, and no version number written ahead (owner, 2026-12-01, evening; Mac mini).**
   Run 46664966330 (commit 82f8c7b) was red with no failing case: the Linux job passed, and GitHub never gave the Mac
   job a machine ("The job was not acquired by Runner of type hosted", "Internal server error"). Both workflows now
