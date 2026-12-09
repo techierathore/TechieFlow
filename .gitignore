@@ -30,3 +30,6 @@ tmpclaude-*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# the real-app check: settings of projects that are not public stay on this machine (owner, 7 Dec 2026)
+scripts/real-app/private/

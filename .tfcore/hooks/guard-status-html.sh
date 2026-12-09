@@ -4,6 +4,8 @@
 # The gate (_status-update-gate.md) is six steps an agent can forget. This hook
 # checks the RESULT of each step, so a forgotten step cannot end the turn. It
 # prints one line per outstanding item, each naming the one command to run.
+#   0b. a command that drew or changed mockups fails tf-mockup-check.sh, leaves a point
+#       of the owner's review unrecorded, or a finding's question unanswered (tf-mockup-gate.py)
 #
 #   1. PROJECT-STATUS.html missing or older than PROJECT-STATUS.md
 #        -> bash .tfcore/utils/tf-render-html.sh PROJECT-STATUS.md
@@ -36,6 +38,16 @@ RES="$(cd "$(dirname "${BASH_SOURCE[0]}")/../utils" 2>/dev/null && pwd)/tf-resou
 if [[ -f "$RES" ]] && { [[ -s "$P/tests/.artifacts/resources.jsonl" || -s "$P/tests/.artifacts/outside-writes.json" ]] || grep -qs '"Engine"' "$P"/tests/verify/testsettings*.json; }; then
   TF_HOOK_INPUT="$INPUT" bash "$RES" --root "$P" stop-gate || exit 2
 fi
+# 0b. A command that drew or changed mockups ends on a clean mockup check, every owner's finding recorded and
+# every question no code can check answered per screen (owner, 4 Dec 2026). The rules: tf-mockup-gate.py.
+GATE="$(dirname "$RES")/tf-mockup-gate.py"
+[[ -f "$GATE" ]] && { TF_HOOK_INPUT="$INPUT" python3 "$GATE" --root "$P" || exit 2; }
+# 0c. A run stopped by an open feedback entry names it in its first line, whatever its Blocks mark (owner, 4-5 Dec 2026).
+FBG="$(dirname "$RES")/tf-feedback-gate.py"
+[[ -f "$FBG" ]] && { TF_HOOK_INPUT="$INPUT" python3 "$FBG" --root "$P" || exit 2; }
+# 0d. In the TechieFlow repository only (the one holding scripts/tf-upstream-feedback.py): no run here ends while an
+# entry a project filed against the framework is open and unanswered (owner, 4 Dec 2026).
+[[ -f "$P/scripts/tf-upstream-feedback.py" ]] && { TF_HOOK_INPUT="$INPUT" python3 "$P/scripts/tf-upstream-feedback.py" --stop-gate || exit 2; }
 
 TF_HOOK_INPUT="$INPUT" TF_PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}" python3 - <<'PY'
 import datetime

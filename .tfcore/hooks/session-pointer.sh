@@ -55,9 +55,17 @@ PY
 # SessionStart hook CLAUDE_ENV_FILE for this; OpenCode gets the same from .opencode/plugin/techieflow.js.
 P="${CLAUDE_PROJECT_DIR:-}"
 if [[ -n "${CLAUDE_ENV_FILE:-}" && -n "$P" && -f "$P/.tfcore/utils/tf-run-env.sh" ]]; then
-  [[ "${TF_OWNER_SCREEN:-0}" == "1" ]] && TF_PROJECT_DIR="$P" bash "$P/.tfcore/utils/tf-screen.sh" on >/dev/null 2>&1
+  # the owner's `tf-screen.sh off` stands over the variable (owner, 5 Dec 2026); tf-goal.sh --owner-screen is the owner's word
+  # for that run (TF_OWNER_SCREEN_FORCE=1) and turns it on over an earlier off
+  [[ "${TF_OWNER_SCREEN:-0}" == "1" && ( ! -f "$P/.tfcore/.session/owner-screen.off" || "${TF_OWNER_SCREEN_FORCE:-0}" == "1" ) ]] \
+    && TF_PROJECT_DIR="$P" bash "$P/.tfcore/utils/tf-screen.sh" on >/dev/null 2>&1
   bash "$P/.tfcore/utils/tf-run-env.sh" "$P" >> "$CLAUDE_ENV_FILE" 2>/dev/null
   TF_PROJECT_DIR="$P" bash "$P/.tfcore/utils/tf-screen.sh" status >/dev/null 2>&1 \
     && echo "TechieFlow: the owner is using this screen (tf-screen.sh is ON): no browser window, app window, desktop driver or screenshot of the screen; checks that need one are skipped and listed."
+fi
+# In the TechieFlow repository only: the entries the projects filed and this repository has not answered, listed at
+# the start of every session (owner, 4 Dec 2026; scripts/tf-upstream-feedback.py).
+if [[ -n "$P" && -f "$P/scripts/tf-upstream-feedback.py" ]] && grep -q '"hook_event_name" *: *"SessionStart"' <<<"$INPUT"; then
+  python3 "$P/scripts/tf-upstream-feedback.py" --session-start 2>/dev/null
 fi
 exit 0

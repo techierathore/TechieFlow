@@ -32,12 +32,17 @@ VARS=("TMPDIR=$LT" "TMP=$T" "TEMP=$T" "npm_config_cache=$T/npm-cache" "PIP_CACHE
 [[ -n "${WSLV:-}" ]] && VARS+=("WSLENV=$WSLV")
 SCREEN=0
 bash "$(dirname "${BASH_SOURCE[0]}")/tf-screen.sh" status >/dev/null 2>&1 && SCREEN=1
-if [[ $SCREEN -eq 1 ]]; then
+if [[ $SCREEN -eq 0 ]]; then
+  VARS+=("TF_OWNER_SCREEN=0")   # off by tf-screen.sh off: the session's commands do not inherit a 1 from its start
+else
   VARS+=("TF_OWNER_SCREEN=1")
   [[ "$(uname -s)" == Linux ]] && VARS+=("DISPLAY=" "WAYLAND_DISPLAY=")
 fi
 LINES=""
 for v in "${VARS[@]}"; do LINES+="export ${v%%=*}=$(printf '%q' "${v#*=}")"$'\n'; done
+# every later command makes the folder again before it runs: a sweep or a clean-up that removed it broke each build
+# after it ("Failed to create a temporary folder", TrBlazeUI TF-007)
+LINES+="mkdir -p $(printf '%q' "$T") 2>/dev/null"$'\n'
 printf '%s' "$LINES" > "$ROOT/.tfcore/.session/run-env.sh" 2>/dev/null
 if [[ $JSON -eq 1 ]]; then
   python3 -c 'import json,sys; print(json.dumps(dict(a.split("=", 1) for a in sys.argv[1:])))' "${VARS[@]}"

@@ -4,7 +4,7 @@
 |---|---|
 | App | Sevak |
 | Upstream | TechieFlow |
-| Updated | 2026-11-28 (TF-046 and TF-061 fixed upstream, in this project's `.tfcore/` from the framework update of 2026-11-29) · 2026-11-27 (handoff: entries sorted by severity; TF-020 merged into TF-024; missing fields filled on TF-017 to TF-020, TF-033 to TF-038 and TF-044) · 2026-11-22 (triage-and-fix: TF-046 filed) · 2026-11-12, evening (TF-031 and TF-032 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-12 (TF-026 to TF-030 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-11, evening (triage-and-fix: TF-025 re-checked and closed; TF-027 to TF-030 filed) · 2026-11-11, second run (TF-026 filed) · 2026-11-11 (triage-and-fix: TF-018 to TF-020, TF-023 and TF-024 re-checked and closed; TF-025 filed) · 2026-11-10, second run (TF-017, TF-018, TF-019 and TF-022 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-10 (TF-020, TF-021, TF-023 and TF-024 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-09 evening (TF-021 to TF-023 added in the phase 4 build: scope `all` runs every phase's specs on one boot; the boot script's head count) · 2026-11-09 (TF-018 to TF-020 added in phase 4 fix cycle 1; TF-018 blocks) · 2026-11-05 (TF-015 and TF-016 fixed upstream, ship in TechieFlow v1.3.0) |
+| Updated | 2026-12-05 (TF-062 answered as fixed upstream on 2026-11-30; TF-063 fixed upstream; in this project's `.tfcore/` from the framework update of the same day) · 2026-11-28 (TF-046 and TF-061 fixed upstream, in this project's `.tfcore/` from the framework update of 2026-11-29) · 2026-11-27 (handoff: entries sorted by severity; TF-020 merged into TF-024; missing fields filled on TF-017 to TF-020, TF-033 to TF-038 and TF-044) · 2026-11-22 (triage-and-fix: TF-046 filed) · 2026-11-12, evening (TF-031 and TF-032 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-12 (TF-026 to TF-030 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-11, evening (triage-and-fix: TF-025 re-checked and closed; TF-027 to TF-030 filed) · 2026-11-11, second run (TF-026 filed) · 2026-11-11 (triage-and-fix: TF-018 to TF-020, TF-023 and TF-024 re-checked and closed; TF-025 filed) · 2026-11-10, second run (TF-017, TF-018, TF-019 and TF-022 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-10 (TF-020, TF-021, TF-023 and TF-024 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-09 evening (TF-021 to TF-023 added in the phase 4 build: scope `all` runs every phase's specs on one boot; the boot script's head count) · 2026-11-09 (TF-018 to TF-020 added in phase 4 fix cycle 1; TF-018 blocks) · 2026-11-05 (TF-015 and TF-016 fixed upstream, ship in TechieFlow v1.3.0) |
 
 ## Summary
 
@@ -763,6 +763,15 @@ Nothing is blocked. TF-040 to TF-044 were re-checked on the Sevak app from a sep
 
 - **Reply (TechieFlow team, 2026-11-28):** Fixed upstream with a new script, `tf-long.sh`. `bash .tfcore/utils/tf-long.sh start unit -- bash .tfcore/utils/tf-build.sh test` starts the suite in a session of its own, so the end of one ten-minute call does not end it. `bash .tfcore/utils/tf-long.sh wait unit` then waits in the foreground for up to nine minutes. It prints `RUNNING` (exit 3) while the suite goes on, so it is called again, and at the end `DONE unit exit 0 after 23m 10s` with the build's own PASS or FAIL line and its exit code. The build guard still refuses a backgrounded build or test, and its message now names `tf-long.sh`. `_yolo-mode.md` says to call `wait` again on every RUNNING and never end a turn on RUNNING. I chose this over `--shards N` because it needs no way to split a suite, and that differs by stack [Likely the better fit; shards remain possible later]. **Proved** by case `sv_061`: a made-up suite reads RUNNING, then DONE with its PASS line and exit 0; a failing one keeps exit 1 and its FAIL line; the guard lets `tf-long.sh start` through in YOLO and still refuses a backgrounded `tf-build.sh test`. The TechieFlow team ran its own two-zone suites through it on 28 Nov. **Check it here:** the next full unit suite runs as one `tf-long.sh` run instead of two halves.
 
+## Resolution status (TechieFlow team, 2026-12-05)
+
+TF-062 and TF-063 are answered, each with a case; the reply is under each entry above. In Sevak's `.tfcore/` from the framework update of the same day. The entries are in Sevak's own file, with the reply under each.
+
+| ID | Fix | Case | Check it here |
+|---|---|---|---|
+| TF-062 | The size goes through Playwright first and the ratio after; the page's own width, height and ratio are read back, and a size the page did not take is "not applied" and measured at no screen. | `sv_062` | `tf-verify-screens.sh … --sizes "950x546@1.5"`: screens.json's `applied` and the screenshot agree |
+| TF-063 | The sweep keeps a folder holding `.tf-keep`, and every path listed under `artifactKeep:` in `.tfcore/core-config.yaml`. | `sv_063` | `touch tests/.artifacts/models/.tf-keep`; the model is there after the next session start |
+
 ## Resolution status (TechieFlow team, 2026-11-28)
 
 From `/mnt/c/1MyCode/Sevak/docs/Sevak-TechieFlow-Feedback.md`, read on 2026-11-28 (read only).
@@ -981,3 +990,14 @@ All three fixes ship in **TechieFlow v1.2.1**, the next release after v1.2.0. Th
 | ID | Fix | Check it here |
 |---|---|---|
 | TF-001 | Fixed upstream. In `tf-day1-files.sh`, `--size`, `--kind` and `--phase` now set only `appSize`, `appKind` and `appPhase`, plus `docs/<App>-Phases.md` for Large. AGENTS.md, CLAUDE.md, `.editorconfig` and the document list are written only with `--prefix` (day-1 stage 2). Even then, the document list only gains missing entries and keeps every entry already there. Run with no flag, the script refuses rather than rewriting everything. | Copy `.tfcore/core-config.yaml`, then run `bash .tfcore/utils/tf-day1-files.sh Sevak --size L --kind app`. The output names only `appSize L, appKind app` (and the Phases file, which is left as is because it exists). AGENTS.md and CLAUDE.md are unchanged, nothing new is in `docs/OldDocs/`, and the config differs from the copy in `appSize` only. |
+
+### Mockup check, first run on your mockups (TechieFlow team, 2026-12-04)
+
+The framework now has a mockup check, `bash .tfcore/utils/tf-mockup-check.sh --app Sevak`, which `*mockups` and `*amend-docs` must pass before they end (the owner's two reviews of AstroLyfe's mockups, 4 Dec 2026). It was run read-only on this project's mockups and source on 4 Dec; nothing here was changed. Wrong flags it gave were faults in the check and are fixed there. These are the ones that hold. Nothing blocks you until your next `*mockups` or `*amend-docs`, which will have to clear them: fix the mockup, or write a deliberate difference in the UI design's "Left out, and why" or "Mockup rules" table (template `app-uidesign-tmpl.md`).
+
+130 findings, by kind:
+
+| What the check found | Count | Where | What to do |
+|---|---|---|---|
+| A sentence beside a page title | 23 | admin-events, agents, assistant, automations, backup, browser-settings, content, data-storage, documents, email, family, ideas, import, inbox, memory, places, plan, review, routines, senders, tasks, token-usage, tools | the header keeps the title and the screen's buttons; a date or a count may stay when marked `data-tf-value` |
+| A requirement number in brackets on a screen, "(BRD-292)" | 107 | the shared pane on 34 screens, and 73 lines more across agents, automations, backup, browser, browser-settings, connectors and others | take the numbers off the screens; they belong in the UI design |

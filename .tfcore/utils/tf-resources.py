@@ -12,9 +12,9 @@ made and removed when the run ends (owner, 30 Nov 2026, rule j). Run through tf-
     tf-resources.sh snapshot            the test server's databases as a run starts (tf-phase.sh start), so the closing
                                         check names a database a test made under any name, recorded or not
 
-WHY. AstroLyfe's run of 29 Nov left four databases in the owner's PostgreSQL (two AstroLyfeVerify…, two
-AstroLyfeTest…); TechieBlog left fxd_techieblog (since 27 Oct) and Lekhak TkStoriesTestDb (since 3 Nov, named as a
-fixed database in its tests). Each test cleaned up after itself only when it ended well.
+WHY. AstroLyfe's run of 29 Nov left four databases in the owner's PostgreSQL (two verify and two test
+databases); TechieBlog left fxd_techieblog (since 27 Oct) and Lekhak a fixed test database (since 3 Nov, named
+in its tests). Each test cleaned up after itself only when it ended well.
 
 THE LEDGER is tests/.artifacts/resources.jsonl, one JSON object per line, appended to; test code in any language
 may append its own line, the same shape this script writes:
@@ -300,6 +300,9 @@ def left_lines(proj):
                                f"the framework does not make: a test made it; drop it by hand, then tf-resources.sh forget db {d}")
     # what the app under test wrote outside the project while the framework ran it (tf-profile-watch.py, rule c)
     for w in outside_writes(proj.root):
+        if w.get("why"):   # a setting of the installed copy the run changed and could not put back (tf-profile-watch.py)
+            out.append(f"outside {w.get('path')} — {w['why']}, then tf-resources.sh forget outside \"{w.get('path')}\"")
+            continue
         out.append(f"outside {w.get('path')} — the app under test wrote {w.get('files')} file(s) there ({w.get('found', '?')}); "
                    f"its test profile belongs inside the project (Verify:Launch:Arguments). Once it is moved: "
                    f"tf-resources.sh forget outside \"{w.get('path')}\"")

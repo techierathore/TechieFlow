@@ -276,13 +276,23 @@ export const laterReached = async (mockPage, appPage) => {
     const seen = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
     const t = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim();
     const by = (id) => document.querySelector(`[data-testid="${CSS.escape(id)}"]`);
-    return bs.map((b) => (b.ids.length ? b.ids.some((id) => seen(by(id)))
+    return bs.map((b) => (b.ids.length ? b.ids.some((id) => seen(by(id))) && { gone: b.ids.filter((id) => !seen(by(id))) }
       : !!b.text && !!b.anchor && [...(by(b.anchor)?.querySelectorAll(b.tag) || [])].some((x) => seen(x) && t(x) === b.text)));
   }, boxes).catch(() => boxes.map(() => false));
   if (!drawn.some(Boolean)) return 0;
   return mockPage.evaluate((d) => {
     let n = 0;
-    [...document.querySelectorAll('[data-tf-later]')].forEach((el, i) => { if (d[i]) { el.removeAttribute('data-tf-state'); el.removeAttribute('data-tf-later'); n++; } });
+    [...document.querySelectorAll('[data-tf-later]')].forEach((el, i) => {
+      if (!d[i]) return;
+      el.removeAttribute('data-tf-state'); el.removeAttribute('data-tf-later'); n++;
+      // project A TF-079: the app draws the box, not yet every control the later phase puts in it (a toolbar group
+      // one button short). An anchored control inside that the app does not draw stays another state, with its
+      // icons and badges, so the boxes around it are not counted one short.
+      const gone = new Set(d[i].gone || []), isGone = (x) => gone.has(x.getAttribute('data-testid'));
+      for (const x of el.querySelectorAll('[data-testid]')) {
+        if (isGone(x) && !x.hasAttribute('data-tf-state') && [...x.querySelectorAll('[data-testid]')].every(isGone)) x.setAttribute('data-tf-state', `phase-${el.getAttribute('data-tf-phase')}`);
+      }
+    });
     return n;
   }, drawn).catch(() => 0);
 };
@@ -377,8 +387,11 @@ export async function stateOnlyOf(b, mockup, anchors, PHASE, ATTR) {
       const p = await ctx.newPage();
       await p.goto(pathToFileURL(mockup).href, { waitUntil: 'load', timeout: 15000 });
       await markLaterPhase(p, PHASE);   // a later phase's control is another state until its phase
+      // project A TF-076: a tab panel the mockup draws closed (role="tabpanel", or class tabpanel, tab-panel or
+      // tab-pane, not displayed) is another state too: the app draws a tab's controls once that tab is opened.
       return await p.evaluate(({ anchors, attr }) => anchors.filter((id) => {
-        const el = document.querySelector(`[${attr}="${CSS.escape(id)}"]`);
+        const el = document.querySelector(`[${attr}="${CSS.escape(id)}"]`), TAB = '[role="tabpanel"],.tabpanel,.tab-panel,.tab-pane';
+        for (let t = el && el.closest(TAB); t; t = t.parentElement && t.parentElement.closest(TAB)) if (t.hidden || getComputedStyle(t).display === 'none') return true;
         return !!el && !!el.closest('[data-tf-state],[data-state-testid],[data-tf-sample]');
       }), { anchors, attr: ATTR });
     } catch (e) { /* fall through to the mark on the control itself */ } finally { if (ctx) await ctx.close().catch(() => {}); }

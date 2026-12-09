@@ -205,8 +205,8 @@ for s in json.load(open('$d/s.json'))['screens']:
     || bad ch_051b "the stuck sheet was measured or not named: $(tr '\n' '|' <<<"$out")"
 }
 
-# --- AstroLyfe TF-065: a light-only app was graded in dark mode once its UI library shipped .dark colours ----------
-# AstroLyfe sets <meta name="color-scheme" content="light"> and :root{color-scheme:light} and never uses the class
+# --- project A TF-065: a light-only app was graded in dark mode once its UI library shipped .dark colours ----------
+# project A sets <meta name="color-scheme" content="light"> and :root{color-scheme:light} and never uses the class
 # `dark`; TrBlazeUI 2.2.6 defines its colours again under :where(.dark). The dark pass adds the class `dark`, the
 # library's colours turn on under the app's white header, and every screen failed in dark mode. A page that still says
 # color-scheme light only (meta, <html>, <body>) once dark is put on has no dark theme: it is left light, read as "no
@@ -216,14 +216,14 @@ _tf065_page() {   # <meta content or ''> <dark color-scheme or ''>
   local meta='' cs=''
   [[ -n "$1" ]] && meta="<meta name=\"color-scheme\" content=\"$1\">"
   [[ -n "$2" ]] && cs="color-scheme:$2;"
-  printf '<!doctype html><html><head><meta charset="utf-8">%s<style>:root{color-scheme:light;--bg:#fff;--fg:#111;--card:#fff}html.dark{%s--bg:#0b0b10;--fg:#eee;--card:#16161d}body{margin:0;font:14px system-ui;background:var(--bg);color:var(--fg)}header{background:#fff;color:#111;padding:12px}.card{background:var(--card);color:var(--fg);margin:16px;padding:24px;min-height:300px}</style></head><body><header data-testid="top">AstroLyfe</header><main class="card"><h1 data-testid="title">Testing run</h1><button data-testid="go">Run</button></main></body></html>\n' "$meta" "$cs"
+  printf '<!doctype html><html><head><meta charset="utf-8">%s<style>:root{color-scheme:light;--bg:#fff;--fg:#111;--card:#fff}html.dark{%s--bg:#0b0b10;--fg:#eee;--card:#16161d}body{margin:0;font:14px system-ui;background:var(--bg);color:var(--fg)}header{background:#fff;color:#111;padding:12px}.card{background:var(--card);color:var(--fg);margin:16px;padding:24px;min-height:300px}</style></head><body><header data-testid="top">Orchardly</header><main class="card"><h1 data-testid="title">Testing run</h1><button data-testid="go">Run</button></main></body></html>\n' "$meta" "$cs"
 }
 as_065() {
   [[ -n "$(_pw_dir)" ]] || { printf 'skipped: as_065 — needs playwright\n'; return; }
   local d="$SCRATCH/as065" port srv out s
   rm -rf "$d"; mkdir -p "$d/docs/mockups" "$d/site/lightonly" "$d/site/realdark" "$d/site/both"
   _tf065_page light '' > "$d/site/lightonly/index.html"; _tf065_page '' dark > "$d/site/realdark/index.html"; _tf065_page 'light dark' '' > "$d/site/both/index.html"
-  for s in lightonly realdark both; do printf '<!doctype html><html><body><header data-testid="top">AstroLyfe</header><h1 data-testid="title">Testing run</h1><button data-testid="go">Run</button></body></html>\n' > "$d/docs/mockups/$s.html"; done
+  for s in lightonly realdark both; do printf '<!doctype html><html><body><header data-testid="top">Orchardly</header><h1 data-testid="title">Testing run</h1><button data-testid="go">Run</button></body></html>\n' > "$d/docs/mockups/$s.html"; done
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"; cp "$UTILS"/tf-*.mjs "$d/"
   port="$(_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!

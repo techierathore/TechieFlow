@@ -1,7 +1,7 @@
 // tf-seed-settle.mjs — on an attached desktop head (--cdp), wait for the page to stop moving after a seed
 // (AstroLyfe TF-066, 2026-11-30). Imported by tf-verify-screens.mjs; not run on its own.
 //
-// WHY. A seed that signs in through the app's one page (AstroLyfe's Reading desk) moves that page while the screen
+// WHY. A seed that signs in through the app's one page (one of AstroLyfe's screens) moves that page while the screen
 // check is attached to it: a sign-in page, then the app's own redirects to Home, some of them after the seed has
 // ended. The check ran the seed with spawnSync, so it read none of the page's events while the seed ran, then
 // opened the next screen while the page was still moving: "could not open /Reading/15: page.evaluate: Execution

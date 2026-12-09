@@ -1,9 +1,9 @@
 # tests/faults/n30-guard-cases.sh — sourced by tests/faults/run.sh. The owner's data rules of 30 Nov 2026, as refusals.
 # Each rule was broken by a run in the three days before while it stood as a sentence in a paste or an agent file:
-# AstroLyfe printed key prefixes, read the owner's user-secrets file and caught a password in a screenshot; settings were
+# project A printed key prefixes, read the owner's user-secrets file and caught a password in a screenshot; settings were
 # handed to tests as environment variables; powershell.exe installed into %LOCALAPPDATA%\Programs and the Start menu and
-# wrote to Credential Manager, unseen by the guard; Sevak and AstroLyfe built into the repository's bin and obj while the
-# owner's app held them; and the guard refused harmless reads (AstroLyfe TF-068), so agents went round it. Every BLOCK in
+# wrote to Credential Manager, unseen by the guard; Sevak and project A built into the repository's bin and obj while the
+# owner's app held them; and the guard refused harmless reads (project A TF-068), so agents went round it. Every BLOCK in
 # guard-shapes-30.txt is let through by the hooks of 29 Nov, and every ALLOW of rule g is refused by them; the ALLOW lines
 # of the other rules are the control: honest work still goes through. Run against older hooks with TF_REGRESSION_HOOKS.
 
@@ -114,7 +114,7 @@ PY
     || bad harness_30 "settings.json read matcher: $ok1, plugin read tools and workdir: $ok2"
 }
 
-# --- no screenshot the framework takes shows a secret (AstroLyfe, 30 Nov: a screenshot caught a password) -----------------
+# --- no screenshot the framework takes shows a secret (project A, 30 Nov: a screenshot caught a password) -----------------
 # A stand-in page (no browser needed): the page goes through tf-login.mjs as every checked screen does, then is photographed;
 # the picture must be taken with every place a test-settings secret shows covered, and a plain value left alone.
 mask_30() {

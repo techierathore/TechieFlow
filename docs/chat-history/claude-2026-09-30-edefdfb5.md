@@ -108,7 +108,7 @@ I fixed all three Lekhak defects, tested them and deployed them. One limit you s
 - **Full suite:** all 224 regression checks pass. Validate, the mirror check and the portability check pass too.
 - **A break I fixed on the way:** one existing check (`tf_022`) broke on the first full run because my new code block used the same marker it looks for. I renamed the marker and the second full run passed.
 - **On Lekhak's real repo:**
-  - The document check found `VerificationRuleDocTests.cs` and ran the 855 unit tests: PASS in 36 s.
+  - The document check found `RuleDocTests.cs` and ran the 855 unit tests: PASS in 36 s.
   - The BRD, which no test reads, ran nothing.
   - The one-row verify of REQ-NFR-042 skipped the browser tests and finished in 1 min 19 s instead of hitting the 30-minute limit. REQ-NFR-042 passed with an empty reason.
 - **Not tried for real:** a document change that actually fails a test. I would have had to edit Lekhak's own document, so only the regression test covers that case.
@@ -127,7 +127,7 @@ I fixed all three Lekhak defects, tested them and deployed them. One limit you s
 
 ```
 TechieFlow has fixed TF-016, TF-017 and TF-018 upstream and deployed them here. The reply is in docs/Lekhak-TechieFlow-Feedback.md under "Resolution status (TechieFlow team, 2026-09-30)". Re-check each one and close it in that file with the evidence:
-1. TF-016: run `bash .tfcore/utils/tf-doc-tests.sh docs/Lekhak-UsageGuide.md`. It should print PASS and name VerificationRuleDocTests.cs. Then run it on docs/Lekhak-BRD.md, which should print NONE.
+1. TF-016: run `bash .tfcore/utils/tf-doc-tests.sh docs/Lekhak-UsageGuide.md`. It should print PASS and name RuleDocTests.cs. Then run it on docs/Lekhak-BRD.md, which should print NONE.
 2. TF-017: run `bash .tfcore/utils/tf-verify-list.sh Lekhak REQ-NFR-042`, then `bash .tfcore/utils/tf-verify-tests.sh --base http://localhost:59689` without --no-browser. It should print "browser tests: skipped — no row in scope …" and finish in about a minute and a half with REQ-NFR-042 PASS.
 3. TF-018: in that run's tests/.artifacts/verify/tests.json, reqs["REQ-NFR-042"].outcomes should show outcome "pass" with an empty reason.
 If any step does not match, leave that entry open and add what you saw.

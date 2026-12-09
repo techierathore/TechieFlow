@@ -94,6 +94,10 @@ console.log(strayCopies(process.env.TF_B, process.env.TF_P, JSON.parse(process.e
 }
 # the .app a running copy of <executable> was started from, on a Mac (empty when none runs)
 mac_running() { ps -A -ww -o command= 2>/dev/null | grep -E "\.app/Contents/MacOS/${1//./\\.}( |\$)" | head -1 | sed -E 's#(\.app)/Contents/MacOS/.*#\1#'; }
+# mac_ours exe: the running copy to attach to, only one built inside this project (a test copy started by hand with its
+# arguments). A copy anywhere else is the owner's own, started without them (/Applications): never attached to (9 Dec).
+mac_ours() { ps -A -ww -o command= 2>/dev/null | grep -E "\.app/Contents/MacOS/${1//./\\.}( |\$)" | sed -E 's#(\.app)/Contents/MacOS/.*#\1#' \
+  | grep -E "^($(printf '%s' "$PWD" | sed 's/[.[\*^$()+?{|]/\\&/g')|$(pwd -P | sed 's/[.[\*^$()+?{|]/\\&/g'))/" | head -1; }
 
 # win_attach: NeedsArguments with no arguments on the Windows head. A running copy whose web view answers on a
 # DevTools port this boot would use is recorded as mode=cdp with no process of its own, so `stop` never closes it.

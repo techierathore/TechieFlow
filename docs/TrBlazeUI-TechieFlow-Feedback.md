@@ -14,6 +14,16 @@ Last consolidated: 2026-10-18. Entries are sorted by severity.
 
 Nothing is blocked. TF-003, TF-004 and TF-005 were re-checked on 2026-10-09 during the Chatur TR-019 and Lekhak runs and are closed. TF-006 was found on the 2026-10-09 Lekhak run and fixed upstream on 2026-10-18; re-check it here.
 
+## Resolution status (TechieFlow team, 2026-12-07)
+
+TF-007, TF-008 and TF-009 are fixed upstream, each with a case that fails on the framework of that morning. Not in any project's `.tfcore/` yet: putting this version into the apps waits for the owner's word.
+
+| ID | Fix | Check it here |
+|---|---|---|
+| TF-007 | The sweep (`tf_sweep.py`) never removes `tests/.artifacts/tmp` when it empties it, and makes the folder TMPDIR, TMP or TEMP names (inside the project) again at every session start. The run environment (`tf-run-env.sh`) also gives every later command a line that makes the folder again, so a removal in the middle of a session is healed by the next command. Cases `sweep_09ba` to `sweep_09bd`, `runenv_09a`, `runenv_09b`. | After the update, start a session, remove `tests/.artifacts/tmp`, and build: the build runs. |
+| TF-008 | The guard (`tf_guard.py`, `tf_guard_data.py`) reads `playwright install` only when playwright is the command being run and `install` comes after it, and for the search commands (grep, egrep, fgrep, rg, ag, ack) the text searched for is not read as a file. `npx playwright install`, `python3 -m playwright install`, and a search of a secrets file are still refused. Not covered: `echo` or `sed` with a text ending in `\.env` is still refused. Cases `guard_09ba` to `guard_09bd`. | The entry's two commands: both run. |
+| TF-009 | Both halves of the suggested fix. The rule is in `fix-issues.md` step 5a: the release's number is the owner's, the tag sets it, write "new in the next release". The check is `tf-release-number.py`, run by `tf-doc-check.sh` whenever the gate checks the status file or `--app`: on a library it reads the release tags from the `.git` folder and fails a number above the last tag (up to the next major one) in the version property (`*.props`, `*.csproj`, `package.json`, `pyproject.toml`) and, in the root and `docs/` documents, in a heading, after the library's name, or after "version", "release", "since", "new in", "as of". It compares with tags, not with the phase's start, so a number left from an earlier run is found too. Not covered: a number written in another shape (a bare table cell), and a project with no release tag. Cases `relnum_09a` to `relnum_09d`. Run on this library as it stands today: no finding (last tag 2.2.8). | After the update the gate's document check of the status file passes; write a higher number into `Directory.Build.props` and it fails. |
+
 ## Resolution status (TechieFlow team, 2026-10-18)
 
 The fix ships in **TechieFlow v1.2.0**. It is already in this project's `.tfcore/` through the framework update.

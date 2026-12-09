@@ -18,8 +18,8 @@ _n30_head() {   # <dir> <page file>
   printf '%s %s http://127.0.0.1:%s' "$srv" "$br" "$cport"
 }
 
-# --- AstroLyfe TF-066: on a desktop head the screen check's own seed run made its next screen "unreachable" ----------
-# AstroLyfe's seed for Reading desk signs in through the app's one page, over the same DevTools address the check is
+# --- project A TF-066: on a desktop head the screen check's own seed run made its next screen "unreachable" ----------
+# project A's seed for Reading desk signs in through the app's one page, over the same DevTools address the check is
 # attached to. The check ran the seed with spawnSync, so its own connection read nothing while the seed moved the page;
 # the navigation's events were read after the seed ended, and the next call on the page used a context that was gone:
 # "could not open /Reading/15: page.evaluate: Execution context was destroyed", graded UNREACHABLE. Now the seed runs
@@ -37,7 +37,7 @@ function draw(){var n=location.pathname.replace(/\W/g,'')||'home';document.getEl
 addEventListener('popstate',draw);draw();
 </script></body></html>
 HTML
-  # the seed signs in through the page, as AstroLyfe's does: opens the sign-in page and signs in; the app then goes
+  # the seed signs in through the page, as project A's does: opens the sign-in page and signs in; the app then goes
   # through its sign-in redirects (five slow hops, about 5 s) to Home, after the seed has ended
   cat > "$d/seed/drive.mjs" <<'JS'
 import { chromium } from 'playwright';

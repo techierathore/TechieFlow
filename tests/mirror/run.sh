@@ -12,6 +12,7 @@
 #      already past it does not grow (size-check.py, ceilings in size-ceilings.txt)
 # Run: bash tests/mirror/run.sh   (a second's work; the distribution pipeline runs it too)
 set -u
+export TF_REAL_APP_CHECK=off   # the suites update throw-away projects; the real-app gate is for real ones (tests/faults: real_app_08)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 source "$ROOT/.tfcore/utils/tf-portable.sh"   # tf_relpath, tf_read_lines: a stock Mac has neither
 pass=0; fail=0
@@ -207,6 +208,22 @@ done
 if [[ ! -e "$ROOT/WORKFLOW.html" ]] || grep -q 'Built by scripts/workflow-page.mjs' "$ROOT/WORKFLOW.html"; then
   ok "FR-62: WORKFLOW.html, when present, is the page built from the command files"
 else bad "FR-62: WORKFLOW.html is not the built page (rebuild it: node scripts/workflow-page.mjs)"; fi
+
+# 7. no file under tests/ names a private project (owner, 5 Dec 2026: this repository is public, and a night's run had
+#    put one project's mockups and review findings under tests/). Unlike 5c, the case needs names on every machine,
+#    so the two the owner named are kept here ROT13 (add one: printf '%s\n' <name> | tr a-z n-za-m), and 5c's
+#    per-machine list is read as well. A fixture needs an app: invent one (Orchardly).
+PRIVATE_ROT13="nfgebylsr nfgebylhsr yrxunx"
+_private_names() { printf '%s\n' $PRIVATE_ROT13 | tr 'a-z' 'n-za-m'; [[ -f $priv_file ]] && grep -v '^[[:space:]]*#' "$priv_file" | grep -v '^[[:space:]]*$' | tr -d '\r'; }
+_private_in() {   # <dir>: the files under it that name a private project, any case
+  grep -rIliF --exclude-dir=.artifacts --exclude-dir=node_modules -f <(_private_names) "$1" 2>/dev/null
+}
+pv="$ROOT/tests/.artifacts/tmp/private.$$"; mkdir -p "$pv/t"
+printf 'a fixture of %s\n' "$(printf 'yrxunx' | tr 'a-z' 'n-za-m' | tr 'a-z' 'A-Z')" > "$pv/t/x.txt"; printf 'Orchardly\n' > "$pv/t/y.txt"
+ctl="$(_private_in "$pv/t")"; rm -rf "$pv"
+hits="$(_private_in "$ROOT/tests" | sed "s|^$ROOT/||")"
+if [[ -z "$hits" && "$ctl" == */x.txt ]]; then ok "no file under tests/ names a private project (and a file that does is found)"
+else bad "a file under tests/ names a private project, or the control was missed (control: ${ctl:-none})"; printf '%s\n' "$hits" | sed 's/^/     /'; fi
 
 # 6. size limits: 600 lines and 40,000 bytes a script, 30 lines a python or node block inside
 #    bash, 1,500 lines a test file. A file already over is listed with its size and may not grow.

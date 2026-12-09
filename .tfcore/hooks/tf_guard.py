@@ -215,10 +215,24 @@ def script_check(ctx, path, depth):
     # a framework script copied into a test fixture is the framework's own code: read for git, not for the data rules
     prev = ctx.no_data
     ctx.no_data = prev or "/.tfcore/" in "/" + rel
+    # A copy of a whole project under tests/.artifacts carries the framework: its .tfcore/utils or .tfcore/hooks script
+    # that is byte for byte this project's own is the framework's code, read for git and for nothing else (7 Dec 2026:
+    # `cd tests/.artifacts/real-app/<App> && bash .tfcore/utils/tf-verify-boot.sh stop` was refused, a line of the
+    # script read as a redirect to "/,"). A script there that differs is read in full, as before.
+    m = re.search(r"/\.tfcore/((?:utils|hooks)/[^/]+)$", "/" + rel.replace(os.sep, "/")) if rel.startswith("tests/.artifacts/") else None
+    kept = None
+    try:
+        if m and open(os.path.join(ctx.root, ".tfcore", m.group(1)), "rb").read() == open(a, "rb").read():
+            kept = ({k: list(v) for k, v in ctx.found.items() if k != "git"}, ctx.rm, ctx.sudo, ctx.wipe, dict(ctx.vars))
+    except OSError:
+        pass
     if a.endswith((".sh", ".bash", ".zsh")) or text.startswith("#!/bin/") and "sh" in text.split("\n", 1)[0]:
         scan(ctx, text, depth + 1)
     else:
         code_check(ctx, text, "script")
+    if kept:
+        ctx.found.update(kept[0])
+        ctx.rm, ctx.sudo, ctx.wipe, ctx.vars = kept[1:]
     ctx.no_data = prev
 
 
@@ -311,7 +325,11 @@ def run_check(ctx, head, args, cwd):
             ctx.found["run"].append("`dotnet run <file>.cs` builds into a cache in the user's folder; make a project under tests/.artifacts and build it with --artifacts-path tests/.artifacts/<name>")
         if plain[:2] in (["tool", "install"], ["tool", "update"]) and ("-g" in args or "--global" in args) or (plain[:1] == ["workload"] and plain[1:2] not in (["list"], ["search"], ["--info"])) or plain[:2] == ["new", "install"]:
             ctx.found["run"].append(f"`dotnet {' '.join(plain[:2])}` changes this machine; machine set-up is the owner's (setup-machine.sh)")
-    if "playwright" in (h + " " + " ".join(plain[:2])) and "install" in plain:
+    # only as the command being run (TrBlazeUI TF-008: `npm install --no-save @playwright/test` installs a library into
+    # the project; it was refused as `playwright install`): the word playwright, then install after it
+    seq = [h] + plain[:3]
+    pw = next((k for k, w in enumerate(seq) if re.fullmatch(r"(?i)(.*/)?playwright(\.cmd|\.exe)?(@[\w.-]+)?|(.*/)?@?playwright/test(@[\w.-]+)?|.*playwright(/test)?/cli\.js", w)), None)
+    if pw is not None and "install" in ([h] + plain)[pw + 1:]:
         ctx.found["run"].append("`playwright install` writes browsers into the user's folder; machine set-up is the owner's")
     for heads, verbs in SETUP:
         if any(a in READS.get(h, ()) for a in args[:2]):
@@ -427,7 +445,11 @@ def scan(ctx, cmd, depth=0, cwd=None):
             if name not in ctx.vars or not ctx.outside("$" + name, cwd, write=False):
                 ctx.vars[name] = v
     groups, cur, redirect = [], [], False
-    for t in toks:
+    isop = lambda x: ">" in x and set(x) <= set("<>&|") and not x.startswith("<")
+    for i, t in enumerate(toks):
+        if re.match(r"^\d+$", t) and i + 1 < len(toks) and isop(toks[i + 1]):
+            continue      # the 2 of 2>&1: a descriptor, not an argument (TrStudio TF-022: `ditto … /Applications/X.app
+            #               2>&1 | tail` went through, its last argument read as 1)
         if redirect:
             redirect = False
             if not re.match(r"^\d+$|^-$", t):
@@ -436,8 +458,8 @@ def scan(ctx, cmd, depth=0, cwd=None):
                 if o:
                     ctx.found["run"].append(f"a redirect writes {o}")
             continue
-        if ">" in t and set(t) <= set("<>&|") and not t.startswith("<"):
-            redirect = not t.endswith("&") or t == "&>"
+        if isop(t):
+            redirect = True      # >& and &> name a target too; a descriptor after >& is skipped below
             continue
         if set(t) <= set("<") and t:
             continue
@@ -454,6 +476,9 @@ def scan(ctx, cmd, depth=0, cwd=None):
 
 
 def owner_screen(root):
+    # tf-screen.sh off wins over TF_OWNER_SCREEN=1 (owner, 5 Dec 2026)
+    if os.path.isfile(os.path.join(root, ".tfcore", ".session", "owner-screen.off")):
+        return False
     if os.environ.get("TF_OWNER_SCREEN") == "1":
         return True
     return os.path.isfile(os.path.join(root, ".tfcore", ".session", "owner-screen.json"))

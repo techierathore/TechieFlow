@@ -30,6 +30,7 @@
 #
 # Run: bash tests/routing/run.sh    (a few seconds; exit 0 = every check passed)
 set -u
+export TF_REAL_APP_CHECK=off   # the suites update throw-away projects; the real-app gate is for real ones (tests/faults: real_app_08)
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 source "$ROOT/.tfcore/utils/tf-portable.sh"   # tf_date_from: BSD date has no -d
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/tf-routing-test.XXXXXX")"

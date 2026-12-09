@@ -327,6 +327,7 @@ Get this right; everything else on the record is secondary.
 | `perf` | verify-phase §4c performance gate — measured p95 exceeded the REQ's declared `perf-budget:` by more than 25%. **Added 2026-08-10; see §3.5 before reading its share of the distribution.** |
 | `standards` | The standards grep — naming/prefix/structure violation against `docs/{AppName}-Coding-Standards.md`. |
 | `escaped` | **Not a gate.** A defect that reached UAT/production and was logged by `*triage-issues` — i.e. *every* gate missed it. This value is what makes escape rate computable. Written only by `triage-issues.md`. |
+| `owner-mark` | **Not a gate.** A person's own verdict on a run: the owner marked an answer wrong (`verdict` FAIL; a right mark has no `gate` and `gates_run: ["owner-mark"]`). Counted on its own line, never in the first-pass rate, the catch distribution or the escape rate. **Added 2026-12-04 (Chatur TF-054).** |
 | `null` | Nothing failed. |
 
 **"First" means first in execution order** (`build` → `test-users` → `acceptance` → `render` → `assets` → `visual` → `mockup-parity` → `perf` → `standards`). If a REQ fails render *and* visual, `gate` is `render`. Recording the later one inflates the visual gate's apparent catch rate.

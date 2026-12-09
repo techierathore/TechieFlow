@@ -1,0 +1,1 @@
+function say(t){alert(t)}function menu(b,e){e.stopPropagation();b.parentNode.classList.toggle('open')}function tab(b,id){document.querySelectorAll('.tabpanel').forEach(p=>p.classList.toggle('on',p.id===id))}function toggleTheme(){document.body.classList.toggle('dark')}

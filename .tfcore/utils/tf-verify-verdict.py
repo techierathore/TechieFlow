@@ -24,21 +24,17 @@ For each row, the checks in order, and the first that fails is the verdict:
   speed       within the row's perf-budget, only when it declares one — perf/<REQ>.json
   (standards has no script yet and is never listed as run)
 
-Verdicts: PASS · FAIL (acceptance) · BUILD-FAIL · TEST-USERS-FAIL · RENDER-FAIL · ASSET-FAIL · VISUAL-FAIL · MOCKUP-FAIL ·
-PERF-FAIL · NOT-TESTED (no test carried the id, or every test carrying it was skipped; the screen
-checks passed or did not run) ·
-NOT-OBSERVABLE (an NFR row with no budget and no unit test) · NOT-BUILT (a Not Started row whose only
-failing check is its route answering 404: it keeps Not Started and emits no miss, Chatur TF-013) · NOT-DRIVEN (its screen was never driven:
-the head could not be booted, or has no driver) · DEFECT-OPEN (every check passed, but the old Remarks
-carry a defect no verify can see, tf_defect.py: the row goes to Needs re-verify, and so to a fix, with
-the defect kept; AppManager TF-021) · BLOCKED-HELD (a Blocked row whose checks all passed: it stays Blocked
-with the pass in its Remark and no gate record, TechieRag TF-009). A row some of whose tests passed and
-some were skipped is NOT-TESTED: the skipped one is part of its acceptance (TechieRag TF-009). A row is Verified only on PASS. NOT-* rows keep their
-status and get a Remark saying so; nothing is ever written as a static-only pass. A NOT-* row that
-reads Verified keeps it only when an earlier PASS is on record (its Remark or the ledger), and its
-Remark names that date; otherwise it goes to Needs re-verify (Chatur TF-017). On a Mac web-view head
-a screen nothing could reach is not measured, never a render failure: Appium sees the web view's
-content as one empty element and cannot sign in (Chatur TF-015, TF-016; Sevak TF-014). NOT-MEASURED: the run's sign-in failed, so a row behind it keeps its status, no record (TfLens TF-061).
+Verdicts: PASS (a row whose only failing check is a framework one with an open entry passes too, marked
+"Verified, framework check disputed (TF-n)": tf_dispute.py) · FAIL (acceptance) · BUILD-FAIL · TEST-USERS-FAIL ·
+RENDER-FAIL · ASSET-FAIL · VISUAL-FAIL · MOCKUP-FAIL · PERF-FAIL · NOT-TESTED (no test ran, or every one was skipped,
+or some passed and some were skipped: TechieRag TF-009) · NOT-OBSERVABLE (an NFR row with no budget and no unit test) ·
+NOT-BUILT (a Not Started row whose route answers 404: Chatur TF-013) · NOT-DRIVEN (its screen was never driven) ·
+DEFECT-OPEN (every check passed, the Remarks carry a defect no verify can see: tf_defect.py, AppManager TF-021) ·
+BLOCKED-HELD (a Blocked row stays Blocked, the run's finding in its Remark: TechieRag TF-009) · NOT-MEASURED (the
+sign-in failed: TfLens TF-061). A row is Verified only on PASS; NOT-* rows keep their status, and a Verified one keeps
+it only on an earlier PASS named in its Remark (Chatur TF-017). On a Mac web-view head an unreached screen is not
+measured, never a render failure (Chatur TF-015, TF-016; Sevak TF-014), and a Verified row no check ran for is left as
+it was (project A TF-074).
 
 Writes docs/.last-verify.json (the ledger the verify hook reads: date, app, scope, booted, the checks
 that ran, and every row's verdict) and <dir>/verdicts.json (for tf-verify-emit.sh). With --apply it
@@ -54,9 +50,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import tf_defect  # noqa: E402
+import tf_cause, tf_defect, tf_dispute  # noqa: E401,E402
 import tf_signin  # noqa: E402
 import tf_stack_check  # noqa: E402
+from tf_verdict_text import norm_route, parity_for, quoted, stem, words  # noqa: E402
 FAILING = {"BUILD-FAIL": "build", "TEST-USERS-FAIL": "test-users", "FAIL": "acceptance", "RENDER-FAIL": "render", "ASSET-FAIL": "assets",
            "VISUAL-FAIL": "visual", "MOCKUP-FAIL": "mockup-parity", "PERF-FAIL": "perf"}
 STATUS = {"PASS": "Verified", "FAIL": "FAIL", "BUILD-FAIL": "FAIL", "TEST-USERS-FAIL": "Needs re-verify", "RENDER-FAIL": "Needs re-verify", "ASSET-FAIL": "Needs re-verify",
@@ -83,52 +80,6 @@ def perf_grader():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod.grade
-
-
-def norm_route(r):
-    r = (r or "").strip().lower().rstrip("/")
-    return r or "/"
-
-
-def route_matches(pattern, route):
-    """A filled-in route against its pattern: /processes/6/run matches /processes/{id}/run, one path
-    segment per {…} (Chatur TF-008). A pattern with no {…} matches only itself. A query string on the
-    opened route (/start?all=1) is not part of the screen."""
-    p, r = norm_route(pattern), norm_route((route or "").split("?")[0].split("#")[0])
-    if "{" not in p:
-        return p == r
-    rx = "".join("[^/]+" if part.startswith("{") else re.escape(part) for part in re.split(r"(\{[^}]*\})", p))
-    return re.fullmatch(rx, r) is not None
-
-
-def stem(path):
-    return os.path.basename(path or "")[:-5].lower() if (path or "").lower().endswith(".html") else ""
-
-
-def parity_for(r, mockup, comparisons):
-    """The mockup comparison that graded a row's screen: named for the screen, for its mockup file
-    (the Mockup parity: line names each screen by its mockup's stem), or opened at the screen's route,
-    a {value} in it standing for any one segment. The worst one when several match: one per value
-    (Chatur TF-008)."""
-    screen, route = (r.get("screen") or "").lower(), r.get("route") or ""
-    hits = [s for s in comparisons
-            if (s.get("screen") or "").lower() in (screen, stem(mockup))
-            or (route and s.get("route") and route_matches(route, s.get("route")))]
-    order = {"FAIL": 0, "ERROR": 1, "UNGRADEABLE": 2, "NO-MOCKUP": 3, "PASS": 4}
-    return min(hits, key=lambda s: order.get(s.get("verdict"), 5)) if hits else None
-
-
-def quoted(s, n=None):
-    """A test's own words — its title or its failure message — in backticks, so the Remark shows them as
-    quoted and tf-doc-check reads them as quoted: a title saying "Found/Not found" failed the checker's
-    not-present rule on every verify (Lekhak TF-012)."""
-    s = re.sub(r"\s+", " ", (s or "").replace("`", "'").replace("|", "/")).strip()
-    return f"`{s[:n] if n else s}`" if s else ""
-
-
-def words(s, n=60):
-    w = s.split()
-    return s if len(w) <= n else " ".join(w[:n]) + "…"   # the ellipsis rides on the last word: the checker counts words, and a bare "…" is one more
 
 
 def test_users(app, d):
@@ -194,6 +145,8 @@ def main(argv):
     comparisons = parity.get("screens", []) or []
     # the mockup each listed screen is graded against; a row's own *Mockup:* line when its screen has none
     mock_of = {s.get("name"): s.get("mockup") or "" for s in lst.get("screens", []) or []}
+    # a tab of another screen (project A TF-082) has no mockup line of its own: its mockup draws the parent's first tab
+    tab_of = {s.get("name"): s for s in lst.get("screens", []) or [] if s.get("tab")}
     grade = perf_grader()
     tu_by, tu = test_users(app, d)
     tu_on = bool(tu) and tu.get("enforced", False)
@@ -202,13 +155,15 @@ def main(argv):
     home = home_of(lst.get("checklist") or "")
     prev = load(os.path.join(home, "docs", ".last-verify.json")) if os.path.isfile(os.path.join(home, "docs", ".last-verify.json")) else None
     prev_ok = isinstance(prev, dict) and prev.get("app") in (None, app) and isinstance(prev.get("rows"), dict)
+    was_disputed = (prev.get("disputed") or {}) if prev_ok else {}
+    disputes = tf_dispute.entries(home, app)
 
     def earlier_pass(rid, remarks):
         m = re.search(r"(\d{4}-\d\d-\d\d) verify: PASS\b", remarks or "") \
             or re.search(r"Verified on (\d{4}-\d\d-\d\d) stands", remarks or "")
         if m:
             return m.group(1)
-        if prev_ok and prev["rows"].get(rid) == "PASS":
+        if prev_ok and prev["rows"].get(rid) == "PASS" and rid not in was_disputed:   # a disputed pass is no earlier PASS
             return (prev.get("row_dates") or {}).get(rid) or prev.get("date") or "an earlier run"
         return None
 
@@ -333,12 +288,20 @@ def main(argv):
                            f"{f['detail']} on {r['screen']}" if f else "", w.get("screenshot", "") if w else ""))
         # 6 mockup parity
         parity_unmeasured = ""
-        mockup = mock_of.get(r.get("screen")) or r.get("mockup") or ""
-        ps = parity_for(r, mockup, comparisons) if r.get("screen") else None
-        if not ps and driven and mockup and boot.get("mode") == "appium":
-            # a Mac head: tf-mockup-parity does not run there (verify-phase step 5), so no comparison is
-            # expected, and the row is never failed for its absence; said, not counted as a pass
-            notes.append("mockup not compared on a Mac head (compare it on the web or Windows head)")
+        tab = tab_of.get(r.get("screen"))
+        mockup = "" if tab else mock_of.get(r.get("screen")) or r.get("mockup") or ""
+        ps = parity_for(r, mockup, comparisons) if r.get("screen") and not tab else None
+        if tab and r.get("screen") and not ps:
+            ps = next((c for c in comparisons if (c.get("screen") or "").lower() == r["screen"].lower()), None)
+        if tab and not ps and driven:
+            # project A TF-084: no comparison is made of a tab, so none is missing; said, never counted as a pass
+            notes.append(f"mockup not compared: {r['screen']} is the tab {tab['tab']!r} of {tab.get('tab_of')}, "
+                         "whose mockup draws its first tab")
+        elif not ps and driven and mockup and boot.get("mode") == "appium":
+            # a Mac head compares only the screen on view (tf-mockup-parity.sh --appium, AstroLyfe TF-072), so
+            # another screen's missing comparison never fails the row; said, not counted as a pass
+            notes.append("mockup not compared on a Mac head (only the screen on view is: tf-mockup-parity.sh --appium; "
+                         "compare the rest on the web or Windows head)")
         elif not ps and driven and mockup:
             # A driven screen that has a mockup and no comparison fails: a missing comparison is never
             # read as a pass.
@@ -362,6 +325,10 @@ def main(argv):
                                os.path.join(d, "parity.json")))
             elif v == "UNGRADEABLE":
                 notes.append("mockup-parity UNGRADEABLE (add data-testid anchors to the mockup)")
+            elif v == "NOT-MEASURED" and boot.get("mode") == "appium" and "one screen at a time" in str(ps.get("widths")):
+                # a Mac head compares only the screen on view; another one given is as one not given (9 Dec)
+                notes.append("mockup not compared on a Mac head (only the screen on view is: tf-mockup-parity.sh --appium; "
+                             "compare the rest on the web or Windows head)")
             elif v == "NOT-MEASURED":   # the desktop window drew no frames; not compared, not a pass
                 parity_unmeasured = next((w.get("error") for w in ps.get("widths", []) if w.get("error")), "") or "not measured"
             nm = (ps.get("coverage") or {}).get("not_measured") or []
@@ -450,6 +417,14 @@ def main(argv):
                     parts.append("within its speed budget")
                 detail = "; ".join(parts)
 
+        # project A, owner 9 Dec 2026: the app's own checks pass and only a framework check with an open entry fails:
+        # Verified, the entry named, listed for a re-grade when it closes (tf_dispute.py)
+        dispute = ""
+        if t and t.get("result") == "PASS" and booted and not build_failed \
+                and verdict in ("RENDER-FAIL", "ASSET-FAIL", "VISUAL-FAIL", "MOCKUP-FAIL", "NOT-DRIVEN"):
+            dispute = tf_dispute.disputed(rid, ["not-driven"] if verdict == "NOT-DRIVEN" else [c[0] for c in failed], disputes)
+            if dispute:
+                verdict, cls, evidence = "PASS", None, ""
         # A defect found by the guide, the owner's testing or production is not in the acceptance line, so
         # a pass cannot clear it and a rewrite must not erase it.
         kept = tf_defect.unseen(r.get("remarks"))
@@ -469,14 +444,16 @@ def main(argv):
         # A row that did not PASS in this run keeps Verified only on an earlier PASS, named in the Remark
         # so the next run still finds it; without one it is re-verified.
         if verdict not in ("PASS", "NOT-MEASURED") and status.strip("`* ").lower().startswith("verified"):
-            when = earlier_pass(rid, r.get("remarks"))
+            when = earlier_pass(rid, r.get("remarks")) or tf_signin.as_it_was(boot, verdict)
             if when:
                 status = "Verified"
-                detail = f"{detail}; Verified on {when} stands, not re-measured"
+                detail = f"{detail}; {tf_signin.stands(when)}"
             else:
                 status = "Needs re-verify"
                 pct = min(pct if pct is not None else 75, 75)
                 detail = f"{detail}; no earlier PASS on record, so it is not Verified"
+        if verdict != "PASS":
+            dispute = ""
         if verdict == "PASS":
             pct = 100
         elif verdict in ("DEFECT-OPEN", "TEST-USERS-FAIL", "RENDER-FAIL", "ASSET-FAIL", "VISUAL-FAIL", "MOCKUP-FAIL", "PERF-FAIL"):
@@ -487,7 +464,7 @@ def main(argv):
                  "NOT-TESTED": "not measured", "NOT-OBSERVABLE": "not observable", "NOT-DRIVEN": "not measured", "NOT-MEASURED": "not measured", "PASS": "PASS",
                  "NOT-BUILT": "not built", "BLOCKED-HELD": "tests pass, still Blocked",
                  "DEFECT-OPEN": "checks pass, defect open"}
-        remark = f"{today} verify: {marks[verdict]} — {detail}"
+        remark = f"{today} verify: {f'Verified, framework check disputed ({dispute})' if dispute and verdict == 'PASS' else marks[verdict]} — {detail}"
         if held_from:
             remark = f"{today} verify: still Blocked; this run found {marks[held_from]} — {detail}"
         if evidence:
@@ -496,6 +473,7 @@ def main(argv):
             remark += "; " + "; ".join(notes[:2])
         carried = words(" ".join(kept).replace("|", "/"), 30) if kept else ""
         remark = words(remark.replace("|", "/"), 60 - len(carried.split())) + (f" {carried}" if carried else "")
+        remark = tf_signin.old_remark(r, detail) or remark
         if verdict == "BLOCKED-HELD":
             # the reason first and whole (up to 35 words), then this run in what is left of the 60; an
             # earlier run's appended finding is dropped, so the Remark does not grow run after run
@@ -506,11 +484,11 @@ def main(argv):
         emit = verdict == "PASS" or gate is not None
         row = {"id": rid, "class": r["class"], "verdict": verdict, "gate": gate, "gates_run": ran, "failure_class": cls if gate else None,
                "prior_verdict": prior or None, "status": status, "pct": pct, "remark": remark, "screen": r.get("screen"),
-               "emit_gate": emit, "title": r.get("title", "")}
+               "emit_gate": emit, "title": r.get("title", ""), **({"disputed": dispute} if dispute else {})}
         rows_out.append(row)
         ledger_rows[rid] = verdict
-        table.append((rid, verdict, gate or "-", status, detail[:70]))
-
+        table.append((rid, f"PASS, disputed ({dispute})" if dispute else verdict, gate or "-", status, detail[:70]))
+    tf_cause.regrade(rows_out, lst["rows"], ledger_rows, table, today)   # one same finding on 3 or more screens: not measured
     checks = []
     for c in ("build", "test-users", "acceptance", "render", "assets", "visual", "mockup-parity", "perf"):
         if any(c in x["gates_run"] for x in rows_out):
@@ -536,7 +514,9 @@ def main(argv):
     ledger = {"date": today, "app": app, "scope": lst.get("scope", "all"), "phase": phase, "checklist": lst.get("checklist"),
               "booted": boot_text, "gates": checks,
               "evidence": d, "run_id": started, "rows": all_rows, "row_dates": row_dates, "row_runs": row_runs,
-              "row_phases": row_phases, "this_run": sorted(ledger_rows)}
+              "row_phases": row_phases, "this_run": sorted(ledger_rows),
+              "disputed": dict({k: v for k, v in was_disputed.items() if k in all_rows and k not in ledger_rows},
+                               **{x["id"]: x["disputed"] for x in rows_out if x.get("disputed")})}
     os.makedirs(os.path.join(home, "docs"), exist_ok=True)
     with open(os.path.join(home, "docs", ".last-verify.json"), "w", encoding="utf-8") as f:
         json.dump(ledger, f, indent=1)
@@ -589,7 +569,10 @@ def main(argv):
               + "; ".join(f"{t.get('file')} \"{str(t.get('title'))[:60]}\"" for t in un[:6]) + (" …" if len(un) > 6 else ""))
     print()
     print(f"Ledger: docs/.last-verify.json ({len(ledger_rows)} rows graded now, {len(all_rows)} in all). Verdicts: {os.path.join(d, 'verdicts.json')}."
-          + (f" Checklist: {applied} row(s) rewritten in {lst.get('checklist')}." if apply else " Checklist untouched (no --apply)."))
+          + (f" Checklist: {applied} row(s) rewritten in {lst.get('checklist')}." if apply else " Checklist untouched (no --apply).") + tf_cause.filed(home, app, screens, rows_out, apply))
+    for tf, ids in tf_dispute.regrade_list(home).items():
+        print(f"disputed: {tf} holds {len(ids)} row(s) Verified on a framework check it disputes; re-grade them when it closes: "
+              f"{', '.join(ids)}")
     return 0
 
 

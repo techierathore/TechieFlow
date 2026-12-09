@@ -40,6 +40,7 @@ const keepSandbox = process.argv.includes("--keep");
 // call below names its own folder with --prefix, as an empty folder with nothing above it would be.
 const sandboxBase = join(root, "tests", ".artifacts", "tmp");   // inside the project on every machine (not TMPDIR, /tmp on WSL)
 mkdirSync(sandboxBase, { recursive: true });
+process.env.TF_REAL_APP_CHECK = "off"; // throw-away projects: the real-app gate of update-framework.sh is for real ones
 const sandbox = mkdtempSync(join(sandboxBase, "techieflow-install-"));
 const failures = [];
 const notes = [];

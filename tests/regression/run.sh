@@ -24,21 +24,21 @@
 #   .tfcore/utils/tf_feedback.py        .tfcore/utils/tf-day1-files.py
 #   .tfcore/utils/tf-verify-verdict.py  .tfcore/utils/tf-status-facts.py
 #   .tfcore/utils/tf-render-html.py     .tfcore/utils/tf-checklist-edit.py
-#   .tfcore/utils/tf-brd-status.py      .tfcore/hooks/guard-verify.sh   .tfcore/utils/tf-develop-watch.py
+#   .tfcore/utils/tf-brd-status.py  .tfcore/hooks/guard-verify.sh  .tfcore/utils/tf-develop-watch.py  .tfcore/utils/tf_cause.py
 # A new script that reads the local clock is added to this list. CI (validate.yml) runs every
 # tests/*/run.sh in Asia/Kolkata, and in UTC all but three. The portability check (tests/portability) and the
 # install-route comparison (npm run test:install) also run after every fix (owner, 2026-11-11;
 # docs/TechieFlow-Release-Guide.md).
 #
 # Exit 0 all held, 1 a case failed. Python 3 standard library only. Never runs git.
-set -u
+set -u; export TF_REAL_APP_CHECK=off   # throw-away projects: the real-app gate is for real ones (faults: real_app_08)
 # A case's records go to its own fixture, never this repository's docs/metrics/. tf-emit.sh takes
 # CLAUDE_PROJECT_DIR before the folder it runs in, so a suite started from a Claude Code session wrote
 # 18 fixture records into TechieFlow's own streams on 2026-10-18 and failed 17 checks. A case that needs
 # either variable sets it on its own command line, as the verify and bugs suites already do.
 unset CLAUDE_PROJECT_DIR TF_METRICS_ROOT
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-UTILS="${TF_REGRESSION_UTILS:-$ROOT/.tfcore/utils}"
+UTILS="${TF_REGRESSION_UTILS:-$ROOT/.tfcore/utils}"; PP="$(ls "$UTILS/tf-parity-pair.mjs" 2>/dev/null)"   # the mockup check's pairing (9 Dec; none in older utils)
 # tf_timeout, tf_sed_inplace, tf_date_from: the GNU-only commands, so a stock Mac runs this suite
 source "$ROOT/.tfcore/utils/tf-portable.sh"
 HOOKS="${TF_REGRESSION_HOOKS:-$ROOT/.tfcore/hooks}"
@@ -461,7 +461,7 @@ _pw_dir() {
   for c in "${TF_PLAYWRIGHT_DIR:-}" "$ROOT"; do
     [[ -n "$c" && -d "$c/node_modules/playwright" ]] && { printf '%s' "$c"; return; }
   done
-}
+}; _pkit() { cp "$UTILS/tf-mockup-parity.mjs" "$1/parity.mjs"; cp $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$1/"; }   # the mockup check's files, as parity.mjs
 # a fixture's http.server is ready when it answers, not after a fixed sleep: wait up to 10 s for the port
 _wait_port() {
   python3 -c '
@@ -1263,7 +1263,7 @@ own = {"AppManager": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^am_0?(\d{2,3
        "Chatur": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^ch_0?(\d{2,3})\(\)", suite)},
        "TrBlazeUI": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^tb_0?(\d{2,3})\(\)", suite)},
        "TechieBlog": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^bl_0?(\d{2,3})\(\)", suite)},
-       "Lekhak": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^lk_0?(\d{2,3})\(\)", suite)},
+       "Scribo": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^lk_0?(\d{2,3})\(\)", suite)},
        "Sevak": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^sv_0?(\d{2,3})\(\)", suite)},
        "TechieRag": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^tr_0?(\d{2,3})\(\)", suite)},
        "MyDiary": {"TF-%03d" % int(n) for n in re.findall(r"(?m)^md_0?(\d{2,3})\(\)", suite)}, "TrStudio": set()}
@@ -1403,7 +1403,7 @@ HTML
 <div data-testid="kpi-rework" class="tile">Rework 12</div></body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -1813,7 +1813,7 @@ HTML
 </body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -1954,7 +1954,7 @@ HTML
 </body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2155,7 +2155,7 @@ tf_045() {
     printf '<div class="tile" data-testid="tile-warn" style="background:#b45309">3 open</div></body></html>\n'
   } > "$d/misses.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2211,7 +2211,7 @@ tf_046() {
     printf '</body></html>\n'
   } > "$d/misses.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2287,7 +2287,7 @@ tf_047() {
     printf '</body></html>\n'
   } > "$d/misses.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2484,7 +2484,7 @@ _tf053_findings() {
 </body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3003,7 +3003,7 @@ am_011() {
   local d="$SCRATCH/am011"; mkdir -p "$d/docs/mockups"
   printf '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;font:14px/20px system-ui} .badge{display:inline-block;border-radius:8px;background:#2563eb;color:#fff;padding:2px 8px;height:20px}</style></head><body><div data-testid="dash-header"><h1>Dashboard</h1><span class="badge">3 open</span></div><table data-testid="dash-table"><tr><th>Name</th><th>Count</th></tr><tr><td>Alpha</td><td>12</td></tr></table></body></html>\n' > "$d/docs/mockups/dashboard.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$UTILS/tf-assets-browser.mjs" "$UTILS/tf-assets.sh" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-assets-browser.mjs" "$UTILS/tf-assets.sh" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   _inpage_server "$d" "$port"
   local out
@@ -3095,7 +3095,7 @@ am_014() {
   printf '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}</style></head><body><main style="height:600px;overflow-y:auto">%s</main><div style="height:900px"></div></body></html>\n' "$page" > "$d/escaped.html"
   cp "$d/docs/mockups/report.html" "$d/docs/mockups/escaped.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -3129,7 +3129,7 @@ am_015() {
   printf '%s%s</style></head><body><div data-testid="note"><span class="w">Not adopted on any device</span></div></body></html>\n' "$head" \
     '.w{display:inline-block;width:40px;padding:4px;line-height:1;font-size:10px}' > "$d/wrapped.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -3565,7 +3565,7 @@ am_028() {
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><h1 data-testid="groups-title">Groups</h1><div class="table-responsive" data-testid="groups-table"><table>%s</table></div>%s</body></html>\n' "$css" "$rows" "$tail" > "$d/groups.html"
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><h1 data-testid="groups-title">Groups</h1><div class="table-responsive" data-testid="groups-table"><p>14 groups</p><table>%s</table></div>%s</body></html>\n' "$css" "$rows" "$tail" > "$d/groups2.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-mockup-parity.mjs" "$d/parity.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  _pkit "$d"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3629,7 +3629,7 @@ ch_001() {
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="this-chatur"><div class="row"><svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg>Version 1.4</div><div class="row">Up to date<div data-tf-state="newer-build"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8"/></svg> Download 1.5</div></div></div></body></html>\n' "$css" > "$d/docs/mockups/pre.html"
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="this-chatur"><div class="row"><svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg>Version 1.4</div><div class="row">Up to date</div></div></body></html>\n' "$css" > "$d/site/pre/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3699,7 +3699,7 @@ MD
   - *Acceptance:* When the owner opens Bad, then the check-ins show.
 MD
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" "$UTILS/tf-test-guard.sh" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" "$UTILS/tf-test-guard.sh" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3857,7 +3857,7 @@ ch_005() {
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><nav data-testid="recent-list"><h3>Recent</h3></nav></body></html>\n' "$css" > "$d/site/empty/index.html"
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><nav data-testid="recent-list"><h3>Recent</h3><a>Chatur</a><a>Sevak</a></nav></body></html>\n' "$css" > "$d/site/bare/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3895,7 +3895,7 @@ ch_006() {
   # the same, with an icon of the box's own that the mockup does not draw
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="history-table"><p>%s Filter</p><table><thead><tr><th>Check-in</th><th>Message</th></tr></thead><tbody>%s</tbody></table></div></body></html>\n' "$css" "$ic" "$arows" > "$d/site/extra/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3922,14 +3922,14 @@ ch_007() {
   local css='<style>body{margin:0;font:14px/20px system-ui} a{display:flex;gap:6px;padding:4px} td{padding:4px} svg{width:16px;height:16px}</style>'
   local ic='<svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg>'
   local h='<!doctype html><html><head><meta charset="utf-8">'"$css"'</head><body>'
-  local mlist="$h<aside data-testid=\"recent-side\"><nav data-testid=\"recent-list\"><h3>Recent</h3><a data-testid=\"recent-tflens\" data-tf-state=\"sample-data\">${ic}TfLens</a><a data-testid=\"recent-astrolyfe\" data-tf-state=\"sample-data\">${ic}AstroLyfe</a></nav></aside></body></html>"
+  local mlist="$h<aside data-testid=\"recent-side\"><nav data-testid=\"recent-list\"><h3>Recent</h3><a data-testid=\"recent-tflens\" data-tf-state=\"sample-data\">${ic}TfLens</a><a data-testid=\"recent-orchardly\" data-tf-state=\"sample-data\">${ic}Orchardly</a></nav></aside></body></html>"
   for m in start extra; do printf '%s\n' "$mlist" > "$d/docs/mockups/$m.html"; done
   printf '%s<aside data-testid="recent-side"><nav data-testid="recent-list"><h3>Recent</h3><a data-testid="recent-chatur">%sChatur</a><a data-testid="recent-sevak">%sSevak</a><a data-testid="recent-xpenser">%sXpenser</a></nav></aside></body></html>\n' "$h" "$ic" "$ic" "$ic" > "$d/site/start/index.html"
   printf '%s<aside data-testid="recent-side"><nav data-testid="recent-list"><h3>%sRecent</h3><a data-testid="recent-chatur">%sChatur</a></nav></aside></body></html>\n' "$h" "$ic" "$ic" > "$d/site/extra/index.html"
   printf '%s<table data-testid="tools-table"><tbody data-tf-state="sample-data"><tr><td>%s</td><td>git</td></tr><tr><td>%s</td><td>dotnet</td></tr></tbody></table></body></html>\n' "$h" "$ic" "$ic" > "$d/docs/mockups/tools.html"
   printf '%s<div data-testid="tools-table"><table><tbody><tr><td>%s</td><td>node</td></tr></tbody></table></div></body></html>\n' "$h" "$ic" > "$d/site/tools/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4339,29 +4339,29 @@ tb_004() {
 }
 
 # --- TrBlazeUI TF-006: the closing-message guard mixed up entries that share a number ------------------
-# Every consumer numbers its own entries from TR-001, so TrBlazeUI holds a TR-002 in Lekhak's file and
-# another in TrStudio's. The guard read the bare id against all files and the last one won: Lekhak's
+# Every consumer numbers its own entries from TR-001, so TrBlazeUI holds a TR-002 in project L's file and
+# another in TrStudio's. The guard read the bare id against all files and the last one won: project L's
 # open TR-002, explained in its table and handed over in the prompt, was refused as "written about as an
 # open problem, but docs/TrStudio-TrBlazeUI-Feedback.md … records it as closed". An id is now read in the
 # file whose project its line names, else the one the message names; still several that disagree, the
 # message is asked to say whose. A closed entry named with its own consumer is still held to "closed".
 tb_006() {
   local d="$SCRATCH/tb006" c; mkdir -p "$d/docs"
-  for c in Lekhak TrStudio; do
+  for c in Scribo TrStudio; do
     printf '# TrBlazeUI feedback — found while building %s\n\n## Entries\n\n### TR-002 — Card header actions stack under the title\n\n- **Severity:** minor\n' "$c" > "$d/docs/$c-TrBlazeUI-Feedback.md"
   done
   python3 - "$d/docs/TrStudio-TrBlazeUI-Feedback.md" <<'PY'
 import sys; p = sys.argv[1]; s = open(p).read()
 open(p, "w").write(s.replace("stack under the title\n", "stack under the title\n\n> ✅ **Closed 2026-07-12** — re-checked here: the header row holds the action.\n", 1))
 PY
-  local good='Lekhak TR-002 is the one left.
+  local good='Scribo TR-002 is the one left.
 
 | Problem | What it affects | Does it block or break anything |
 |---|---|---|
-| Lekhak TR-002 — card header actions stack under the title | Every card with an action | No |
+| Scribo TR-002 — card header actions stack under the title | Every card with an action | No |
 
 ```
-Fix Lekhak TR-002 from docs/Lekhak-TrBlazeUI-Feedback.md.
+Fix Scribo TR-002 from docs/Scribo-TrBlazeUI-Feedback.md.
 ```'
   local bare='TR-002 is still a problem.
 
@@ -4378,8 +4378,8 @@ Fix Lekhak TR-002 from docs/Lekhak-TrBlazeUI-Feedback.md.
   o2="$(python3 "$UTILS/tf-owner-text.py" --root "$d" --final --stdin <<<"$bare" 2>&1)"; r2=$?
   o3="$(python3 "$UTILS/tf-owner-text.py" --root "$d" --final --stdin <<<"$closed" 2>&1)"; r3=$?
   [[ $r1 -eq 0 ]] && ! grep -q 'TR-002' <<<"$(grep FAIL <<<"$o1")" \
-    && ok tb_006a "Lekhak's open TR-002 is read in Lekhak's file, not in TrStudio's where a TR-002 is closed" \
-    || { bad tb_006a "Lekhak TR-002 was read against another consumer's file (exit $r1)"; note "$(grep FAIL <<<"$o1" | head -2)"; }
+    && ok tb_006a "Scribo's open TR-002 is read in Scribo's file, not in TrStudio's where a TR-002 is closed" \
+    || { bad tb_006a "Scribo TR-002 was read against another consumer's file (exit $r1)"; note "$(grep FAIL <<<"$o1" | head -2)"; }
   [[ $r2 -eq 1 ]] && grep -q 'TR-002 is an entry in several feedback files' <<<"$o2" \
     && ok tb_006b "a bare TR-002 that two files hold in different states is asked whose it is" \
     || { bad tb_006b "a bare id two files hold was read as one of them (exit $r2)"; note "$(grep FAIL <<<"$o2" | head -2)"; }
@@ -4416,7 +4416,7 @@ MD
                  || bad tb_005 "$((3-n)) of 3 library-handoff checks failed"
 }
 
-# --- Lekhak TF-001: the web head's secrets were in the Windows store, the copy ran in WSL ---------
+# --- project L TF-001: the web head's secrets were in the Windows store, the copy ran in WSL ---------
 # `dotnet user-secrets set` on Windows writes %APPDATA%\Microsoft\UserSecrets; the published copy run
 # on the WSL side looked in ~/.microsoft/usersecrets and stopped: "Required configuration value(s) not
 # set". The fake app reads its secrets where the .NET reader looks — $APPDATA first, then HOME.
@@ -4454,7 +4454,7 @@ SH
     || { bad lk_001b "--environment did not reach the app"; note "$(head -2 <<<"$out" | cut -c1-160) | $(cat "$d/app.env" 2>/dev/null)"; }
 }
 
-# --- Lekhak TF-002: a development head on HTTPS was UNREACHABLE to the screen check ---------------
+# --- project L TF-002: a development head on HTTPS was UNREACHABLE to the screen check ---------------
 lk_002() {
   local pw; pw="$(_pw_dir)"
   if [[ -z "$pw" ]] || ! command -v openssl >/dev/null 2>&1; then printf 'skipped: lk_002 — needs playwright (TF_PLAYWRIGHT_DIR) and openssl\n'; return; fi
@@ -4481,7 +4481,7 @@ PY
     || { bad lk_002 "the screen check could not open an HTTPS development head"; note "$(grep home <<<"$out" | head -1 | cut -c1-160)"; }
 }
 
-# --- Lekhak TF-004: the seven-day sweep deleted a fixture a spec reads ---------------------------
+# --- project L TF-004: the seven-day sweep deleted a fixture a spec reads ---------------------------
 lk_004() {
   local d="$SCRATCH/lk004"; mkdir -p "$d/.tfcore" "$d/tests/verify" "$d/tests/.artifacts/harness/hindi-src" "$d/tests/.artifacts/shots" "$d/tests/.artifacts/verify/screens"
   cat > "$d/tests/verify/hindi.spec.ts" <<'TS'
@@ -4512,7 +4512,7 @@ PY
     || { bad lk_004b "the keep rule stopped the sweep removing run output"; note "$(cd "$a" && find . -type f | tr '\n' ' ')"; }
 }
 
-# --- Lekhak TF-005: a route with a parameter, and a control of another state ----------------------
+# --- project L TF-005: a route with a parameter, and a control of another state ----------------------
 lk_005() {
   local pw; pw="$(_pw_dir)"
   if [[ -z "$pw" ]]; then printf 'skipped: lk_005 — needs playwright (set TF_PLAYWRIGHT_DIR=<a repo that has it>)\n'; return; fi
@@ -4545,7 +4545,7 @@ JS
     || { bad lk_005c "a route with no value was opened or dropped silently"; note "$(grep 'Post' <<<"$out" | head -1 | cut -c1-160)"; }
 }
 
-# --- Lekhak TF-006: the asset and mockup checks could not attach to a desktop head ----------------
+# --- project L TF-006: the asset and mockup checks could not attach to a desktop head ----------------
 # The desktop head is stood in for by a browser started with its DevTools port open, showing a
 # one-page app that routes on popstate, as an embedded-browser head does.
 lk_006() {
@@ -4577,7 +4577,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$UTILS/tf-assets-browser.mjs" "$UTILS/tf-assets.sh" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-assets-browser.mjs" "$UTILS/tf-assets.sh" "$d/"
   local port cport exe
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
@@ -4604,7 +4604,7 @@ print(s['verdict'], w['compared'] > 0)" 2>&1 )"
   kill "$br" "$srv" 2>/dev/null; wait "$br" 2>/dev/null
 }
 
-# --- Lekhak TF-007: a re-run could not clear a set-up failure; a targeted verify emptied the ledger
+# --- project L TF-007: a re-run could not clear a set-up failure; a targeted verify emptied the ledger
 lk_007() {
   local d="$SCRATCH/lk007"; mkdir -p "$d/tests/.artifacts/verify" "$d/docs"
   # a part from before tests carried their own outcome, failing on a service nobody started …
@@ -4649,7 +4649,7 @@ JS
     || bad lk_007c "the guard read an older run's row as today's (yesterday's row rc=$rc3, want 2; today's rc=$rc2, want 0)"
 }
 
-# --- Lekhak TF-010: the mockup check graded the app in the theme the viewer last picked -----------
+# --- project L TF-010: the mockup check graded the app in the theme the viewer last picked -----------
 # An attached app showing the viewer's saved dark theme against a light mockup: every accent control
 # read "mockup accent, app neutral". The app's theme must also be back as it was when the check ends.
 lk_010() {
@@ -4664,7 +4664,7 @@ lk_010() {
   printf '<!doctype html><html data-theme="dark"><head><meta charset="utf-8"><style>%s</style></head><body><div id="root"></div><script>function draw(){document.getElementById("root").innerHTML=location.pathname==="/dashboard"?%s:"<p>Home</p>";}window.addEventListener("popstate",draw);draw();</script></body></html>\n' \
     "$css" "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$body")" > "$d/site/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port cport exe
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
@@ -4688,7 +4688,7 @@ import('playwright').then(async ({chromium}) => { const b = await chromium.conne
   kill "$br" "$srv" 2>/dev/null; wait "$br" 2>/dev/null
 }
 
-# --- Lekhak TF-019: a CI failure was reproduced with a warm package cache, so it "passed" here --------
+# --- project L TF-019: a CI failure was reproduced with a warm package cache, so it "passed" here --------
 # CI failed with NETSDK1112 because the win-x64 runtime pack was never downloaded; the developer's
 # ~/.nuget/packages already held it, so triage-and-fix ran the workflow's commands, saw them pass and
 # called the failure fixed. The next CI run failed again. A reproduction runs on a clean copy with
@@ -4737,7 +4737,7 @@ jobs:
     || bad lk_019c "a CI failure can still be 'fixed' on the strength of a warm-cache local run"
 }
 
-# --- Lekhak TF-020: suite-level gate records were counted as failures, passes included ----------------
+# --- project L TF-020: suite-level gate records were counted as failures, passes included ----------------
 # gates.jsonl lines 76-79: {"gate":"verify-suite"|"unit-tests"|"build","result":"pass"|"fail"}, no req_id,
 # no verdict. The report counted all four as failures (72 instead of 68), one in the build row. They are
 # now scored nowhere and named as malformed, and the emitter refuses a gate record without both fields.
@@ -4765,9 +4765,9 @@ print(m.get('gate_distribution_n'), dict(m.get('gate_distribution', {})), a.get(
     || { bad lk_020b "the emitter wrote a gate record with no req_id or verdict (records written: ${n:-0})"; note "$(head -1 <<<"$o1$o2" | cut -c1-160)"; }
 }
 
-# --- Lekhak TF-021: the booted desktop app's debugging address never reached the browser tests -------
+# --- project L TF-021: the booted desktop app's debugging address never reached the browser tests -------
 # `tf-verify-tests.sh --base http://<host>:9223` (the address tf-verify-boot.sh printed for the Windows
-# head) set only BASE_URL; Lekhak's connectOverCDP helper read ADMIN_CDP and fell back to :9334, and every
+# head) set only BASE_URL; project L's connectOverCDP helper read ADMIN_CDP and fell back to :9334, and every
 # desktop test failed after ten minutes. A debugging address now reaches the tests as CDP_URL; a suite
 # that reads CDP_URL nowhere is refused at once; a web --base gets no CDP_URL. npx is replaced.
 lk_021() {
@@ -4810,7 +4810,7 @@ SH
   kill "$s1" "$s2" 2>/dev/null
 }
 
-# --- Lekhak TF-022: a mockup in a subfolder of docs/mockups/ was reported as missing ------------------
+# --- project L TF-022: a mockup in a subfolder of docs/mockups/ was reported as missing ------------------
 # list.json named docs/mockups/admin/prompt-manager.html, but the parity line tf-verify-list printed was
 # `--screen prompt-manager=…` and the parity check looked only at docs/mockups/prompt-manager.html:
 # NO-MOCKUP, so the design comparison silently did not run. --list now gives each screen its mockup, a
@@ -4827,7 +4827,7 @@ lk_022() {
   printf "$page" "Editor" > "$d/site/story/editor/index.html"
   printf '{"screens":[{"name":"Prompt Manager","route":"/admin/prompt-manager/","mockup":"docs/mockups/admin/prompt-manager.html"},{"name":"Story editor","route":"/story/editor/","mockup":"docs/mockups/story/editor.html"}]}\n' > "$d/tests/.artifacts/verify/list.json"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4932,7 +4932,7 @@ ch_011() {
   local d="$SCRATCH/ch011"; mkdir -p "$d"
   bash "$ROOT/tests/regression/ch011/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   [[ -f "$UTILS/tf-menus.mjs" ]] && cp "$UTILS/tf-menus.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
@@ -5085,7 +5085,7 @@ for s in json.load(open('$d/screens.json'))['screens']: print(s['name'], s['rend
     || { bad ch_009 "progress bar: $(tr '\n' ' ' <<<"$out" | cut -c1-240)"; }
 }
 
-# --- Lekhak TF-024: every screen was graded in light mode only ----------------------------------------
+# --- project L TF-024: every screen was graded in light mode only ----------------------------------------
 # 20 of 20 admin screens had unreadable text in dark mode (1.03 : 1, white panels in a dark shell) and
 # all were Verified. The screen check now runs light and, when the app has one, dark; it measures text
 # against the colour painted behind it and flags a large light panel in dark mode. The mockup check
@@ -5097,14 +5097,14 @@ lk_024() {
   local base='body{margin:0;font:16px/24px system-ui} .card{padding:16px;margin:16px;width:600px;height:240px;border-radius:8px} .muted{color:#666}'
   # the app: a dark theme on data-theme whose card forgot its dark colours, and a disabled button
   local dark='[data-theme="dark"] body{background:#111;color:#eee} [data-theme="dark"] .card{background:#fff} [data-theme="dark"] .card h2{color:#f4f4f4} .card{background:#f8f8f8}'
-  local body='<div class="card" data-testid="studio-card"><h2>AI Story Studio</h2><p class="muted">Write a story</p><button disabled style="color:#ddd;background:#eee">Off</button></div>'
+  local body='<div class="card" data-testid="studio-card"><h2>AI Note Studio</h2><p class="muted">Write a note</p><button disabled style="color:#ddd;background:#eee">Off</button></div>'
   printf '<!doctype html><html data-theme="light"><head><meta charset="utf-8"><style>%s %s</style></head><body>%s</body></html>\n' "$base" "$dark" "$body" > "$d/site/studio/index.html"
   printf '<!doctype html><html data-theme="light"><head><meta charset="utf-8"><style>%s .card{background:#f8f8f8}</style></head><body>%s</body></html>\n' "$base" "$body" > "$d/docs/mockups/studio.html"
   # an app with no dark theme at all, readable in light
   printf '<!doctype html><html><head><meta charset="utf-8"><style>%s .card{background:#f8f8f8}</style></head><body><div class="card" data-testid="plain-card"><h2>Plain</h2><p class="muted">Readable</p></div></body></html>\n' "$base" > "$d/site/plain/index.html"
   cp "$d/site/plain/index.html" "$d/docs/mockups/plain.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -5134,7 +5134,7 @@ print(s['verdict'], ','.join(s.get('themes', [])), '|'.join(w.get('colour_not_co
   kill "$srv" 2>/dev/null
 }
 
-# --- Lekhak TF-025: the dark pass compared the app in the viewer's site theme ------------------------
+# --- project L TF-025: the dark pass compared the app in the viewer's site theme ------------------------
 # The mockup's site theme (data-site-theme="fluent-modern", blue primary) was put on the app for the
 # first pass and taken off before the dark pass, so the app was drawn dark in the viewer's own site
 # theme (minimal, grey primary) and every primary control read "mockup accent, app neutral". The site
@@ -5152,7 +5152,7 @@ lk_025() {
   printf '<!doctype html><html data-site-theme="minimal" data-theme="dark" class="dark"><head><meta charset="utf-8"><style>%s html.dark body{background:#111;color:#eee}</style></head><body><div id="root"></div><script>function draw(){document.getElementById("root").innerHTML=location.pathname==="/crawler"?%s:"<p>Home</p>";}window.addEventListener("popstate",draw);draw();</script></body></html>\n' \
     "$css" "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$body")" > "$d/site/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port cport exe
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
@@ -5177,8 +5177,8 @@ import('playwright').then(async ({chromium}) => { const b = await chromium.conne
   kill "$br" "$srv" 2>/dev/null; wait "$br" 2>/dev/null
 }
 
-# --- Lekhak TF-008: a working mockup link into a subfolder was failed ----------------------------------
-# Lekhak keeps its two heads' mockups in docs/mockups/admin/ and docs/mockups/web/. index.html links
+# --- project L TF-008: a working mockup link into a subfolder was failed ----------------------------------
+# project L keeps its two heads' mockups in docs/mockups/admin/ and docs/mockups/web/. index.html links
 # to admin/connection-settings.html, which opens, and the checker failed all 60 such links ("does not
 # open from docs/mockups/"), hiding real findings. A link is now resolved from the mockup's folder and
 # accepted when the file is there at any depth; a missing file, a leading slash and a path out of
@@ -5204,7 +5204,7 @@ PY
     || { bad lk_008b "a broken link was let through"; note "$(tr '\n' ' ' <<<"$out" | cut -c1-200)"; }
 }
 
-# --- Lekhak TF-026: the Mac boot said BOOTED on a machine no mac2 session could drive ------------------
+# --- project L TF-026: the Mac boot said BOOTED on a machine no mac2 session could drive ------------------
 # On a fresh macOS 27 / Xcode 27 machine every mac2 session failed: Automation Mode wanted a password,
 # and mac2 4.0.4 could not build its helper under Xcode 27. The boot checked neither and printed
 # BOOTED. It now stops before the build and names each fix. Stubbed tools stand in for the Mac's own,
@@ -5240,7 +5240,7 @@ lk_026() {
     || { bad lk_026c "the boot went on with a driver that cannot run"; note "$(tail -1 <<<"$out" | cut -c1-200)"; }
 }
 
-# --- Lekhak TF-027: the Mac screen check graded screens it never showed -------------------------------
+# --- project L TF-027: the Mac screen check graded screens it never showed -------------------------------
 # On BlogAdmin's Mac head 13 of 18 screens were unreachable and one passed on the Dashboard: the list
 # did not say which project serves a screen (9 website pages were driven on the desktop app), and a
 # screen was reached only by a control labelled with its exact name ("Manage Images" is "Images" in
@@ -5286,7 +5286,7 @@ PY
 }
 
 # --- MISS-TechieFlow-20261009-04: a theme pass that throws was dropped, and the screen passed on the rest
-# Found while fixing Lekhak TF-025. This app breaks the page the moment it is put in dark mode.
+# Found while fixing project L TF-025. This app breaks the page the moment it is put in dark mode.
 lk_025e() {
   local pw; pw="$(_pw_dir)"
   if [[ -z "$pw" ]]; then printf 'skipped: lk_025e — needs playwright (set TF_PLAYWRIGHT_DIR=<a repo that has it>)\n'; return; fi
@@ -5298,7 +5298,7 @@ lk_025e() {
   sed 's|</body>|<script>new MutationObserver(() => { if (document.documentElement.dataset.theme === "dark") Element.prototype.getBoundingClientRect = () => { throw new Error("gone"); }; }).observe(document.documentElement, { attributes: true });</script></body>|' \
     "$d/docs/mockups/leaves.html" > "$d/site/leaves/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -5313,7 +5313,7 @@ print(s['verdict'], ','.join(s.get('themes', [])), len(s.get('not_compared', [])
     || { bad lk_025e "a thrown theme pass was dropped: $out (want 'ERROR light 1')"; }
 }
 
-# --- Lekhak TF-023: *amend-docs saw ~130 old document findings as new ----------------------------------
+# --- project L TF-023: *amend-docs saw ~130 old document findings as new ----------------------------------
 # tf-phase.sh start baselined only the checklists and PROJECT-STATUS.md, while *amend-docs closes on
 # `tf-doc-check.sh --app`: the BRD's old header, section and size findings printed as FAIL. Every file
 # --app reads is now baselined, a size finding whose count did not grow stays old, and a finding the
@@ -5369,10 +5369,10 @@ bl_001() {
     || bad bl_001b "growth past the maximum was hidden by the baseline after a re-size"
 }
 
-# --- Lekhak TF-028: amend-docs wrote a removed row in a form the check refused -------------------------
+# --- project L TF-028: amend-docs wrote a removed row in a form the check refused -------------------------
 # Step 7 wrote `N/A (removed {date})`; the check allows only `N/A`. And a kept N/A row was still asked
 # for an acceptance line, a BRD item, a mockup and a detail entry it cannot have: 13 findings on
-# Lekhak that no edit could clear. The task now writes `N/A`, % 0, the date in Remarks, and the check
+# project L that no edit could clear. The task now writes `N/A`, % 0, the date in Remarks, and the check
 # leaves the detail rules off N/A rows while a live row still gets them.
 lk_028() {
   local d="$SCRATCH/lk028"; mkdir -p "$d/docs" "$d/.tfcore"
@@ -5404,8 +5404,8 @@ MD
     || { bad lk_028b "amend-docs still writes a status the check refuses: $step7"; }
 }
 
-# --- Lekhak TF-029: the gate could never pass for a phase kept whole past the size cap ------------------
-# Lekhak's phase 1 (402 rows, 348 requirements) was built before the cap, and the owner chose to keep it
+# --- project L TF-029: the gate could never pass for a phase kept whole past the size cap ------------------
+# project L's phase 1 (402 rows, 348 requirements) was built before the cap, and the owner chose to keep it
 # as one document. The check failed it on every command, with no way to record that decision. A Phases
 # row with status kept-whole now turns that phase's cap and word maximum into WARN; any other status
 # still FAILs.
@@ -5430,7 +5430,7 @@ PY
     || { bad lk_029b "a kept-whole phase still fails the gate"; note "$(grep -E 'cap is|kept-whole' <<<"$kept" | tr '\n' ';' | cut -c1-240)"; }
 }
 
-# --- Lekhak TF-030: Cmd+= did nothing in a Blazor Hybrid Mac head, and nothing asked for zoom -----------
+# --- project L TF-030: Cmd+= did nothing in a Blazor Hybrid Mac head, and nothing asked for zoom -----------
 # BlogAdmin's WKWebView had no zoom, so text was too small on a high-resolution Mac. coding-standards-dotnet.md
 # §9b now asks every BlazorWebView head for OS zoom (snippet .tfcore/standards/blazor-zoom.cs.txt);
 # tf-maccatalyst-check.sh warns about a head without it, and a checklist row ending "zoom-check: keys|kept"
@@ -5466,7 +5466,7 @@ JS
     || bad lk_030c "the template's zoom acceptance line counts $n words"
 }
 
-# --- Lekhak TF-032: tf-build.sh said NOT-RUN on the Mac Catalyst Xcode check the boot already passed ---
+# --- project L TF-032: tf-build.sh said NOT-RUN on the Mac Catalyst Xcode check the boot already passed ---
 # The 26.5 Mac Catalyst SDK refuses Xcode 27 ("requires Xcode 26.6. The current version of Xcode is
 # 27.0"). tf-verify-boot.sh built again with -p:ValidateXcodeVersion=false; tf-build.sh, and the unit
 # rung of tf-verify-tests.sh that calls it, read the error as a wrong rung and stopped at NOT-RUN, so
@@ -5489,7 +5489,7 @@ SH
     || { bad lk_032 "tf-build.sh still stops on the Xcode check"; note "$(grep -E '^(note|PASS|FAIL|NOT-RUN)' <<<"$out" | tr '\n' ';' | cut -c1-200)"; }
 }
 
-# --- Lekhak TF-018: a passing unit test was given the reason "unit test skipped" ---------------------
+# --- project L TF-018: a passing unit test was given the reason "unit test skipped" ---------------------
 # The console-log reader wrote "unit test skipped: <name>" for every outcome that was not a failure, so
 # REQ-NFR-042's passing test carried a skip reason in tests.json. A pass has no reason; a skip and a
 # failure keep theirs.
@@ -5512,7 +5512,7 @@ print('|'.join(next(iter(r[k]['outcomes'].values()))['reason'] for k in ('REQ-NF
     || { bad lk_018 "a unit test's reason does not match its outcome"; note "$got"; }
 }
 
-# --- Lekhak TF-017: a verify of one no-screen NFR row ran the whole browser suite -----------------
+# --- project L TF-017: a verify of one no-screen NFR row ran the whole browser suite -----------------
 # tf-verify-tests.sh never read list.json, so `*verify REQ-NFR-042` (one row, a unit test, no screen)
 # ran every spec under tests/verify/ and was stopped at 30 minutes. A scope of ids now runs only the
 # browser tests carrying those ids, and none at all when no row has a screen and no browser test names
@@ -5548,8 +5548,8 @@ SH
     || { bad lk_017c "a full verify was filtered or skipped"; note "$(cat "$d/c/npx.args" 2>/dev/null)"; }
 }
 
-# --- Lekhak TF-016: *amend-docs deleted a paragraph a unit test guards, and only CI noticed ---------
-# VerificationRuleDocTests reads docs/Lekhak-UsageGuide.md. *amend-docs removed the quoted REQ-NFR-042
+# --- project L TF-016: *amend-docs deleted a paragraph a unit test guards, and only CI noticed ---------
+# a document test reads docs/the project's UsageGuide. *amend-docs removed the quoted REQ-NFR-042
 # paragraph, ran no test, closed green, and CI failed. tf-doc-tests.sh runs the unit tests when a test
 # reads a document the command changed; the status gate and *amend-docs name it.
 lk_016() {
@@ -5579,7 +5579,7 @@ SH
     || bad lk_016c "a command that edits documents is not told to run the tests that read them"
 }
 
-# --- Lekhak TF-015: a rendered index kept its links to sibling .md files ------------------------------
+# --- project L TF-015: a rendered index kept its links to sibling .md files ------------------------------
 # A split guide's index linked ./Fx-ProductGuide-Admin.md; the HTML kept that href, so a reader clicking
 # through in a browser landed on raw markdown. A link to a page that is rendered becomes .html; one to a
 # markdown file with no rendered twin, a web link and a never-rendered checklist stay as written.
@@ -5604,10 +5604,10 @@ lk_015() {
     || bad lk_015c "rendered alone, the index went back to linking raw markdown"
 }
 
-# --- Lekhak TF-014: the DevGuide lister crashed on a hidden build folder -------------------------------
+# --- project L TF-014: the DevGuide lister crashed on a hidden build folder -------------------------------
 # walk() went into .tfbuild/ (not pruned) and lstrip("./") ate the dot, so .tfbuild/… became tfbuild/…,
 # which does not exist: "[Errno 2] No such file or directory", exit 2, and *devguide --update could not
-# run. --update also counted only src/, and Lekhak's code is in source/.
+# run. --update also counted only src/, and project L's code is in source/.
 lk_014() {
   local d="$SCRATCH/lk014"; mkdir -p "$d/.tfcore" "$d/docs" "$d/source/Web/Pages" "$d/.tfbuild/Chk/Debug/.playwright/package"
   printf 'appKind: app\nappPhase: 1\n' > "$d/.tfcore/core-config.yaml"
@@ -5623,7 +5623,7 @@ lk_014() {
   grep -q 'source/Web/Pages/Home.razor' <<<"$out" && grep -q '1 source file(s) changed' <<<"$out" \
     && ok lk_014b "--update counts a changed file under source/, not only src/" \
     || { bad lk_014b "--update missed the change under source/"; note "$(grep -- '--update\|changed' <<<"$out" | head -2)"; }
-  # a guide kept under another name (Lekhak: docs/devguides/, one file per role) is named, not ignored
+  # a guide kept under another name (project L: docs/devguides/, one file per role) is named, not ignored
   mkdir -p "$d/docs/devguides"; mv "$d/docs/Fx-DevGuide.md" "$d/docs/devguides/Fx-DevGuide-Admin.md"
   out="$(cd "$d" && python3 "$UTILS/tf-devguide-list.py" Fx --update 2>&1)"
   grep -q 'docs/devguides/Fx-DevGuide-Admin.md' <<<"$out" \
@@ -5631,7 +5631,7 @@ lk_014() {
     || { bad lk_014c "--update said everything is new and named no existing guide"; note "$(grep -- '--update' <<<"$out" | head -1)"; }
 }
 
-# --- Lekhak TF-013: the TF-010 theme switch left the app's class="dark" on --------------------------
+# --- project L TF-013: the TF-010 theme switch left the app's class="dark" on --------------------------
 # The app keeps its dark colours on a class (html.dark …), as a class-driven dark mode does. TF-010 set
 # data-theme to the mockup's "light" but left the class, so the badge stayed dark: "mockup accent, app
 # neutral". The class must follow the mockup too, and be back on the app when the check ends.
@@ -5647,7 +5647,7 @@ lk_013() {
   printf '<!doctype html><html data-theme="dark" class="dark bg-light"><head><meta charset="utf-8"><style>%s</style></head><body><div id="root"></div><script>function draw(){document.getElementById("root").innerHTML=location.pathname==="/dashboard"?%s:"<p>Home</p>";}window.addEventListener("popstate",draw);draw();</script></body></html>\n' \
     "$css" "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$body")" > "$d/site/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port cport exe
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
@@ -5671,20 +5671,20 @@ import('playwright').then(async ({chromium}) => { const b = await chromium.conne
   kill "$br" "$srv" 2>/dev/null; wait "$br" 2>/dev/null
 }
 
-# --- Lekhak TF-011: a state-only box first in a card shifted every positional key below it -------
+# --- project L TF-011: a state-only box first in a card shifted every positional key below it -------
 lk_011() {
   local pw; pw="$(_pw_dir)"
   if [[ -z "$pw" ]]; then printf 'skipped: lk_011 — needs playwright (set TF_PLAYWRIGHT_DIR=<a repo that has it>)\n'; return; fi
   local d="$SCRATCH/lk011"; mkdir -p "$d/site/conn" "$d/site/conn2" "$d/docs/mockups"
   local css='<style>body{margin:0;font:14px/20px system-ui} .alert{border:1px solid #c00;padding:8px} .badge{display:inline-block;border-radius:8px;background:#2563eb;color:#fff;padding:2px 8px;height:20px}</style>'
   local row='<div class="row">Host <span class="badge">localhost</span></div><div class="row">Port <span class="badge">5432</span></div>'
-  # Lekhak's own mark, and the framework's
+  # project L's own mark, and the framework's
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="conn-card"><div class="alert" role="alert" data-state-testid="conn-reason">The database is unreachable.</div>%s</div></body></html>\n' "$css" "$row" > "$d/docs/mockups/conn.html"
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="conn-card"><div class="alert" data-tf-state="database down">The database is unreachable.</div>%s</div></body></html>\n' "$css" "$row" > "$d/docs/mockups/conn2.html"
   # the app's first view: the database answers, so there is no alert
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="conn-card">%s</div></body></html>\n' "$css" "$row" | tee "$d/site/conn/index.html" > "$d/site/conn2/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -5698,7 +5698,7 @@ for s in json.load(open('$d/parity.json'))['screens']: print(s['screen'], s['ver
     || { bad lk_011 "the state-only box was paired with the app's first row"; note "$(tr '\n' ' ' <<<"$out" | cut -c1-200)"; }
 }
 
-# --- Lekhak TF-012: the checker failed a Remark the verdict script wrote ---------------------------
+# --- project L TF-012: the checker failed a Remark the verdict script wrote ---------------------------
 # A test titled "… shows Found/Not found …" was copied into the Remark, and tf-doc-check read it as an
 # agent saying a file is not present. The verdict now quotes the title; the checker skips quotes. An
 # agent's own unquoted "not found" still fails.
@@ -6096,10 +6096,10 @@ print(r.get('tokens_scope'), r.get('tokens_out'), r.get('subagent_runs'), r.get(
     || bad oc_v2 "OpenCode 2 tokens: got '$got' (want 'tree 350 1 {'p/m1': 350}')"
 }
 
-# --- Lekhak TF-033: the dark pass drew a state the app never shows ------------------------------------
-# Lekhak's light mode is <html data-theme="light" data-site-theme="fluent-modern" class="">; its own
+# --- project L TF-033: the dark pass drew a state the app never shows ------------------------------------
+# project L's light mode is <html data-theme="light" data-site-theme="fluent-modern" class="">; its own
 # switch sets data-theme and the `dark` class together. FORCE flipped data-theme but added `dark` only
-# when no theme attribute was declared, so Lekhak's dark variables met TrBlazeUI's light tokens: an
+# when no theme attribute was declared, so project L's dark variables met TrBlazeUI's light tokens: an
 # Info Alert read rgb(250,250,250) on rgb(229,246,255), 1.06 : 1, a false FAIL. The dark pass now adds
 # `dark` whenever no light/dark class is on the page, and the restore takes it off again.
 lk_033() {
@@ -6134,10 +6134,10 @@ JS
     || { bad lk_033b "the page was not put back: ${out##*|} (want 'light fluent-modern \"\"')"; }
 }
 
-# --- Lekhak TF-034, TechieRag TF-007: the Stop hook named the BRD-status command with the phase in the app --
+# --- project L TF-034, TechieRag TF-007: the Stop hook named the BRD-status command with the phase in the app --
 # With appPhase 3 and an earlier or current phase checklist newer than its BRD, guard-status-html.sh
-# printed `tf-brd-status.sh Lekhak-P3`, the file stem. The script added the phase again and looked for
-# docs/Lekhak-P3-P3-Checklist.md: "nothing to do", the BRD stayed older and the hook kept blocking. The
+# printed `tf-brd-status.sh project L-P3`, the file stem. The script added the phase again and looked for
+# docs/project L-P3-P3-Checklist.md: "nothing to do", the BRD stayed older and the hook kept blocking. The
 # hook now prints `<App> --phase <n>`, and the script also reads an already-suffixed name as that phase.
 lk_034() {
   local d="$SCRATCH/lk034" n; mkdir -p "$d/docs" "$d/.tfcore/.session" "$d/.tfcore/utils"
@@ -6177,10 +6177,10 @@ MD
     || { bad lk_034b "the BRD was not refreshed: $(tr '\n' ' ' <<<"$out" | cut -c1-240)"; }
 }
 
-# --- Lekhak TF-035: an unticked library checkbox was "empty", so its screen's rows were RENDER-FAIL -----
+# --- project L TF-035: an unticked library checkbox was "empty", so its screen's rows were RENDER-FAIL -----
 # TrBlazeUI draws <Checkbox> as <button role="checkbox" aria-checked="false"> with no text and no child
 # until ticked. The screen check counted an anchor filled only for text, a native field, or a painting
-# child, so AI Story Studio's show-verify-stories-toggle read empty and 20 phase-3 rows failed render.
+# child, so a studio screen's a toggle read empty and 20 phase-3 rows failed render.
 # The mockup check also said "border style differs — mockup none, app solid", because the mockup's
 # native checkbox is drawn by the browser, not by a CSS border. A painted checkbox/switch/radio now
 # counts as drawn, the two kinds are not compared by border, and an unpainted empty box is still empty.
@@ -6190,17 +6190,17 @@ lk_035() {
   local d="$SCRATCH/lk035" s
   mkdir -p "$d/docs/mockups"
   local css='<style>body{margin:0;font:14px/20px system-ui;padding:16px} .cb{width:16px;height:16px;border:1px solid #888;border-radius:3px;background:#fff;padding:0}</style>'
-  local mock='<label><input type="checkbox" data-testid="show-verify-stories-toggle"> Show verify stories</label>'
-  local page='<!doctype html><html><head><meta charset="utf-8">%s</head><body><h1>AI Story Studio</h1>%s</body></html>\n'
+  local mock='<label><input type="checkbox" data-testid="show-verify-notes-toggle"> Show verify stories</label>'
+  local page='<!doctype html><html><head><meta charset="utf-8">%s</head><body><h1>AI Note Studio</h1>%s</body></html>\n'
   for s in checkbox switch blank; do
     mkdir -p "$d/site/$s"
     printf "$page" "$css" "$mock" > "$d/docs/mockups/$s.html"
   done
-  printf "$page" "$css" '<label><button type="button" class="cb" role="checkbox" aria-checked="false" data-testid="show-verify-stories-toggle"></button> Show verify stories</label>' > "$d/site/checkbox/index.html"
-  printf "$page" "$css" '<label><button type="button" class="cb" role="switch" aria-checked="false" data-testid="show-verify-stories-toggle"></button> Show verify stories</label>' > "$d/site/switch/index.html"
-  printf "$page" "$css" '<label><div data-testid="show-verify-stories-toggle" style="width:16px;height:16px"></div> Show verify stories</label>' > "$d/site/blank/index.html"
+  printf "$page" "$css" '<label><button type="button" class="cb" role="checkbox" aria-checked="false" data-testid="show-verify-notes-toggle"></button> Show verify stories</label>' > "$d/site/checkbox/index.html"
+  printf "$page" "$css" '<label><button type="button" class="cb" role="switch" aria-checked="false" data-testid="show-verify-notes-toggle"></button> Show verify stories</label>' > "$d/site/switch/index.html"
+  printf "$page" "$css" '<label><div data-testid="show-verify-notes-toggle" style="width:16px;height:16px"></div> Show verify stories</label>' > "$d/site/blank/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -6215,7 +6215,7 @@ for s in json.load(open('$d/screens.json'))['screens']: print(s['name'], s['rend
 import json
 for s in json.load(open('$d/parity.json'))['screens']: print(s['screen'], '|'.join(f['detail'][:60] for f in s.get('findings', []) if 'border' in f['detail']))" 2>&1)"
   grep -q '^checkbox OK $' <<<"$out" && grep -q '^switch OK $' <<<"$out" \
-    && grep -q '^blank EMPTY anchored control "show-verify-stories-toggle" (div) is empty' <<<"$out" \
+    && grep -q '^blank EMPTY anchored control "show-verify-notes-toggle" (div) is empty' <<<"$out" \
     && ok lk_035a "an unticked role=checkbox or role=switch that paints its own box is drawn; an unpainted empty box is still empty" \
     || { bad lk_035a "unticked checkbox: $(tr '\n' ' ' <<<"$out" | cut -c1-260)"; }
   # 2026-11-10: lk_035a failed once in a full run on "could not open /blank/: page.goto: net::ERR_NETWORK_CHANGED".
@@ -6353,7 +6353,7 @@ std_q4a() {
 _sv_parity() {
   local d="$1" pw; pw="$(_pw_dir)"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -6393,7 +6393,7 @@ sv_010() {
     || { bad sv_010 "the sample badge was graded on what its sample says, or the other badge was not graded"; note "$(cut -c1-260 <<<"$out")"; }
 }
 
-# --- Lekhak TF-036: the document tests were built on the WSL side over an obj/ the Windows build owns -----
+# --- project L TF-036: the document tests were built on the WSL side over an obj/ the Windows build owns -----
 # Stand-in dotnet (WSL: MSB3491 on the Windows-written obj/) and cmd.exe (passes) on PATH; nothing is built.
 lk_036() {
   local d="$SCRATCH/lk036" o; o="$d/tests/.artifacts/build/obj/Fx.Tests"; mkdir -p "$d/bin" "$d/home" "$d/docs" "$d/src/App" "$d/tests/Fx.Tests" "$o"
@@ -6408,7 +6408,7 @@ lk_036() {
   run_d() { ( cd "$d" && HOME="$d/home" PATH="$d/bin:/usr/bin:/bin" TF_BUILD_PLATFORM=wsl TF_BUILD_LOCK_WAIT=0 \
               bash "$UTILS/tf-doc-tests.sh" docs/Fx-P3-Checklist.md ) 2>&1; }
   local out1 out2 out3
-  # Lekhak's state: a failed WSL attempt had already written "wsl" into the test project's obj/
+  # project L's state: a failed WSL attempt had already written "wsl" into the test project's obj/
   echo wsl > "$o/.tf-build-side"; out1="$(run_d)"
   # outside a MAUI solution: the obj/ record decides; "windows" starts there, "wsl" stays on WSL
   rm -f "$d/Fx.sln"; echo windows > "$o/.tf-build-side"; out2="$(run_d)"
@@ -6894,7 +6894,7 @@ sv_012() {
 }
 
 # --- AppManager TF-030, TechieBlog TF-002, Chatur TF-018: a WSL web head ran where WSL could not reach it --
-# A web project in a solution with a MAUI head was published Windows-side (Lekhak TF-036) and its copy run
+# A web project in a solution with a MAUI head was published Windows-side (project L TF-036) and its copy run
 # there on `localhost`, which NAT-mode WSL cannot reach: NONE kind=host on a working app. A web project with
 # no MAUI target of its own now publishes and runs on WSL; with no dotnet on WSL the Windows copy is bound
 # to 0.0.0.0 and reached at localhost or the gateway; TF_BOOT_RUNNER=wsl|windows names the side. Stand-in
@@ -7028,15 +7028,15 @@ const s = await openSession('http://127.0.0.1:$port', { bundleId: 'fx', appPath:
 # --- shared by lk_037 and sv_011: an app with a pushState router, attached over CDP like a desktop head ---
 # <dir> <mode: slow|frozen>: writes server.py and the mockups, starts the server and a headless Chromium
 # with a DevTools port; sets CDP_PORT, CDP_SRV and CDP_BR. slow: every route change draws the new page
-# 4 s after the address changes, the top bar first still naming the previous page (Lekhak TF-037).
+# 4 s after the address changes, the top bar first still naming the previous page (project L TF-037).
 # frozen: requestAnimationFrame never calls back, like a minimized Windows window (Sevak TF-011).
 # scrolled: the window opens on /studio as a browser test left it: scrolled 25 px down a long page, with
 # the top bar still holding the test's state (a 60 px "Review queue" line in a 40 px bar) until the page is
-# drawn again (Lekhak TF-038). Like a Blazor router, a move to the route already drawn draws nothing.
+# drawn again (project L TF-038). Like a Blazor router, a move to the route already drawn draws nothing.
 _cdp_app() {
   local d="$1" mode="$2"; mkdir -p "$d/docs/mockups"
   local css='body{margin:0;font:14px/20px system-ui;background:#fff;color:#111} header{height:40px;background:#f3f4f6} .card{margin:16px;padding:12px;border:1px solid #ccc;width:400px}'
-  printf '<!doctype html><html><head><meta charset="utf-8"><style>%s</style></head><body><header data-testid="admin-topbar">Story Studio</header><div class="card" data-testid="studio-editor">Write a story</div></body></html>\n' "$css" > "$d/docs/mockups/studio.html"
+  printf '<!doctype html><html><head><meta charset="utf-8"><style>%s</style></head><body><header data-testid="admin-topbar">Note Studio</header><div class="card" data-testid="studio-editor">Write a note</div></body></html>\n' "$css" > "$d/docs/mockups/studio.html"
   printf '<!doctype html><html><head><meta charset="utf-8"><style>%s</style></head><body><header data-testid="admin-topbar">AI Setup</header><div class="card" data-testid="embedding-card">Embeddings</div><div class="card" data-testid="embedding-status">Ready</div></body></html>\n' "$css" > "$d/docs/mockups/aisetup.html"
   cat > "$d/server.py" <<PY
 import http.server, sys
@@ -7045,7 +7045,7 @@ MODE = "$mode"
 APP = """<!doctype html><html><head><meta charset="utf-8"><style>""" + CSS + """</style></head><body><div id="root"></div><script>
 var MODE = '""" + MODE + """';
 if (MODE === 'frozen') window.requestAnimationFrame = function () { return 0; };
-var PAGES = {'/studio': '<header data-testid="admin-topbar">Story Studio</header><div class="card" data-testid="studio-editor">Write a story</div>',
+var PAGES = {'/studio': '<header data-testid="admin-topbar">Note Studio</header><div class="card" data-testid="studio-editor">Write a note</div>',
              '/ai-setup': '<header data-testid="admin-topbar">AI Setup</header><div class="card" data-testid="embedding-card">Embeddings</div><div class="card" data-testid="embedding-status">Ready</div>'};
 var DRAWN = '';
 function draw(at){ DRAWN = at || location.pathname; document.getElementById('root').innerHTML = PAGES[DRAWN] || '<p>Home</p>'; }
@@ -7074,13 +7074,13 @@ PY
 }
 _cdp_copy() {   # <dir>: the shipped browser scripts, run where playwright resolves
   ln -sfn "$(_pw_dir)/node_modules" "$1/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$1/"
+  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$1/"
 }
 
-# --- Lekhak TF-037: a desktop head measured before the app had moved to the screen ----------------
+# --- project L TF-037: a desktop head measured before the app had moved to the screen ----------------
 # On a desktop head a screen is opened by pushState; the address changes at once and the app draws the
 # page a moment later. The check read the page after a fixed 1.5 s: AI Setup's anchors were "not on the
-# page" over a screenshot of AI Story Studio, and the mockup check read the top bar still naming the
+# page" over a screenshot of a studio screen, and the mockup check read the top bar still naming the
 # previous page. Here every route change draws 4 s late.
 lk_037() {
   local pw; pw="$(_pw_dir)"
@@ -7127,7 +7127,7 @@ except Exception as e: print('no-output', e)" 2>&1)"
     && ok lk_037c "a screen the app has not moved to when the wait runs out is not measured, never compared as the page it left" \
     || { bad lk_037c "the mockup check graded the page the app was still on"; note "$got"; }
   # the cause of lk_037b's failures, made certain: the app is on a page with no control; one second after
-  # the move it draws ANOTHER screen's page (Story Studio, which shares the top bar), and the screen asked
+  # the move it draws ANOTHER screen's page (a studio screen, which shares the top bar), and the screen asked
   # for two seconds later. One new control used to be enough to call the screen arrived.
   d="$SCRATCH/lk037d"; _cdp_app "$d" stale; _cdp_copy "$d"
   ( cd "$d" && tf_timeout 180 node tf-mockup-parity.mjs --cdp "http://127.0.0.1:$CDP_PORT" --mockups docs/mockups --screen aisetup=/ai-setup \
@@ -7422,7 +7422,7 @@ print(' | '.join(f['detail'] for w in s['widths'] for f in w['findings']))" 2>&1
     || { bad ch_022 "the menu walk misread the submenu row or skipped its children"; note "$(tr '\n' ' ' <<<"$out" | cut -c1-300)"; }
 }
 
-# --- Lekhak TF-038: a desktop head already on the screen's route was measured as the last test left it --------
+# --- project L TF-038: a desktop head already on the screen's route was measured as the last test left it --------
 # The browser test ended on /studio scrolled down, with its own state on the page; TF-037's wait triggers only on
 # a move to another page, so the mockup check read the scrolled page and reported the top bar "cut off".
 lk_038() {
@@ -7441,7 +7441,7 @@ except Exception as e: print('no-output', e)" 2>&1)"
     || { bad lk_038 "the mockup check measured the page as the last test left it"; note "$got"; }
 }
 
-# --- Lekhak TF-039: a fix whose first verify said Needs re-verify kept its miss open after a re-verify passed ----
+# --- project L TF-039: a fix whose first verify said Needs re-verify kept its miss open after a re-verify passed ----
 # tf-fix-close.sh wrote the miss-fix with the first verdict; a close after the re-verify, started after it, saw no
 # row in its window and wrote nothing, and its --misses form refused fix_cmd triage-and-fix (the command
 # triage-and-fix.md tells you to pass). Here: the first verify fails the row, a later one passes it.
@@ -7461,7 +7461,7 @@ J
   printf '{"run_id":"2026-11-04T10:10:00Z","rows":{"REQ-UI-154":"MOCKUP-FAIL"}}\n' > "$d/docs/.last-verify.json"
   local c1 c2 c3 m1
   c1="$(cd "$d" && bash "$UTILS/tf-fix-close.sh" Fx --started 2026-11-04T10:00:00Z --subagents none --build pass --cmd triage-and-fix 2>&1)"
-  # the re-verify passes the row. As in Lekhak, a verify the fix chained files its gate record and the ledger
+  # the re-verify passes the row. As in project L, a verify the fix chained files its gate record and the ledger
   # under the fix's start, so only the record's own time says it came later; the close the triage runs next
   # starts after it, from its own marker
   printf '{"kind":"gate","app":"Fx","run_id":"2026-11-04T10:00:00Z","req_id":"REQ-UI-154","req_class":"UI","attempt":2,"verdict":"Verified","gate":null,"v":1,"ts":"2099-01-01T11:40:00Z"}\n' >> "$M/gates.jsonl"
@@ -7821,7 +7821,7 @@ sv_023() {
   printf "$page" "$css" '<div class="card" data-testid="import-card"><table><tr><td><input type="checkbox" checked data-testid="import-tick"></td><td><b>Money</b></td></tr></table><label>Keep folders <input type="checkbox" checked data-testid="keep-toggle"></label></div><p><span data-testid="plain">Folders</span></p>' > "$d/docs/mockups/import.html"
   printf "$page" "$css" "<div class=\"card\" data-testid=\"import-card\"><table><tr><td><button type=\"button\" class=\"cb\" role=\"checkbox\" aria-checked=\"true\" data-state=\"checked\" data-testid=\"import-tick\">$tick</button></td><td><b>Money</b></td></tr></table><label>Keep folders <button type=\"button\" class=\"sw\" role=\"switch\" aria-checked=\"true\" data-testid=\"keep-toggle\"><span></span></button></label></div><p><span data-testid=\"plain\">$tick Folders</span></p>" > "$d/site/import/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7970,7 +7970,7 @@ sv_018() {
   printf "$page" "$css" '<a href="#" data-testid="nav-ideas" data-tf-phase="5">Ideas</a>' '<span class="badge" data-tf-phase="5">Member</span>' > "$d/docs/mockups/today.html"
   printf "$page" "$css" '' '' > "$d/site/today/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   _wait_port "$port"
@@ -8119,7 +8119,7 @@ PY
 
 # --- the updater deleted Codex files it had not installed (2026-11-10) ---------------------------------------
 # update-framework.sh removed the whole of .codex/ as "the retired Codex adapter". In Sevak, Chatur,
-# TechieBlog and Lekhak that folder holds agents/techierag.toml and trblazeui.toml, put there by the two
+# TechieBlog and project L that folder holds agents/techierag.toml and trblazeui.toml, put there by the two
 # library packages for their own Codex users. Both install routes now take out only the framework's own
 # files (its rules file, a config or hooks file that names TechieFlow, an agent wrapper whose description
 # begins "TechieFlow") and leave the folder when anything else is in it. Run for real on a project outside

@@ -389,11 +389,25 @@ for r in "${rungs[@]}"; do
     { echo "### rung $n, after the build servers were shut down: ${cmd[*]}"; "${cmd[@]}" 2>&1; echo "### exit $?"; } >> "$LOG" 2>&1
     rc="$(tail -1 "$LOG" | sed 's/### exit //')"
     seg="$(tail -n +"$from" "$LOG")"
-    retried="$rz"
+    retried="$rz"; how="the build servers were shut down"
+  # TrStudio TF-015 (30 Nov 2026): on a Mac where another project built at the same time, a stale shared compiler
+  # server failed every Razor file (RZ1021, CS0246 in untouched files). Shutting the servers down would break that
+  # other build, so off WSL the same command runs once more without them, for this build only.
+  elif [[ "$rc" != "0" && "$PLATFORM" != wsl ]] && grep -qE 'error RZ[0-9]{3,5}' <<<"$seg" && ! grep -qE "$WRONG_RUNG" <<<"$seg"; then
+    rz="$(grep -cE 'error RZ[0-9]+' <<<"$seg" || true)"
+    alone=(); put=0
+    for a in "${cmd[@]}"; do [[ "$a" == "--" && $put -eq 0 ]] && { alone+=(-p:UseSharedCompilation=false -nodeReuse:false); put=1; }; alone+=("$a"); done
+    [[ $put -eq 0 ]] && alone+=(-p:UseSharedCompilation=false -nodeReuse:false)
+    from=$(( $(wc -l < "$LOG") + 1 ))
+    { echo "### rung $n, again without a shared compiler server (after $rz Razor error line(s)): ${alone[*]}"
+      MSBUILDDISABLENODEREUSE=1 UseSharedCompilation=false "${alone[@]}" 2>&1; echo "### exit $?"; } >> "$LOG" 2>&1
+    rc="$(tail -1 "$LOG" | sed 's/### exit //')"
+    seg="$(tail -n +"$from" "$LOG")"
+    retried="$rz"; how="it ran without a shared compiler server"
   fi
   if [[ "$rc" == "0" ]]; then
     warns="$(grep -cE 'warning [A-Z]+[0-9]+' <<<"$seg" || true)"
-    echo "PASS  $MODE on $PLATFORM via $label (rung $n) — $warns warning line(s)${retried:+; the first try failed on $retried Razor error line(s) from a stale compiler server, and it passed once the build servers were shut down}; log $LOG"
+    echo "PASS  $MODE on $PLATFORM via $label (rung $n) — $warns warning line(s)${retried:+; the first try failed on $retried Razor error line(s) from a stale compiler server, and it passed once $how}; log $LOG"
     finish 0
   fi
   # an SDK older than 8 has no --artifacts-path: the next rung may have a newer one; none is built in place
@@ -412,7 +426,7 @@ for r in "${rungs[@]}"; do
   if grep -qE "error (CS|RZ|BL|XC|XLS)[0-9]{3,5}|error MSB[0-9]{4}: .*(does not exist|could not be found)|error NU1|$src" <<<"$seg" && ! grep -qE "$WRONG_RUNG" <<<"$seg"; then
     errs="$(grep -cE "error (CS|RZ|BL|XC|XLS|MSB|NU)[0-9]+|$src" <<<"$seg" || true)"
     first="$(grep -E "error (CS|RZ|BL|XC|XLS|MSB|NU)[0-9]+|$src" <<<"$seg" | head -1 | sed 's/^[[:space:]]*//' | cut -c1-160)"
-    echo "FAIL  real errors on $PLATFORM via $label (rung $n): $errs error line(s), first: $first${retried:+; still there after the build servers were shut down and the $MODE was run again}; log $LOG"
+    echo "FAIL  real errors on $PLATFORM via $label (rung $n): $errs error line(s), first: $first${retried:+; still there after $how and the $MODE was run again}; log $LOG"
     grep -E "error (CS|RZ|BL|XC|XLS|MSB|NU)[0-9]+|$src" <<<"$seg" | sed 's/^[[:space:]]*//' | sort -u | head -10
     finish 1
   fi

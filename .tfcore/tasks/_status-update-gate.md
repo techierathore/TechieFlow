@@ -12,4 +12,6 @@ Steps, in this order:
 6. `bash .tfcore/utils/tf-brd-status.sh {App}` rewrites the BRD's Development status table from the checklist and re-renders the BRD.
 7. Append the run record: `.tfcore/tasks/_metrics-emit-gate.md`.
 
+A run stopped by an open feedback entry, whatever its `Blocks:` mark, names it in its closing message's first line ("Stopped by TF-072: …").
+
 Evidence for every line is the checklist's Requirements Status table and the files on disk. Check a framework file by reading its literal path under `.tfcore/`; search tools skip that folder.

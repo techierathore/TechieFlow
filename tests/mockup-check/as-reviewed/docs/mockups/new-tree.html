@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orchardly — New tree</title>
+<link rel="stylesheet" href="orchardly.css">
+<script src="orchardly.js"></script>
+</head>
+<body>
+<div class="win" data-testid="window">
+<div class="menubar" data-testid="menubar">
+<a class="brand" href="home.html" data-testid="nav-brand" title="Home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14Z"/></svg>ORCHARDLY</a>
+<div class="menu on" data-testid="menu-trees"><button type="button" onclick="menu(this,event)">Trees</button>
+<div class="drop" data-testid="menu-trees-items" data-tf-state="popup-open">
+<a href="tree-list.html" data-testid="mi-tree-list">Tree list</a>
+<a class="cur" href="new-tree.html" data-testid="mi-new-tree">New tree</a>
+<a href="grafting.html" data-testid="mi-new-graft">New graft</a>
+<hr>
+<a href="advisor-notes.html" data-testid="mi-advisor-notes">Advisor's notes</a>
+<hr>
+<a href="sites.html" data-testid="mi-sites">Sites</a>
+<a href="varieties.html" data-testid="mi-varieties">Varieties</a>
+<a href="rootstocks.html" data-testid="mi-rootstocks">Rootstocks</a>
+</div></div>
+<div class="menu" data-testid="menu-care"><button type="button" onclick="menu(this,event)">Care</button>
+<div class="drop" data-testid="menu-care-items" data-tf-state="popup-open">
+<a href="spray-import.html" data-testid="mi-spray-import">Spray import</a>
+<hr>
+<a href="spray-plans.html" data-testid="mi-spray-plans">Spray plans</a>
+<a href="pruning-rules.html" data-testid="mi-pruning-rules">Pruning rules</a>
+<a href="feeding-rules.html" data-testid="mi-feeding-rules">Feeding rules</a>
+<a href="pest-rules.html" data-testid="mi-pest-rules">Pest rules</a>
+</div></div>
+<div class="menu" data-testid="menu-trials"><button type="button" onclick="menu(this,event)">Trials</button>
+<div class="drop" data-testid="menu-trials-items" data-tf-state="popup-open">
+<a href="blocks.html" data-testid="mi-blocks">Trial blocks</a>
+<a href="block-import.html" data-testid="mi-block-import">Block import</a>
+<hr>
+<a href="trial-run.html" data-testid="mi-trial-run">Trial run</a>
+<a href="rule-scores.html" data-testid="mi-rule-scores">Rule scores</a>
+<a href="final-trial.html" data-testid="mi-final-trial">Final trial</a>
+</div></div>
+<div class="menu" data-testid="menu-field"><button type="button" onclick="menu(this,event)">Field</button>
+<div class="drop" data-testid="menu-field-items" data-tf-state="popup-open">
+<a href="field-desk.html" data-testid="mi-field-desk">Field desk</a>
+<a href="visit-history.html" data-testid="mi-visit-history">Visit history</a>
+<a href="treatments.html" data-testid="mi-treatments">Treatments</a>
+</div></div>
+<div class="menu" data-testid="menu-settings"><button type="button" onclick="menu(this,event)">Settings</button>
+<div class="drop" data-testid="menu-settings-items" data-tf-state="popup-open">
+<a href="settings.html#tab-calculation" data-testid="mi-settings-calculation">Calculation</a>
+<a href="settings.html#tab-export" data-testid="mi-settings-export">Rule export</a>
+<a href="settings.html#tab-signin" data-testid="mi-settings-signin">Sign-in</a>
+</div></div>
+<div class="menu" data-testid="menu-help"><button type="button" onclick="menu(this,event)">Help</button>
+<div class="drop" data-testid="menu-help-items" data-tf-state="popup-open">
+<button type="button" data-testid="mi-usage-guide" onclick="say('Opens the usage guide (docs/Orchardly-UsageGuide.html).')">Usage guide</button>
+<button type="button" data-testid="mi-about" onclick="say('Orchardly keeps an orchard's trees, care rules and trials.')">About Orchardly</button>
+<hr>
+<a href="index.html" data-testid="mi-mockup-index">Every screen (mockups only)</a>
+</div></div>
+<div class="whoami"><button type="button" class="theme" onclick="toggleTheme()" data-testid="theme-toggle" title="Light or dark"><span class="lt">Light</span><span class="dk">Dark</span><span class="knob"></span></button><div class="menu usermenu" data-testid="user-menu"><button type="button" class="who" onclick="menu(this,event)" data-testid="signed-in" aria-haspopup="menu"><span class="av">MO</span><span class="nm" data-testid="signed-in-name">Mira Okafor</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="drop" data-testid="user-menu-items" data-tf-state="popup-open"><div class="grouplbl" data-testid="signed-in-role">Admin</div><a href="user-profile.html" data-testid="mi-user-profile">User profile</a><a href="change-password.html" data-testid="mi-change-password">Change password</a><hr><a href="sign-in.html" data-testid="mi-sign-out">Sign out</a></div></div></div>
+</div>
+<div class="toolbar" data-testid="toolbar" role="toolbar" aria-label="Menu shortcuts">
+<a class="tb" href="home.html" data-testid="tb-home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/></svg>Home</a>
+<span class="tbsep"></span>
+<a class="tb" href="new-tree.html" data-testid="tb-new-tree"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New tree</a>
+<a class="tb" href="grafting.html" data-testid="tb-new-graft"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg>New graft</a>
+<a class="tb" href="tree-list.html" data-testid="tb-tree-list"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/></svg>Tree list</a>
+</div>
+<main class="page" data-testid="page-new-tree">
+<div class="ph" data-testid="page-header"><h1 class="title">New tree</h1><span class="xs dim" data-testid="page-note">Pick the site first; the rows of that site are offered after it.</span><div class="pacts" data-testid="page-actions"></div></div><div class="card fgrid" data-testid="form">
+<div class="field"><label for="f0">Tree</label><input id="f0" class="box" value="C-16" data-testid="field-tree"></div>
+<div class="field"><label for="f1">Variety</label><input id="f1" class="box" value="Ember Pippin" data-testid="field-variety"></div>
+<div class="field"><label for="f2">Rootstock</label><input id="f2" class="box" value="OR-3" data-testid="field-rootstock"></div>
+<div class="field"><label for="f3">Site</label><input id="f3" class="box" value="Hollow Farm" data-testid="field-site"></div>
+<div class="field"><label for="f4">Planted on</label><input id="f4" class="box" value="05 Dec 2026" data-testid="field-planted-on"></div>
+<div class="actions"><button type="button" class="btn primary" data-testid="btn-save" onclick="say('Saved.')"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l5 5v13H5z"/></svg>Save</button></div></div>
+</main>
+</div>
+</body>
+</html>

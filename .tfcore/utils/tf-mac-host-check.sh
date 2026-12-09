@@ -22,17 +22,26 @@
 #      uninstall and install again.
 # --session: prints "; <the fix>" for the reason a failed session gave, or nothing. Automation Mode is
 # looked for in the reason and in the Appium log, where the driver's helper says it in its own words.
+# Accessibility is named only when the runner's own output says access was refused (owner, 5 Dec 2026, TF-073:
+# every failed session was told "usually a permission", and the real cause, a second copy of the app with the same
+# bundle id in /Applications, went unread for a day). Otherwise the line says where the runner's words are.
 set -u
+# the runner's words for a refused Accessibility or automation grant
+REFUSED='accessibility[^.]{0,80}(denied|refused|not (allowed|granted|enabled|trusted|authori[sz]ed))|(denied|refused|not (allowed|granted|trusted|authori[sz]ed))[^.]{0,80}accessibility|kAXErrorAPIDisabled|AXIsProcessTrusted[^.]{0,20}(false|NO)|kTCCServiceAccessibility[^.]{0,80}den'
 AUTO="sudo automationmodetool enable-automationmode-without-authentication"
 REINSTALL="appium driver uninstall mac2; appium driver install mac2"
 if [[ "${1:-}" == --session ]]; then
-  why="${2:-}"; stage="${3:-}"; log="${4:-}"
+  why="${2:-}"; stage="${3:-}"; log="${4:-}"; where=""; [[ -n "$log" && -f "$log" ]] && where="; the runner's own lines are in $log"
   if grep -qi 'automation mode' <<<"$why" || { [[ -n "$log" && -f "$log" ]] && grep -qi 'enabling automation mode' "$log"; }; then
     echo "; run once, with an administrator password: $AUTO"
+  elif grep -qiE "$REFUSED" <<<"$why" || { [[ -n "$log" && -f "$log" ]] && grep -qiE "$REFUSED" "$log"; }; then
+    echo "; the runner says access was refused: System Settings > Privacy & Security > Accessibility (the terminal, and WebDriverAgentRunner-Runner)"
   elif grep -qE 'Cannot find package|Could not find a driver|xcodebuild|code 65' <<<"$why"; then
     echo "; the mac2 driver does not load or cannot build its helper: $REINSTALL"
-  elif [[ "$stage" == session ]]; then
-    echo "; a mac2 session that cannot start is usually a permission: System Settings > Privacy & Security > Accessibility (the terminal, and WebDriverAgentRunner-Runner)"
+  elif grep -qi 'does not have a process ID' <<<"$why" || { [[ -n "$log" && -f "$log" ]] && grep -qi 'does not have a process ID' "$log"; }; then
+    echo "; the driver found no running app under the bundle id: another copy with the same bundle id (often in /Applications) is the one macOS names, and the session must be tied to the built .app (tf-appium.mjs openSession passes appium:appPath)$where"
+  elif [[ "$stage" == session && -n "$where" ]]; then
+    echo "$where"
   fi
   exit 0
 fi

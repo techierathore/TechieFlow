@@ -75,28 +75,40 @@ export function strayCopies(bundleId, appPath, args) {
   }
   return out;
 }
+// The owner's screen switch, as tf-screen.sh status reads it: `off` (owner-screen.off) wins over TF_OWNER_SCREEN=1
+// (owner, 5 Dec 2026), then the variable or `on` (owner-screen.json) turns it on.
+export function ownerScreen() {
+  const dir = `${process.env.TF_PROJECT_DIR || process.cwd()}/.tfcore/.session`;
+  if (existsSync(`${dir}/owner-screen.off`)) return false;
+  return process.env.TF_OWNER_SCREEN === '1' || existsSync(`${dir}/owner-screen.json`);
+}
 export async function openSession(url, { bundleId, appPath = '', automationName = 'Mac2', platformName = 'mac', environment = null, launch = null, extra = {} } = {}) {
   // the owner's screen switch (tf-screen.sh): a desktop session brings the app's window up, so none opens while it is on
-  if (process.env.TF_OWNER_SCREEN === '1' || existsSync(`${process.env.TF_PROJECT_DIR || process.cwd()}/.tfcore/.session/owner-screen.json`))
+  if (ownerScreen())
     throw new Error('skipped: the owner is using this screen (bash .tfcore/utils/tf-screen.sh status); no desktop session opens');
   const base = url.replace(/\/$/, '');
   const { args, needs } = launch || launchArgs();
   const running = macRunning(bundleId, appPath);
-  const bid = bundleId || (running && appPath ? run('plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', `${appPath.replace(/\/$/, '')}/Contents/Info.plist`]) : '');
+  const bid = bundleId || (appPath ? run('plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', `${appPath.replace(/\/$/, '')}/Contents/Info.plist`]) : '');
   const stray = strayCopies(bid, appPath, args);
   if (stray.length)
     throw new Error(`not attached: ${stray.map((c) => `${c.app}${c.pid ? ` (pid ${c.pid})` : ''}`).join(', ')} is running without the project's launch arguments (${args.join(' ')}), so it is on the owner's own data, and a session could pick it up instead of the test copy. Nothing was started or clicked. Quit that copy, then run this again`);
-  if (running && !bid) throw new Error(`not attached: a copy of ${appPath} is running and its bundle id is unknown, so a session would start it again; pass bundleId`);
   if (!running && needs && !args.length)
     throw new Error(`not launched: the project marks the app as needing launch arguments (Verify:Launch:NeedsArguments) and Verify:Launch:Arguments is empty, and no running copy${bid ? ` of ${bid}` : ''} was found to attach to; start the test copy with its arguments, or set Verify:Launch:Arguments`);
-  // a running copy is picked up as it is, by bundle id; one that is not running is started from its .app
-  const which = running ? { 'appium:bundleId': bid } : appPath ? { 'appium:appPath': appPath } : { 'appium:bundleId': bundleId };
+  // The copy under test is named by its .app, running or not (TF-073, owner, 5 Dec 2026). By bundle id alone the
+  // driver asks macOS for the app, and with a second copy of the same id installed in /Applications macOS hands it
+  // that one: "Application does not have a process ID", then a 240 s timeout, while the built copy the boot opened
+  // ran untouched. mac2 (5.2.2, FBSessionCommands.m) makes the app from appPath and, with noReset, activates a
+  // running copy without relaunching it; the bundle id goes beside it, and the driver refuses a .app whose id differs.
+  // Only with no .app given is a copy picked up by bundle id. showServerLogs puts the driver's runner lines (the
+  // xcodebuild helper's own words) into the Appium log, so a session that does not open is read there, not guessed.
+  const which = appPath ? { 'appium:appPath': appPath, ...(bid ? { 'appium:bundleId': bid } : {}) } : { 'appium:bundleId': bid };
   const env = environment || bootEnv();
   const v = await call(base, 'POST', '/session', { capabilities: { alwaysMatch: {
     platformName, 'appium:automationName': automationName, ...which,
     ...(Object.keys(env).length ? { 'appium:environment': env } : {}),
     ...(args.length ? { 'appium:arguments': args } : {}),
-    'appium:skipAppKill': true, 'appium:noReset': true, 'appium:newCommandTimeout': 300, ...extra } } });
+    'appium:skipAppKill': true, 'appium:noReset': true, 'appium:newCommandTimeout': 300, 'appium:showServerLogs': true, ...extra } } });
   const sp = `/session/${v.sessionId}`;
   const s = {
     id: v.sessionId,

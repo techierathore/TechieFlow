@@ -61,6 +61,9 @@ class Project:
         self.owners = {o.lower() for o in self.list("Verify:Db:OwnerDatabases") + self.list("Db:OwnerDatabases")} \
             or {self.app.lower()}
         self.prefix = self.get("Verify:Db:TestPrefix").strip() or default_prefix(self.app)
+        # fixed test databases the owner chose to keep (AstroLyfe TF-072): allowed by name, never an owner database,
+        # never dropped (only a name this framework made is), and written down where the next run reads it
+        self.kept = {k.lower() for k in self.list("Verify:Db:KeptTestDatabases")} - self.owners
 
     def get(self, key):
         return TS.text(TS.lookup(self.settings, key))
@@ -233,7 +236,7 @@ FIXED_PATTERNS = [
 # a whole file is read line by line only when this finds something in it (a run over Lekhak's 515 test files took 56 s)
 FIXED_ANY = re.compile(r"(?i)database|dbname|catalog|(?:^|\s)-d\s|\bdb[\"']?\s*[:=]|fxd_|(?:test|verify|fixture)\w*(?:db|database)\b")
 # A connection string to a port nothing listens on is a placeholder, not a database, and so is a name that says it is
-# not a real one (Lekhak's LekhakTestsNeverConnects, handed to code that never opens it).
+# not a real one (Lekhak's never-connect name, handed to code that never opens it).
 PLACEHOLDER = re.compile(r"(?i)port\s*=\s*(?:6[5-9]\d{3}|[1-9])\b|\.invalid\b")
 NOT_REAL = re.compile(r"(?i)never|unused|dummy|placeholder|fake|nonexist|bogus")
 
@@ -247,7 +250,7 @@ def in_string(line, pos):
 
 def fixed_test_names(proj):
     """[(path, line, name)] for every literal database name in test code that looks like a test database and is
-    not built from the test prefix (rule j: Lekhak's tests fall back to TkStoriesTestDb)."""
+    not built from the test prefix (rule j: Lekhak's tests fall back to a fixed name)."""
     hits = []
     pre = proj.prefix.lower()
     for path in scan_files(proj.root):
@@ -264,6 +267,7 @@ def fixed_test_names(proj):
                     if (i < 2 and not in_string(line, m.start())) or after in ("(", ".") or NOT_REAL.search(name):
                         continue
                     if TEST_LOOKING.search(name) and not low.startswith(pre) and low not in proj.owners \
+                            and low not in proj.kept \
                             and (path, no, name) not in hits:
                         hits.append((path, no, name))
     return hits

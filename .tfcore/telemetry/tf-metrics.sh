@@ -1588,6 +1588,10 @@ def analyse(repos):
 
     for label, bucket in (("live", live), ("backfilled", back)):
         for ptype, recs in sorted(seg(bucket).items()):
+            # Chatur TF-054: a person's own right-or-wrong mark on a run is not a gate; it is counted on its own
+            # line and never in the first-pass rate, the catch distribution or the escape rate (SCHEMA.md §3.2)
+            marks = [r for r in recs if r.get("gate") == "owner-mark" or (r.get("gates_run") or []) == ["owner-mark"]]
+            recs = [r for r in recs if r not in marks]
             eligible = [r for r in recs if label == "backfilled" or rk(r) not in tainted]
             reqs = {rk(r) for r in eligible}
             first_pass = {rk(r) for r in eligible
@@ -1616,6 +1620,7 @@ def analyse(repos):
                     for g, since in LATE_GATES.items()),
                 "escape_rate": pct(len(escaped_reqs), len(failed_reqs)) if len(failed_reqs) >= MIN_N
                                else "insufficient data (n=%d)" % len(failed_reqs),
+                "owner_marks": {"n": len(marks), "wrong": sum(1 for r in marks if r.get("gate") == "owner-mark")},
             }
 
     # ---- poolable metrics: runs, cadence, tokens. Exempt from both separations.
@@ -1715,6 +1720,8 @@ def print_report(a, repos):
             print("  [%s]  %d records, %d REQs scored" % (ptype, m["records"], m["reqs_scored"]))
             print("     first-pass rate     : %s" % m["first_pass_rate"])
             print("     escape rate         : %s" % m["escape_rate"])
+            if (m.get("owner_marks") or {}).get("n"):
+                print("     owner's own marks   : %d, %d wrong (not a gate; in no figure above)" % (m["owner_marks"]["n"], m["owner_marks"]["wrong"]))
             if m["gate_distribution_note"]:
                 print("     gate catch dist.    : %s" % m["gate_distribution_note"])
             else:

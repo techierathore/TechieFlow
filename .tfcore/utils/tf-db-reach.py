@@ -13,12 +13,13 @@ database client package, a connection string in an app settings file). Neither: 
 one with no Engine: FAIL, "declare it". Otherwise five checks, each a PASS or FAIL line, then one verdict line:
   1 no test, seed or helper reads user secrets, the app's own connection string or its credential entry
   2 no test names an owner database in a connection
-  3 every database the test settings point tests at is a test database (starts with the test prefix), and the
+  3 every database the test settings point tests at is a test database (starts with the test prefix, or is one the
+    owner chose to keep, listed by name in Verify:Db:KeptTestDatabases: AstroLyfe TF-072), and the
     test-server connection names only the maintenance database (postgres, master)
   4 every test file that opens a database goes through something that refuses the owner's databases: a file
     that opens one and refuses by name (AstroLyfe's TestDb), a file naming that helper, or a database name the
     framework made (Verify:Db:TestPrefix, tf-resources.sh new-db). A reading of the code, not a proof.
-  5 no test names a fixed test database (rule j: Lekhak's tests fell back to TkStoriesTestDb, which was left on
+  5 no test names a fixed test database (rule j: Lekhak's tests fell back to a fixed test database, which was left on
     the server for weeks): each run makes its own with tf-resources.sh new-db and drops it
 Exit 0 pass or skip, 1 a FAIL. Prints file:line and a reason, never a line's text, a password or a connection
 string. Settings and the scanned folders: tf-db-common.py. Python 3 standard library only.
@@ -186,7 +187,7 @@ def main(argv):
         want = " or ".join(sorted(x for x in C.MAINTENANCE[proj.engine] if x)) or "none"
         h3.append(f'{proj.server_key} names database "{server_db or "(none)"}"; it must name only the maintenance '
                   f"database ({want})")
-    skip_keys = {"verify:db:server", "verify:db:engine", "verify:db:ownerdatabases", "verify:db:testprefix",
+    skip_keys = {"verify:db:server", "verify:db:engine", "verify:db:ownerdatabases", "verify:db:testprefix", "verify:db:kepttestdatabases",
                  "db:connectionstring", "db:ownerdatabases"}
 
     def walk(node, path):
@@ -204,9 +205,12 @@ def main(argv):
                 named.append(f"{key}={db}")
                 if db.lower() in proj.owners:
                     h3.append(f"{key} is the owner database {db}")
+                elif db.lower() in proj.kept:
+                    named[-1] += " (kept by the owner)"
                 elif not db.lower().startswith(proj.prefix.lower()):
                     h3.append(f"{key} = {db} is a fixed database, not one built from the test prefix {proj.prefix}: "
-                              f"let each run make its own (bash .tfcore/utils/tf-resources.sh new-db)")
+                              f"let each run make its own (bash .tfcore/utils/tf-resources.sh new-db), or, when the owner "
+                              f"chose to keep it, list it in Verify:Db:KeptTestDatabases")
     walk(proj.settings, [])
     srv = (f"{proj.server_key} set, names {server_db or '(none)'}" if proj.server else
            "the test server (Verify:Db:Server) is not set")

@@ -42,7 +42,15 @@ for P in ${PROJECTS[@]+"${PROJECTS[@]}"}; do
   if grep "${CODE[@]}" --include='*.xaml' -E '<BlazorWebView|new BlazorWebView' "$D" \
      || grep -qs 'Microsoft.AspNetCore.Components.WebView.Maui' "$P"; then
     heads=()
-    if [[ $mac -eq 1 ]] && ! { grep "${CODE[@]}" 'PageZoom' "$D" && grep "${CODE[@]}" '"Zoom In"' "$D"; }; then heads+=("Mac (no WKWebView.PageZoom and View › Zoom In)"); fi
+    # AstroLyfe TF-071: WKWebView.PageZoom grew the boxes and not the text, and Mac WebKit divides font sizes by the
+    # zoom unless text size adjust is off; the zoom is CSS zoom on the page, and the head carries the rule
+    if [[ $mac -eq 1 ]] && ! grep "${CODE[@]}" '"Zoom In"' "$D"; then heads+=("Mac (no View › Zoom In)")
+    elif [[ $mac -eq 1 ]] && ! grep "${CODE[@]}" -E 'style\.zoom|style\.setProperty\(.zoom' "$D"; then heads+=("Mac (the zoom is not CSS zoom on the page, and WKWebView.PageZoom does not grow text)"); fi
+    # the rule may sit in a UI project the head references (TrStudio's base.css in TrStudioUI)
+    styled=("$D"); while IFS= read -r r; do r="${r//\\//}"; [[ -f "$D/$r" ]] && styled+=("$(cd "$D/$(dirname "$r")" && pwd)"); done \
+      < <(sed -n 's/.*<ProjectReference[^>]*Include="\([^"]*\)".*/\1/p' "$P")
+    if [[ $mac -eq 1 ]] && ! grep -rqsiE --include='*.html' --include='*.css' --include='*.razor' --include='*.cshtml' --exclude-dir=bin --exclude-dir=obj --exclude-dir=node_modules --exclude-dir=lib 'text-size-adjust:[[:space:]]*none' "${styled[@]}"; then
+      heads+=("Mac (no html{-webkit-text-size-adjust:none !important} rule, so the text does not grow with the zoom)"); fi
     if [[ $win -eq 1 ]] && ! grep "${CODE[@]}" 'IsZoomControlEnabled' "$D"; then heads+=("Windows (WebView2's zoom not handled)"); fi
     if [[ ${#heads[@]} -eq 0 ]] && ! grep -rlis --include='*.cs' --exclude-dir=bin --exclude-dir=obj 'zoom' "$D" | xargs grep -ls 'Preferences' >/dev/null 2>&1; then heads+=("the level is not kept in Preferences"); fi
     if [[ ${#heads[@]} -gt 0 ]]; then

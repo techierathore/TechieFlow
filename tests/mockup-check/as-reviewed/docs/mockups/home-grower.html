@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orchardly — Home</title>
+<link rel="stylesheet" href="orchardly.css">
+<script src="orchardly.js"></script>
+</head>
+<body>
+<div class="win" data-testid="window">
+<div class="menubar" data-testid="menubar">
+<a class="brand" href="home-grower.html" data-testid="nav-brand" title="Home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14Z"/></svg>ORCHARDLY</a>
+<div class="menu" data-testid="menu-mine"><button type="button" onclick="menu(this,event)">Mine</button>
+<div class="drop" data-testid="menu-mine-items" data-tf-state="popup-open">
+<button type="button" data-testid="mi-usage-guide" onclick="say('Opens the usage guide (docs/Orchardly-UsageGuide.html).')">Usage guide</button>
+<button type="button" data-testid="mi-about" onclick="say('Orchardly keeps an orchard's trees, care rules and trials.')">About Orchardly</button>
+<a href="user-profile.html" data-testid="mi-my-details">My details</a>
+</div></div>
+<div class="whoami"><button type="button" class="theme" onclick="toggleTheme()" data-testid="theme-toggle" title="Light or dark"><span class="lt">Light</span><span class="dk">Dark</span><span class="knob"></span></button><div class="menu usermenu" data-testid="user-menu"><button type="button" class="who" onclick="menu(this,event)" data-testid="signed-in" aria-haspopup="menu"><span class="av">IV</span><span class="nm" data-testid="signed-in-name">Ines Varga</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="drop" data-testid="user-menu-items" data-tf-state="popup-open"><div class="grouplbl" data-testid="signed-in-role">Grower</div><a href="user-profile.html" data-testid="mi-user-profile">User profile</a><a href="change-password.html" data-testid="mi-change-password">Change password</a><hr><a href="sign-in.html" data-testid="mi-sign-out">Sign out</a></div></div></div>
+</div>
+<div class="toolbar" data-testid="toolbar" role="toolbar" aria-label="Menu shortcuts">
+<a class="tb" href="home-grower.html" data-testid="tb-home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/></svg>Home</a>
+</div>
+<main class="page" data-testid="page-home-grower">
+<div class="ph" data-testid="page-header"><h1 class="title">Home</h1><div class="pacts" data-testid="page-actions"></div></div>
+<div class="card" data-testid="grower-card"><p>You are signed in as a grower. The desktop app has no screens for growers yet; your trees are in the Orchardly phone app.</p></div>
+</main>
+</div>
+</body>
+</html>

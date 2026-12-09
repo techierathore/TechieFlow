@@ -13,7 +13,7 @@ set -u
 # a case's records go to its own fixture, never this repository's docs/metrics/
 unset CLAUDE_PROJECT_DIR TF_METRICS_ROOT TF_PROJECT_DIR TF_YOLO TF_YOLO_TTL_HOURS
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-UTILS="${TF_REGRESSION_UTILS:-$ROOT/.tfcore/utils}"
+UTILS="${TF_REGRESSION_UTILS:-$ROOT/.tfcore/utils}"; PP="$(ls "$UTILS/tf-parity-pair.mjs" 2>/dev/null)"   # the mockup check's pairing (9 Dec; none in older utils)
 HOOKS="${TF_REGRESSION_HOOKS:-$ROOT/.tfcore/hooks}"
 TASKS="$ROOT/.tfcore/tasks"; TPL="$ROOT/.tfcore/templates/v4custom"
 source "$ROOT/.tfcore/utils/tf-portable.sh"   # tf_date_from, tf_sed_inplace, tf_timeout: so a stock Mac runs this suite
@@ -288,7 +288,7 @@ sv_025() {
   printf "$page" "$css" '<div class="bar" data-testid="support-filters"><select class="input" data-testid="support-status-filter"><option>Open</option></select></div><p><span data-testid="plain">Issues</span></p>' > "$d/docs/mockups/support.html"
   printf "$page" "$css" "<div class=\"bar\" data-testid=\"support-filters\"><button type=\"button\" class=\"input\" role=\"combobox\" aria-expanded=\"false\" data-testid=\"support-status-filter\"><span>Open</span>$chev</button></div><p><span data-testid=\"plain\">Issues $chev</span></p>" > "$d/site/support/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   _n30_wait_port "$port"
@@ -343,7 +343,7 @@ SH
 _parity() {
   local d="$1" pw port srv; pw="$(_pw_dir)"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
   _n30_wait_port "$port"
@@ -693,7 +693,7 @@ print(len(c), [x['value'] for x in c])" "$d/docs/metrics/misses.jsonl" 2>&1)"
 
 # --- Sevak TF-030: the screen the app's root opens could not be measured at its second width ------------
 # In Sevak '/' draws Today. A desktop head already on /today was moved to '/' and back so the screen is
-# drawn afresh (Lekhak TF-038), but '/' is Today too: no control of the screen was new on the way back, and
+# drawn afresh (project L TF-038), but '/' is Today too: no control of the screen was new on the way back, and
 # the check gave up, "not measured: the app did not move to /today". The hop now goes to a route no page
 # answers when the first one leaves the screen's controls in place.
 sv_030() {
@@ -844,8 +844,8 @@ JS
     && ok sv_031b "a restore that fails on the second install still fails the row" \
     || bad sv_031b "the failed restore was not reported: $(r tests-install.json)"
 }
-# --- AstroLyfe 13 Nov (TF-001 in its file): the boot address reached the tests only as an environment variable ---
-# AstroLyfe's tests take every setting from tests/verify/testsettings.json with testsettings.Local.json laid
+# --- project A 13 Nov (TF-001 in its file): the boot address reached the tests only as an environment variable ---
+# project A's tests take every setting from tests/verify/testsettings.json with testsettings.Local.json laid
 # over it. The address now goes into the Local file's Verify:BaseUrl (Verify:CdpUrl for a desktop head) for
 # the run and the file is put back after; BASE_URL and CDP_URL are still set for one release. The test-users
 # check also reads the "Test User Accounts" section of docs/<App>-TestNUsageDoc.md.
@@ -967,9 +967,9 @@ ch_030() {
     || bad ch_030b "the plain button's missing chevron was lost: $(tr '\n' '|' <<<"$par" | cut -c1-300)"
 }
 
-# --- Lekhak TF-042: 2 px buttons read as pills, a near-black icon as accent ----------------------------------
-# The mockup declares data-site-theme="fluent-modern"; Lekhak runs "minimal". The check draws the app in the
-# mockup's site theme, where Lekhak's --radius makes rounded-md 6 px (2 px under minimal) and its link rule
+# --- project L TF-042: 2 px buttons read as pills, a near-black icon as accent ----------------------------------
+# The mockup declares data-site-theme="fluent-modern"; project L runs "minimal". The check draws the app in the
+# mockup's site theme, where project L's --radius makes rounded-md 6 px (2 px under minimal) and its link rule
 # paints an <a> button blue (#1A1A1A under minimal). The owner measured the app as it runs, so the check and
 # the page's own styles disagreed. A button is a pill only when fully rounded; every shape and colour finding
 # prints what both sides measured and the site theme the app was drawn in. A real pill drawn plain is still one.
@@ -1044,7 +1044,7 @@ measure_rows() {
   grep -q '| not measured for 1 row(s) with a screen; 0 of 1 without one (the last verify covered 2 of the project.s 3 rows; the others are not measured) |' <<<"$row" \
     && ok measure_rows_a "a project whose mockup check differs: its row with a screen reads \"not measured\", never 0, and the cell says the last verify covered 2 of 3 rows" \
     || bad measure_rows_a "the table claims a measurement it did not make: ${row:0:260}"
-  cp "$ROOT/.tfcore/utils/tf-mockup-parity.mjs" "$d/Fx/.tfcore/utils/"; printf '\n# the same checks, another build script\n' >> "$d/Fx/.tfcore/utils/tf-doc-tests.sh"
+  cp "$ROOT/.tfcore/utils/tf-mockup-parity.mjs" "$ROOT/.tfcore/utils/tf-parity-pair.mjs" "$ROOT/.tfcore/utils/tf-mockup-seed.mjs" "$d/Fx/.tfcore/utils/"; printf '\n# the same checks, another build script\n' >> "$d/Fx/.tfcore/utils/tf-doc-tests.sh"
   row="$(python3 "$tool" --base deployed --roots "$d" 2>/dev/null | grep '^| Fx |')"
   grep -q '^| Fx | 1 | 0 of 2 (the last verify covered 2 of' <<<"$row" \
     && ok measure_rows_b "with no screen-measuring script changed, the same rows are measured and counted: 0 of 2" \
@@ -1076,7 +1076,7 @@ ts_001() {
     || bad ts_001b "exit $rc2 [${o3:0:100}] [${o4:0:140}] [${o2:0:100}]"
 }
 
-# --- Chatur TF-035, Lekhak TF-045: both checks measured a screen before its content arrived ------------------
+# --- Chatur TF-035, project L TF-045: both checks measured a screen before its content arrived ------------------
 # The screen check waited for any one control, and a tab screen's mockup names the window around it too, drawn
 # at once; the mockup check did not wait. One rule now (tf-login.mjs waitLoaded): half of the screen's controls
 # on the page, no loading sign, the count quiet for 300 ms; up to --render-wait, once more while a loading sign
@@ -1121,7 +1121,7 @@ _win_stubs() {   # <dir>: cmd.exe, winrun, powershell.exe that run "dotnet …" 
 #!/usr/bin/env bash
 # @file is read one argument a line, as dotnet reads it; a third bare word is a second project (MSB1008)
 a=(); for x in "$@"; do if [[ "$x" == @* && -f "${x#@}" ]]; then while IFS= read -r l; do a+=("$l"); done < "${x#@}"; else a+=("$x"); fi; done
-b=(); k=0; for x in "${a[@]}"; do [[ $k == 1 ]] && { k=0; continue; }; [[ "$x" == --artifacts-path ]] && { k=1; continue; }; b+=("$x"); done   # the build folder (AstroLyfe TF-067)
+b=(); k=0; for x in "${a[@]}"; do [[ $k == 1 ]] && { k=0; continue; }; [[ "$x" == --artifacts-path ]] && { k=1; continue; }; b+=("$x"); done   # the build folder (project A TF-067)
 set -- "${b[@]}"; printf '%s\n' "$*" >> "$TF_FX_DIR/received"
 n=0; p=""; for x in "$@"; do [[ "$p" == --filter || "$x" == -* ]] || n=$((n+1)); p="$x"; done
 [[ $n -gt 2 || -n "${TF_FX_REFUSE:-}" ]] && { echo "MSBUILD : error MSB1008: Only one project can be specified."; exit 1; }
@@ -1173,9 +1173,9 @@ ch_029() {
     || bad ch_029c "the WSL rung left its restore files for the Windows side: $(grep -m1 -E '^(PASS|FAIL|NOT-RUN)' <<<"$out" | cut -c1-120) // $(ls "$e" | tr '\n' ' ')"
 }
 
-# --- Lekhak TF-044: cmd.exe split a test filter at its space, and the refused run went on to the next rung ----
+# --- project L TF-044: cmd.exe split a test filter at its space, and the refused run went on to the next rung ----
 # "DisplayName~REQ-RAG-114 TestDbChapterOne" reached dotnet as a filter and a second project (MSB1008). The
-# script Lekhak had then tried winrun and PowerShell, which cut the command at the `;` of the logger argument
+# script project L had then tried winrun and PowerShell, which cut the command at the `;` of the logger argument
 # and ran `dotnet test <solution>`: every test, the paid real-model ones included, twice (reproduced on this
 # machine's cmd.exe and powershell.exe with dotnet 10 on 2026-11-15). The stand-in cmd.exe splits at a space
 # as the real one does; the stand-in dotnet reads @file a line an argument and refuses a second project.
@@ -1239,7 +1239,7 @@ sv_036() {
     || bad sv_036b "a class amend that should be refused was written: [$o2] [$o3] [$o4]"
 }
 
-# --- the dropdown check on the pages of 14 Nov (Chatur TF-031, Lekhak TF-041, Sevak TF-038) ----------------
+# --- the dropdown check on the pages of 14 Nov (Chatur TF-031, project L TF-041, Sevak TF-038) ----------------
 # _screens <dir> <screen>: the screen check over <dir>/site/<screen>/ against docs/mockups/<screen>.html at
 # 1280 and 390, light only; prints one line per finding (<width> <class> <detail>) and the screen's
 # `DD opened=<n> not_reached=<ids>` line from its JSON.
@@ -1290,14 +1290,14 @@ ch_031() {
     || bad ch_031b "the cut list finding was lost: $(tr '\n' '|' <<<"$out" | cut -c1-300)"
 }
 
-# Lekhak TF-041: a closed native select 144 px wide read "Moderate (Sensual" and passed; selects were left out.
+# project L TF-041: a closed native select 144 px wide read "Moderate (Spicier" and passed; selects were left out.
 lk_041() {
   [[ -n "$(_pw_dir)" ]] || { printf 'skipped: lk_041 — needs playwright\n'; return; }
   local d="$SCRATCH/lk041" out
   _ddpage "$d" studio '<div data-testid="content-type">c</div><div data-testid="wide-type">w</div><div data-testid="cut-pick">p</div>' \
-    "<label data-testid=\"content-type\">Content Type <select style=\"width:144px;font:16px serif\"><option>Mild (Romantic)</option><option selected>Moderate (Sensual)</option><option>Explicit (Adult)</option></select></label> <label data-testid=\"wide-type\">Kind <select style=\"width:260px;font:16px serif\"><option>Short</option><option>Long</option></select></label>$(_dd cut-pick 60px '<div role="option" style="white-space:nowrap;overflow:hidden">techierathore/TechieFlow</div>')"
+    "<label data-testid=\"content-type\">Content Type <select style=\"width:120px;font:16px serif\"><option>Mild (Gentle)</option><option selected>Moderate (Spicier)</option><option>Strong (Bold)</option></select></label> <label data-testid=\"wide-type\">Kind <select style=\"width:260px;font:16px serif\"><option>Short</option><option>Long</option></select></label>$(_dd cut-pick 60px '<div role="option" style="white-space:nowrap;overflow:hidden">techierathore/TechieFlow</div>')"
   out="$(_screens "$d" studio)"
-  grep -qE '^1280 clipped the select "content-type" cuts its text at 1280px: "Moderate \(Sensual\)" needs' <<<"$out" && grep -qE '^390 clipped the select "content-type"' <<<"$out" && ! grep -q '"wide-type"' <<<"$out" \
+  grep -qE '^1280 clipped the select "content-type" cuts its text at 1280px: "Moderate \(Spicier\)" needs' <<<"$out" && grep -qE '^390 clipped the select "content-type"' <<<"$out" && ! grep -q '"wide-type"' <<<"$out" \
     && ok lk_041a "a closed select narrower than its longest option is reported at both widths; one that fits is not" \
     || bad lk_041a "the cut select passed: $(tr '\n' '|' <<<"$out" | cut -c1-300)"
   grep -qE '^1280 clipped the list of "cut-pick" cuts 1 option' <<<"$out" \
@@ -1323,10 +1323,10 @@ sv_038() {
     || bad sv_038b "the first-view picker was not opened or failed: $(tr '\n' '|' <<<"$out" | cut -c1-300)"
 }
 
-# --- Lekhak TF-040: on a desktop head over CDP, "Blazor has already started" failed the first screen measured --
+# --- project L TF-040: on a desktop head over CDP, "Blazor has already started" failed the first screen measured --
 # Whichever screen a run opened first failed "render ERROR", at its first width only, and passed when opened
 # again; the fixture logs the error once, on the first route change, as the head did (its cause there is not
-# known: a message replayed on attaching, Lekhak's guess, is not reproduced by stock Chromium). And a screen still
+# known: a message replayed on attaching, project L's guess, is not reproduced by stock Chromium). And a screen still
 # drawing its data ("Loading …") when measured was EMPTY. A screen failed on console errors alone is now opened
 # once more and charged only the errors that come back; an EMPTY screen on a desktop head is measured once more
 # after a wait. An error a screen logs each time it opens, and a screen that never draws, still fail.
@@ -1374,7 +1374,7 @@ for s in json.load(open('$d/s.json'))['screens']: print(s['name'], s['render'], 
 }
 
 # --- owner, 14 Nov (no entry): the cost of finding a root cause was lost in both runs of the day ------------
-# Lekhak's agent logged ten causes together at the end, Chatur's set its look marks only from its fourth problem,
+# project L's agent logged ten causes together at the end, Chatur's set its look marks only from its fourth problem,
 # and the run closed quietly with every one "not measured". No script sees when an agent moves to the next
 # problem, so the mark cannot be made for it; the status gate now names every miss of the closing command whose
 # finding cost is not measured and blocks until the closing message says so. A measured miss is never named.
@@ -1445,7 +1445,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/ts-cases.sh"   # TrStudio TF-003 to TF-00
 source "$(dirname "${BASH_SOURCE[0]}")/n16-cases.sh"  # Chatur TF-037, Sevak TF-040 to TF-044
 source "$(dirname "${BASH_SOURCE[0]}")/n19-cases.sh"  # the faults of 18 Nov from five projects
 source "$(dirname "${BASH_SOURCE[0]}")/n19-metrics-cases.sh"  # the owner's two metrics faults of 19 Nov
-source "$(dirname "${BASH_SOURCE[0]}")/n21-cases.sh"  # TfLens TF-061, TrStudio TF-011, Chatur TF-049..051, AstroLyfe TF-065
+source "$(dirname "${BASH_SOURCE[0]}")/n21-cases.sh"  # TfLens TF-061, TrStudio TF-011, Chatur TF-049..051, project A TF-065
 source "$(dirname "${BASH_SOURCE[0]}")/n28-cases.sh"  # Sevak TF-046, TF-061, Chatur TF-052, TF-053, plan usage
 source "$(dirname "${BASH_SOURCE[0]}")/n29-cases.sh"  # Chatur TF-052 again, TF-055
 source "$(dirname "${BASH_SOURCE[0]}")/n29-guard-cases.sh"  # the three run guards, the runtime layer, the closing check

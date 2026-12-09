@@ -167,9 +167,9 @@ SH
   unset TF_SV045_LOG
 }
 
-# --- Lekhak TF-046: tf-fix-close.sh stopped with KeyError 'started' ------------------------------------------------
-# Lekhak's runs.jsonl holds build-phase fix records with no start time (six of them, three of 18 Nov). The follow-up
-# scan (Lekhak TF-039) took the first such record as "the run before this close" and read its missing start: a Python
+# --- project L TF-046: tf-fix-close.sh stopped with KeyError 'started' ------------------------------------------------
+# project L's runs.jsonl holds build-phase fix records with no start time (six of them, three of 18 Nov). The follow-up
+# scan (project L TF-039) took the first such record as "the run before this close" and read its missing start: a Python
 # traceback after the first output line, the report lost. A record with no start is now left out of the scan and
 # counted in the report. Control: the follow-up still finds a real earlier fix and files its miss-fix under it.
 lk_046() {

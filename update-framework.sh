@@ -93,11 +93,13 @@ TEMPLATE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$TEMPLATE/.tfcore/utils/tf-portable.sh"   # tf_realpath (older macOS lacks the command)
 
 DRY_RUN=0
+UNCHECKED=0
 KEEP_PERMS=0
 TARGET=""
 for arg in "$@"; do
   case "$arg" in
     --dry-run|-n) DRY_RUN=1 ;;
+    --unchecked) UNCHECKED=1 ;;
     --keep-permissions) KEEP_PERMS=1 ;;
     # --refresh-permissions kept for back-compat; refreshing is now the default
     --refresh-permissions) KEEP_PERMS=0 ;;
@@ -125,6 +127,22 @@ TARGET="$(tf_realpath "$TARGET")"
 if [[ ( "$TARGET" == "$TEMPLATE" || "$TARGET" == "$TEMPLATE"/* ) && "$TARGET" != "$TEMPLATE"/tests/.artifacts/* ]]; then
   echo "Refusing to update the reference template itself." >&2
   exit 1
+fi
+
+# A real app is the checker's test (owner, 7 Dec 2026): this framework goes into a project only when
+# scripts/tf-real-app-check.sh has run it against an app's Verified rows and found no row it fails or cannot
+# reach. Not asked for a preview, for a throw-away project under tests/.artifacts/ (the tests', and the check's
+# own copy; TF_REAL_APP_CHECK=on asks there too), or with --unchecked, which is the owner's call.
+# TF_REAL_APP_CHECK=off is for the test suites.
+if [[ $DRY_RUN -eq 0 && $UNCHECKED -eq 0 && "${TF_REAL_APP_CHECK:-}" != "off" && -f "$TEMPLATE/scripts/tf-real-app.py" \
+      && ( "${TF_REAL_APP_CHECK:-}" == "on" || "$TARGET" != "$TEMPLATE"/tests/.artifacts/* ) ]]; then
+  if ! WHY="$(python3 "$TEMPLATE/scripts/tf-real-app.py" stamp-ok 2>&1)"; then
+    echo "Refusing to put this framework into $(basename "$TARGET"): $WHY." >&2
+    echo "Run it against a real app first:  bash $TEMPLATE/scripts/tf-real-app-check.sh" >&2
+    echo "(--unchecked puts it in anyway; that is the owner's decision, not an agent's.)" >&2
+    exit 3
+  fi
+  echo "  $WHY"
 fi
 
 if ! command -v rsync >/dev/null 2>&1; then

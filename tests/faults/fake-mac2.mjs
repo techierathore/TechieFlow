@@ -13,6 +13,7 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 const model = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const LOG = `${process.argv[2]}.log`;
 const W3C = 'element-6066-11e4-a52e-4f735466cecf';
+const CODE = { Button: 9, RadioButton: 10, PopUpButton: 14, MenuButton: 16, ToolbarButton: 17, Link: 42, MenuItem: 54, MenuBarItem: 56, Cell: 75, Tab: 80 };
 const H = model.h || 800;
 let page = model.start, surface = model.surface || '', scroll = 0, ver = 0, focus = null;
 const val = {};   // field label -> text
@@ -22,7 +23,7 @@ const rect = (c) => ({ x: 20, y: c.y - scroll, width: 200, height: 20 });
 const source = () => `<?xml version="1.0"?><XCUIElementTypeApplication><XCUIElementTypeWindow x="0" y="0" width="1280" height="${H}" title="Fx">`
   + `<XCUIElementTypeWebView x="0" y="28" width="1280" height="${H - 28}"><XCUIElementTypeStaticText value="Page ${esc(page)}" x="20" y="${40 - scroll}" width="300" height="20"/>`
   + shown().map((c) => { const r = rect(c), v = /TextField/.test(c.type || '') ? ` value="${esc(c.type === 'SecureTextField' ? '•'.repeat((val[c.label] || '').length) : val[c.label] || '')}"` : '';
-    return `<XCUIElementType${c.type || 'Link'} label="${esc(c.label)}"${v} x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}"/>`; }).join('')
+    return `<XCUIElementType${c.type || 'Link'} label="${esc(c.label)}"${c.title ? ` title="${esc(c.title)}"` : ''}${v} x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}"/>`; }).join('')
   + '</XCUIElementTypeWebView></XCUIElementTypeWindow></XCUIElementTypeApplication>';
 function find(using, value) {
   if (using !== '-ios predicate string') return [];
@@ -33,7 +34,10 @@ function find(using, value) {
   if (!m) return [];
   const want = m[2].replace(/\\(.)/g, '$1').toLowerCase();
   const ok = (l) => (m[1].startsWith('==') ? l === want : m[1].startsWith('CONTAINS') ? l.includes(want) : l.startsWith(want));
-  return shown().map((c, i) => [c, i]).filter(([c]) => ok(String(c.label).toLowerCase())).map(([, i]) => `${ver}-${i}`);
+  // the element types the predicate names, as mac2 reads them (a Tab is 80: project A TF-088)
+  const types = (value.match(/elementType IN \{([\d, ]+)\}/) || [])[1]?.split(',').map(Number);
+  const typed = (c) => { const code = CODE[c.type || 'Link']; return !types || code === undefined || types.includes(code); };
+  return shown().map((c, i) => [c, i]).filter(([c]) => typed(c) && ok(String(c.label).toLowerCase())).map(([, i]) => `${ver}-${i}`);
 }
 const ctl = (id) => { const [v, i] = id.split('-').map(Number); return v === ver ? shown()[i] : null; };
 const send = (res, code, value) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ value })); };

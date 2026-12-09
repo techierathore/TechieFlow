@@ -1,0 +1,18 @@
+Orchardly mockups: first review (invented for the mockup check's tests; Orchardly is not a real app)
+
+1. The terracotta orange and its lighter shades are too loud. Pick a calmer accent.
+2. Shell and home
+2.1. Sign out belongs in the list under the signed-in name, not beside it.
+2.2. Home needs no "what would you like to do" panel. Show the tree list grid on home instead.
+2.3. The weather card's Now button sits in the card's own title bar.
+3. The toolbar is a shortcut to the menu. It never carries the open screen's own actions.
+4. Grids
+4.1. No count of trees on the toolbar.
+4.2. "Double-click a row" is the grid's tooltip, never text on the screen.
+4.3. Rows per page must match the rows drawn.
+5. On Tree view the canopy and root sketches are too small for their labels; grid text 13 to 14 px.
+6. Advisor's notes is not a tab of Tree view.
+7. Field desk is a button on Tree view.
+8. Rules on this tree is a tab of Tree view and of Field desk.
+9. Varieties and Rootstocks are short lists: no paging.
+10. Settings shows no database connection string.

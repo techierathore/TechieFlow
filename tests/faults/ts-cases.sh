@@ -181,7 +181,7 @@ json.dump({'start': 'login', 'pages': {'login': [{'label': 'Create an account', 
 }
 
 # --- TrStudio, 16 Nov, on the real app: the Mac sign-in typed nothing --------------------------------------------
-# The checker types with W3C key actions (Lekhak TF-026). TrStudio's form took none of a text holding "@", "!" or
+# The checker types with W3C key actions (project L TF-026). TrStudio's form took none of a text holding "@", "!" or
 # "#": the fields kept their placeholders and the sign-in failed, so no screen behind it was measured. The field
 # is read back now, and typed again with mac2's own "macos: keys" when it does not hold the text. The test user
 # and password below are fixture values. Control half: plain text typed by key actions is still taken as before.
@@ -203,6 +203,6 @@ ts_007e() {
     && ok ts_007d "a user and password holding @, ! and # reach the form; the Mac head signs in and reaches the screen behind it" \
     || bad ts_007d "the sign-in typed nothing: $(grep -m1 '^LOGIN' "$SCRATCH/ts007d/run.log")"
   ts_007d 'tester' 'Fxpw2026' && grep -q '^keys taken' "$SCRATCH/ts007d/model.json.log" \
-    && ok ts_007e "plain text is still typed by key actions, as Lekhak's form needed" \
+    && ok ts_007e "plain text is still typed by key actions, as Scribo's form needed" \
     || bad ts_007e "plain text no longer went through key actions: $(tr '\n' '/' < "$SCRATCH/ts007d/model.json.log" | cut -c1-200)"
 }

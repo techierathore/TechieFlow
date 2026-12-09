@@ -1,8 +1,8 @@
 # tests/faults/n30-db-cases.sh — sourced by tests/faults/run.sh; the owner's database rules f and j of 30 Nov 2026.
-# Rule f: AstroLyfe's run wrote tests/verify/db-reach-check.py, proving before the first test that nothing could reach
+# Rule f: project A's run wrote tests/verify/db-reach-check.py, proving before the first test that nothing could reach
 # the owner's database; every verify of every project with a database now runs that proof first
-# (tf-db-reach.py, from tf-verify-list.sh). Rule j: AstroLyfe's run of 29 Nov left four test databases on the owner's
-# PostgreSQL (AstroLyfeVerify…, AstroLyfeTest…), TechieBlog left fxd_techieblog and Lekhak TkStoriesTestDb, named as a
+# (tf-db-reach.py, from tf-verify-list.sh). Rule j: project A's run of 29 Nov left four test databases on the owner's
+# PostgreSQL (project AVerify…, project ATest…), TechieBlog left fxd_techieblog and project L a fixed test database, named as a
 # fixed database in its tests; what a test makes is now recorded and removed when the run ends (tf-resources.sh), at
 # the next start after a killed run, by the goal supervisor's exit, and the Stop hook refuses to close while any is
 # left. Every case fails on the scripts of 29 Nov (TF_REGRESSION_UTILS / TF_REGRESSION_HOOKS) and has a control half.
@@ -38,47 +38,47 @@ _n30_settings() {   # <project> <App> <json for tests/verify/testsettings.json>
 N30_SERVER='"Server":"Host=127.0.0.1;Port=9;Username=tester;Password=s3cretpw;Database=postgres"'
 
 # --- rule f: the reach check runs first in every verify, and stops it ---------------------------------------------------
-# a: AstroLyfe's shape — the test settings point a test at the owner's database, a seed reads the app's user secrets,
+# a: project A's shape — the test settings point a test at the owner's database, a seed reads the app's user secrets,
 #    a spec opens the owner's database by name. The verify stops before it lists anything.
 db_reach_30a() {
   local d="$SCRATCH/n30reach_a" out rc
   rm -rf "$d"; mkdir -p "$d/tests/unit" "$d/tests/verify/seed"
-  _n30_settings "$d" AstroLyfe "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"AstroLyfe\"]},\"AppEnv\":{\"DatabaseName\":\"AstroLyfe\"}}}"
+  _n30_settings "$d" Orchardly "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"Orchardly\"]},\"AppEnv\":{\"DatabaseName\":\"Orchardly\"}}}"
   printf 'var c = new ConfigurationBuilder().AddUserSecrets<Program>().Build();\n' > "$d/tests/unit/Seed.cs"
-  printf "const c = new Client({ connectionString: 'Host=x;Database=AstroLyfe;' });\nimport pg from 'pg';\n" > "$d/tests/verify/chart.spec.ts"
-  out="$(cd "$d" && TF_SKIP_SELFCHECK=1 bash "$UTILS/tf-verify-list.sh" AstroLyfe all 2>&1)"; rc=$?
+  printf "const c = new Client({ connectionString: 'Host=x;Database=Orchardly;' });\nimport pg from 'pg';\n" > "$d/tests/verify/chart.spec.ts"
+  out="$(cd "$d" && TF_SKIP_SELFCHECK=1 bash "$UTILS/tf-verify-list.sh" Orchardly all 2>&1)"; rc=$?
   grep -q '^FAIL  1 ' <<<"$out" && grep -q 'tests/unit/Seed.cs:1 reads user secrets' <<<"$out" \
     && grep -q 'tests/verify/chart.spec.ts:1 names an owner database in a connection' <<<"$out" \
-    && grep -q 'Verify:AppEnv:DatabaseName is the owner database AstroLyfe' <<<"$out" && grep -q 'fix these first' <<<"$out" \
+    && grep -q 'Verify:AppEnv:DatabaseName is the owner database Orchardly' <<<"$out" && grep -q 'fix these first' <<<"$out" \
     && ! grep -q 'Rows to grade' <<<"$out" && [[ $rc -ne 0 && ! -f "$d/tests/.artifacts/verify/list.json" ]] && ! grep -q s3cretpw <<<"$out" \
     && ok db_reach_30a "a test settings key on the owner's database, a seed reading user secrets and a spec naming the owner's database stop the verify before it lists a row (exit $rc), each named by file and line, no secret printed" \
     || bad db_reach_30a "exit $rc: $(grep -E '^(FAIL|PASS|SKIP)|fix these|Rows to grade|^        ' <<<"$out" | head -8 | cut -c1-110 | tr '\n' '/')"
 }
 
-# b: Lekhak's shape — a spec and a C# helper fall back to the fixed database TkStoriesTestDb, and the test settings name
+# b: project L's shape — a spec and a C# helper fall back to the fixed database a fixed test database, and the test settings name
 #    it. Controls: a doc comment naming it, a placeholder connection to port 65500 and a name built from the prefix pass.
 db_reach_30b() {
   local d="$SCRATCH/n30reach_b" out rc
   rm -rf "$d"; mkdir -p "$d/tests/verify" "$d/tests/unit"
-  _n30_settings "$d" Lekhak "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"TkStoriesDb\"]}},\"Database\":{\"TestName\":\"TkStoriesTestDb\"}}"
+  _n30_settings "$d" Scribo "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"QuillNotesDb\"]}},\"Database\":{\"TestName\":\"QuillNotesTestDb\"}}"
   cat > "$d/tests/verify/fn175-double-publish.spec.ts" <<'TS'
-/** Owner: "do both on the test database, TkStoriesTestDb, where publishing harms nothing" */
-const TEST_DB = testSetting('Database:TestName') || 'TkStoriesTestDb';
-const NEVER = "Host=127.0.0.1;Port=65500;Database=LekhakTestsNeverConnects";
+/** Owner: "do both on the test database, QuillNotesTestDb, where publishing harms nothing" */
+const TEST_DB = testSetting('Database:TestName') || 'QuillNotesTestDb';
+const NEVER = "Host=127.0.0.1;Port=65500;Database=ScriboTestsNeverConnects";
 const OWN = testSetting('Verify:Db:TestPrefix') + 'run';
 TS
   cat > "$d/tests/unit/SerialChapterRealRunTests.cs" <<'CS'
-    /// <summary>The test database's name: Database:TestName in the test settings file, else TkStoriesTestDb.</summary>
-    private static string TestDbName(string vName) { return string.IsNullOrWhiteSpace(vName) ? "TkStoriesTestDb" : vName; }
+    /// <summary>The test database's name: Database:TestName in the test settings file, else a fixed test database.</summary>
+    private static string TestDbName(string vName) { return string.IsNullOrWhiteSpace(vName) ? "QuillNotesTestDb" : vName; }
         var vTest = new NpgsqlConnectionStringBuilder(vServer) { Database = TestDbName() }.ConnectionString;
-    private const string Inert = "Host=127.0.0.1;Database=LekhakTestsNeverConnects";
+    private const string Inert = "Host=127.0.0.1;Database=ScriboTestsNeverConnects";
 CS
-  out="$(cd "$d" && python3 "$UTILS/tf-db-reach.py" --root "$d" --app Lekhak 2>&1)"; rc=$?
-  grep -q '^FAIL  5 ' <<<"$out" && grep -q 'fn175-double-publish.spec.ts:2 names the fixed test database TkStoriesTestDb' <<<"$out" \
-    && grep -q 'SerialChapterRealRunTests.cs:2 names the fixed test database TkStoriesTestDb' <<<"$out" \
-    && grep -q 'Database:TestName = TkStoriesTestDb is a fixed database' <<<"$out" \
+  out="$(cd "$d" && python3 "$UTILS/tf-db-reach.py" --root "$d" --app Scribo 2>&1)"; rc=$?
+  grep -q '^FAIL  5 ' <<<"$out" && grep -q 'fn175-double-publish.spec.ts:2 names the fixed test database QuillNotesTestDb' <<<"$out" \
+    && grep -q 'SerialChapterRealRunTests.cs:2 names the fixed test database QuillNotesTestDb' <<<"$out" \
+    && grep -q 'Database:TestName = QuillNotesTestDb is a fixed database' <<<"$out" \
     && ! grep -qE 'spec.ts:(1|3|4) |\.cs:(1|3|4) |NeverConnects|TestDbName' <<<"$out" && [[ $rc -eq 1 ]] \
-    && ok db_reach_30b "Lekhak's fixed TkStoriesTestDb is refused in a spec, a C# helper and the test settings; a doc comment, a port-65500 placeholder, a never-connects name, Database = TestDbName() in code and a prefix-built name pass" \
+    && ok db_reach_30b "Scribo's fixed QuillNotesTestDb is refused in a spec, a C# helper and the test settings; a doc comment, a port-65500 placeholder, a never-connects name, Database = TestDbName() in code and a prefix-built name pass" \
     || bad db_reach_30b "exit $rc: $(grep -E '^(FAIL|PASS|SKIP)|^        ' <<<"$out" | head -10 | cut -c1-110 | tr '\n' '/')"
 }
 
@@ -106,11 +106,11 @@ db_reach_30d() {
   local d="$SCRATCH/n30reach_d" o1 r1 o2 r2
   rm -rf "$d"; mkdir -p "$d/none" "$d/clean/tests/unit"
   _n30_settings "$d/none" Fx '{"Verify":{"Runner":"wsl"}}'
-  _n30_settings "$d/clean" AstroLyfe "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"AstroLyfe\"]}}}"
+  _n30_settings "$d/clean" Orchardly "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"Orchardly\"]}}}"
   cat > "$d/clean/tests/unit/TestDb.cs" <<'CS'
 public static class TestDb {
     public static NpgsqlConnection Open(string vDatabase) {
-        if (vDatabase.Equals("AstroLyfe", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("REFUSED: the owner's database");
+        if (vDatabase.Equals("Orchardly", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("REFUSED: the owner's database");
         return new NpgsqlConnection(Build(vDatabase));
     }
 }
@@ -120,7 +120,7 @@ CS
   printf 'public class PgFixture { void Up() { Conn = container.GetConnectionString(); } }\n' > "$d/clean/tests/unit/PgFixture.cs"
   printf '%s\n' "SECRET_READS = [(r'AddUserSecrets\s*\(', 'reads user secrets'), (r'ConnectionStrings[:.]Default', 'x')]" > "$d/clean/tests/unit/check.py"
   o1="$(cd "$d/none" && TF_SKIP_SELFCHECK=1 bash "$UTILS/tf-verify-list.sh" Fx all 2>&1)"; r1=$?
-  o2="$(cd "$d/clean" && TF_SKIP_SELFCHECK=1 bash "$UTILS/tf-verify-list.sh" AstroLyfe all 2>&1)"; r2=$?
+  o2="$(cd "$d/clean" && TF_SKIP_SELFCHECK=1 bash "$UTILS/tf-verify-list.sh" Orchardly all 2>&1)"; r2=$?
   grep -q '^SKIP  no database' <<<"$o1" && ! grep -q 'fix these first' <<<"$o1" && grep -q 'Fx-Checklist.md has no REQ rows' <<<"$o1" \
     && grep -q "^PASS  no test, seed or setting can reach the owner's databases" <<<"$o2" && grep -q '^PASS  4 .*(2 files).*(1 such guard' <<<"$o2" \
     && ! grep -q 'fix these first' <<<"$o2" \
@@ -147,24 +147,24 @@ db_reach_30e() {
 # --- rule j: what a test makes is recorded and removed ------------------------------------------------------------------
 # a: new-db names a database the framework can recognise and records it at once; cleanup drops the two this run made,
 #    through the client, the password only in its environment; a recorded name that is not the framework's
-#    (fxd_astrolyfe) is refused, never dropped, and `left` keeps listing it.
+#    (fxd_project A) is refused, never dropped, and `left` keeps listing it.
 res_30a() {
   local d="$SCRATCH/n30res_a" p n1 n2 out rc left lrc
-  rm -rf "$d"; _n30_stubs "$d"; p="$d/AstroLyfe"
-  _n30_settings "$p" AstroLyfe "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"AstroLyfe\"]}}}"
-  printf 'AstroLyfe\npostgres\nfxd_astrolyfe\n' > "$d/dbs"
+  rm -rf "$d"; _n30_stubs "$d"; p="$d/Orchardly"
+  _n30_settings "$p" Orchardly "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"Orchardly\"]}}}"
+  printf 'Orchardly\npostgres\nfxd_orchardly\n' > "$d/dbs"
   n1="$(cd "$p" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" new-db login 2>&1)"
   n2="$(cd "$p" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" new-db 2>&1)"
   printf '%s\n%s\n' "$n1" "$n2" >> "$d/dbs"
-  (cd "$p" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" record db fxd_astrolyfe >/dev/null 2>&1)
+  (cd "$p" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" record db fxd_orchardly >/dev/null 2>&1)
   out="$(cd "$p" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" cleanup 2>&1)"; rc=$?
   left="$(cd "$p" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" left 2>&1)"; lrc=$?
-  [[ "$n1" =~ ^tft_astrolyfe_[0-9]{14}_[0-9a-f]{4}$ && "$n2" =~ ^tft_astrolyfe_[0-9]{14}_[0-9a-f]{4}$ && "$n1" != "$n2" ]] \
+  [[ "$n1" =~ ^tft_orchardly_[0-9]{14}_[0-9a-f]{4}$ && "$n2" =~ ^tft_orchardly_[0-9]{14}_[0-9a-f]{4}$ && "$n1" != "$n2" ]] \
     && grep -q "SQL DROP DATABASE IF EXISTS \"$n1\"" "$d/sql.log" && grep -q "SQL DROP DATABASE IF EXISTS \"$n2\"" "$d/sql.log" \
-    && ! grep -q 'DROP DATABASE.*fxd_astrolyfe' "$d/sql.log" && grep -qx fxd_astrolyfe "$d/dbs" && grep -qx AstroLyfe "$d/dbs" \
-    && grep -q 'REFUSED db fxd_astrolyfe' <<<"$out" && [[ $rc -eq 1 && $lrc -eq 1 ]] && grep -q '^LEFT db fxd_astrolyfe' <<<"$left" \
+    && ! grep -q 'DROP DATABASE.*fxd_orchardly' "$d/sql.log" && grep -qx fxd_orchardly "$d/dbs" && grep -qx Orchardly "$d/dbs" \
+    && grep -q 'REFUSED db fxd_orchardly' <<<"$out" && [[ $rc -eq 1 && $lrc -eq 1 ]] && grep -q '^LEFT db fxd_orchardly' <<<"$left" \
     && grep -q 'PGDATABASE=postgres PGPASSWORD=set' "$d/sql.log" && ! grep -q s3cretpw "$d/sql.log" && ! grep -q s3cretpw <<<"$out$left" \
-    && ok res_30a "new-db names $n1 and records it; cleanup drops the two the run made through the client (password in its environment only); fxd_astrolyfe is refused, never dropped, and stays listed" \
+    && ok res_30a "new-db names $n1 and records it; cleanup drops the two the run made through the client (password in its environment only); fxd_orchardly is refused, never dropped, and stays listed" \
     || bad res_30a "names: $n1 $n2 // cleanup (exit $rc): $(tr '\n' '/' <<<"$out" | cut -c1-200) // left (exit $lrc): $(head -2 <<<"$left" | tr '\n' '/') // sql: $(grep -c DROP "$d/sql.log") drop(s)"
 }
 
@@ -229,24 +229,24 @@ res_30d() {
     || bad res_30d "blocked exit $r1: $(tr '\n' '/' <<<"$e1" | cut -c1-260) // clean exit $r2: $(head -c 160 <<<"$e2") // second stop exit $r3"
 }
 
-# e: orphans lists every database on the server this project's tests made and left — the framework's prefix, AstroLyfe's
-#    AstroLyfeVerify… and AstroLyfeTest…, fxd_<app>, and (Lekhak) a fixed name its test code mentions — and never the
+# e: orphans lists every database on the server this project's tests made and left — the framework's prefix, project A's
+#    project AVerify… and project ATest…, fxd_<app>, and (project L) a fixed name its test code mentions — and never the
 #    owner's database or another project's; it drops nothing and says how a person drops one.
 res_30e() {
   local d="$SCRATCH/n30res_e" a l
   rm -rf "$d"; _n30_stubs "$d"
-  _n30_settings "$d/AstroLyfe" AstroLyfe "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER}},\"Db\":{\"OwnerDatabases\":[\"AstroLyfe\"]}}"
-  _n30_settings "$d/Lekhak" Lekhak "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"TkStoriesDb\"]}}}"
-  mkdir -p "$d/Lekhak/tests/verify"; printf "const TEST_DB = testSetting('Database:TestName') || 'TkStoriesTestDb';\n" > "$d/Lekhak/tests/verify/ui154.spec.ts"
-  printf 'AstroLyfe\npostgres\nastrolyfeverify_x\nAstroLyfeTest_y\nfxd_astrolyfe\ntft_astrolyfe_20261129010101_ab12\nfxd_techieblog\nTkStoriesDb\nTkStoriesTestDb\nSevakDb\n' > "$d/dbs"
-  a="$(cd "$d/AstroLyfe" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" orphans AstroLyfe 2>&1)"
-  l="$(cd "$d/Lekhak" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" orphans 2>&1)"
-  local got; got="$(grep '^ORPHAN' <<<"$a" | awk '{print $2}' | sort | tr '\n' ' ')"
-  [[ "$got" == "AstroLyfeTest_y astrolyfeverify_x fxd_astrolyfe tft_astrolyfe_20261129010101_ab12 " ]] \
-    && [[ "$(grep '^ORPHAN' <<<"$l" | awk '{print $2}' | tr '\n' ' ')" == "TkStoriesTestDb " ]] && grep -q 'ui154.spec.ts:1' <<<"$l" \
+  _n30_settings "$d/Orchardly" Orchardly "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER}},\"Db\":{\"OwnerDatabases\":[\"Orchardly\"]}}"
+  _n30_settings "$d/Scribo" Scribo "{\"Verify\":{\"Db\":{\"Engine\":\"postgres\",$N30_SERVER,\"OwnerDatabases\":[\"QuillNotesDb\"]}}}"
+  mkdir -p "$d/Scribo/tests/verify"; printf "const TEST_DB = testSetting('Database:TestName') || 'QuillNotesTestDb';\n" > "$d/Scribo/tests/verify/ui154.spec.ts"
+  printf 'Orchardly\npostgres\norchardlyverify_x\nOrchardlyTest_y\nfxd_orchardly\ntft_orchardly_20261129010101_ab12\nfxd_techieblog\nQuillNotesDb\nQuillNotesTestDb\nSevakDb\n' > "$d/dbs"
+  a="$(cd "$d/Orchardly" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" orphans Orchardly 2>&1)"
+  l="$(cd "$d/Scribo" && PATH="$d/bin:$PATH" bash "$UTILS/tf-resources.sh" orphans 2>&1)"
+  local got; got="$(grep '^ORPHAN' <<<"$a" | awk '{print $2}' | LC_ALL=C sort | tr '\n' ' ')"
+  [[ "$got" == "OrchardlyTest_y fxd_orchardly orchardlyverify_x tft_orchardly_20261129010101_ab12 " ]] \
+    && [[ "$(grep '^ORPHAN' <<<"$l" | awk '{print $2}' | tr '\n' ' ')" == "QuillNotesTestDb " ]] && grep -q 'ui154.spec.ts:1' <<<"$l" \
     && ! grep -q DROP "$d/sql.log" && grep -q 'Nothing was dropped. To drop one, one at a time' <<<"$a" && ! grep -q s3cretpw <<<"$a$l" \
-    && ok res_30e "orphans finds AstroLyfe's four (prefix, Verify, Test, fxd_) and Lekhak's TkStoriesTestDb from its test code, never the owner's or another project's, and drops nothing" \
-    || bad res_30e "AstroLyfe: $got // Lekhak: $(grep '^ORPHAN' <<<"$l" | tr '\n' '/') // drops: $(grep -c DROP "$d/sql.log")"
+    && ok res_30e "orphans finds Orchardly's four (prefix, Verify, Test, fxd_) and Scribo's QuillNotesTestDb from its test code, never the owner's or another project's, and drops nothing" \
+    || bad res_30e "Orchardly: $got // Scribo: $(grep '^ORPHAN' <<<"$l" | tr '\n' '/') // drops: $(grep -c DROP "$d/sql.log")"
 }
 
 # f: the goal supervisor's run ends — here blocked, by the agent's sentinel — and what its tests made goes, as a
@@ -263,7 +263,7 @@ res_30f() {
     || bad res_30f "exit $rc; folder there: $([[ -d "$app/tests/.artifacts/fixture-data" ]] && echo yes || echo no); ledger: $(head -c 120 "$app/tests/.artifacts/resources.jsonl" 2>/dev/null); log: $(grep -iE 'cleanup|removed' "$app/.tfcore/.session/goal.log" 2>/dev/null | head -2)"
 }
 
-# g: a database a test makes under a name the framework does not make (AstroLyfeVerify20261130b, in AstroLyfe's own
+# g: a database a test makes under a name the framework does not make (project AVerify20261130b, in project A's own
 #    settings on 30 Nov) escaped the ledger. A command's start records the server's databases; the closing check names a
 #    database new since then, whatever its name, and drops nothing it did not make. Controls: databases there before the
 #    run and the owner's are never named; once a person drops it by hand and says so (forget), the run closes.
@@ -288,7 +288,7 @@ res_30g() {
     || bad res_30g "first close exit $r1: $(tr '\n' '/' <<<"$e1" | cut -c1-240) // after forget exit $r2: $(tr '\n' '/' <<<"$e2" | cut -c1-160)"
 }
 
-# h (rule c): the app under test, not an agent, wrote its data outside the project (AstroLyfe, 29-30 Nov: under
+# h (rule c): the app under test, not an agent, wrote its data outside the project (project A, 29-30 Nov: under
 #    %LOCALAPPDATA% and the Start menu). No hook sees the app's own writes; the boot records the app's data places when a
 #    desktop head starts and `stop` says what changed, and the closing check lists it until the profile is moved inside and
 #    a person says so. Controls: another app's folder changing, and an untouched one, are never named.

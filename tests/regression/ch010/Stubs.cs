@@ -1,9 +1,17 @@
 // ch_010 (Chatur TF-010): the real blazor-zoom.cs.txt compiled against stand-ins for the Mac types
 #pragma warning disable CS8981
 global using nfloat = System.Runtime.InteropServices.NFloat;
-namespace Foundation { public class NSObject { } public class NSString { } }
+namespace Foundation { public class NSObject { } public class NSString { public NSString() { } public NSString(string a) { } } }
 namespace ObjCRuntime { public class Selector { public Selector(string a) { } } }
-namespace WebKit { public class WKWebView { public nfloat PageZoom { get; set; } = 1; } }
+namespace WebKit
+{
+    public enum WKUserScriptInjectionTime { AtDocumentStart }
+    public class WKUserScript { public WKUserScript(Foundation.NSString a, WKUserScriptInjectionTime b, bool c) { } }
+    public class WKUserContentController { public void AddUserScript(WKUserScript a) { } }
+    public class WKWebViewConfiguration { public WKUserContentController UserContentController { get; } = new(); }
+    // the last script run on the page: the zoom level it set is read from it (CSS zoom since 4 Dec 2026)
+    public class WKWebView { public nfloat PageZoom { get; set; } = 1; public WKWebViewConfiguration Configuration { get; } = new(); public string Script { get; private set; } = ""; public void EvaluateJavaScript(string a, object? b) => Script = a; }
+}
 namespace UIKit
 {
     using Foundation;
@@ -20,4 +28,4 @@ namespace UIKit
     public class UIMenu : UIMenuElement { public UIMenuElement[] Children { get; set; } = Array.Empty<UIMenuElement>(); public static UIMenu Create(string a, object? b, UIMenuIdentifier c, UIMenuOptions d, UIMenuElement[] e) => new(); public UIMenu GetMenuByReplacingChildren(UIMenuElement[] a) => this; }
     public class UIKeyCommand : UIMenuElement { public static UIKeyCommand Create(string a, object? b, ObjCRuntime.Selector c, string d, UIKeyModifierFlags e, object? f) => new(); }
 }
-public class Preferences { public static Preferences Default { get; } = new(); readonly Dictionary<string, object> d = new(); public T Get<T>(string k, T v) => d.TryGetValue(k, out var o) ? (T)o : v; public void Set<T>(string k, T v) => d[k] = v!; }
+public class Preferences { public static Preferences Default { get; } = new(); readonly Dictionary<string, object> d = new(); public T Get<T>(string k, T v) => d.TryGetValue(k, out var o) ? (T)o : v; public void Set<T>(string k, T v) => d[k] = v!; public void Remove(string k) => d.Remove(k); }

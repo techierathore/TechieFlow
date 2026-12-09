@@ -168,7 +168,7 @@ dev_names() {
     || bad dev_names "$(grep -E '^(day1|day1-2|build-p[12]):' <<<"$out" | tr '\n' ' ' | cut -c1-300)"
 }
 
-# --- TF-062 (AstroLyfe, 19 Nov): the launching window lost the run -----------------------------------
+# --- TF-062 (project A, 19 Nov): the launching window lost the run -----------------------------------
 # A slower stand-in that behaves like tf-goal.sh from outside: its cycle lines on stderr, a Claude stream
 # with token usage, the checklist rows moving, verify records, and (TF_FAKE_SPAWN) a process started in
 # a session of its own, as the agent's web server was. TF_FAKE_SLEEP holds the build step open.
@@ -328,7 +328,7 @@ dev_mode() {
 }
 
 # --- MISS-TechieFlow-20261119-03: the Build Report counted 4,763 tokens out where the cycles used 29,314 -------
-# AstroLyfe's shape: a build stopped blocked before tokens were saved per attempt, its four goal cycles'
+# project A's shape: a build stopped blocked before tokens were saved per attempt, its four goal cycles'
 # Claude Code output still on disk (8,427 + 1,133 + 4,288 + 15,466 out), and run records covering only
 # part of them (4,000 + 763). --report must count the cycles; a resume keeps attempt 1's count and adds its own.
 dev_tokens() {

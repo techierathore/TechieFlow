@@ -22,6 +22,7 @@
 # Telemetry goes to the fixture's docs/metrics only (TF_METRICS_ROOT), never to this repository.
 # Run: bash tests/verify/run.sh   (about two minutes the first time, for the browser install)
 set -u
+export TF_REAL_APP_CHECK=off   # the suites update throw-away projects; the real-app gate is for real ones (tests/faults: real_app_08)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 export TF_FIXTURE_DIR="$ROOT/tests/.artifacts/verify-fixture"
 APP="$(python3 "$HERE/make-fixtures.py")" || { echo "could not build the fixture"; exit 2; }

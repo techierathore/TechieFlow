@@ -153,6 +153,18 @@ Then measure the release on every project before it is published or deployed. Th
 python3 scripts/measure-projects.py --base v1.3.0
 ```
 
+Then run the framework against a real app (owner, 2026-12-07). This copies TrStudio into this repository's run folder, puts the new framework into the copy, runs the whole verify there and compares the result with TrStudio's Verified rows. It writes nothing into TrStudio. It took 58 min 51 s for all four phases on the Mac mini. A Verified row the new checker fails or cannot reach stops the release: `update-framework.sh` refuses to put the framework into a project until a clean check of this exact framework is on record.
+
+```bash
+bash scripts/tf-real-app-check.sh
+```
+
+To run every suite, start them side by side. This took 23 min 51 s on the Mac mini; one after another the same suites take about 66 minutes.
+
+```bash
+bash tests/run-all.sh --tz Asia/Kolkata
+```
+
 After each fix, the routine is: the portability check (`bash tests/portability/run.sh`), the installer test (`npm run test:install`), and the regression suite once, in your machine's own time zone (`bash tests/regression/run.sh`), plus `bash tests/faults/run.sh` and the suite of the area the fix touched. Run the regression suite a second time with `TZ=UTC` only when the fix touched a script that reads the local clock. Those scripts are listed at the top of `tests/regression/run.sh`. The two-time-zone run stays in the Validate workflow.
 
 ---

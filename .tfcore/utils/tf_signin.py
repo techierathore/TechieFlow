@@ -41,3 +41,23 @@ def why(screens, row, scr, t):
     if not failed and not lg.get("ok") and waited and LOGIN_PATH.search(reason):
         return "sign-in failed: its test stopped waiting to leave the sign-in page; its status is kept, fix the sign-in and verify again"
     return ""
+
+
+# --- a Mac app head (project A TF-074) --------------------------------------------------------------------------
+# The browser tests attach to a DevTools address a Mac web view does not have, so on that head no test of a row runs.
+# A Verified row there with no earlier PASS on record was sent to Needs re-verify on no test at all. It is left as it
+# was: Status, % and Remark. A row that failed a check is graded as on any head.
+AS_IT_WAS = "left as it was: no check could run for it on the Mac app head, grade it on the web or Windows head"
+
+
+def as_it_was(boot, verdict):
+    return AS_IT_WAS if (boot or {}).get("mode") == "appium" and verdict in ("NOT-DRIVEN", "NOT-TESTED", "NOT-OBSERVABLE") else ""
+
+
+def stands(when):
+    return when if when == AS_IT_WAS else f"Verified on {when} stands, not re-measured"
+
+
+def old_remark(row, detail):
+    """the Remark the row had, when this run leaves it as it was; else ''"""
+    return (row.get("remarks") or "").strip() if detail.endswith(AS_IT_WAS) else ""

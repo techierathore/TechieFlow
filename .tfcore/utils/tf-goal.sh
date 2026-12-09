@@ -28,7 +28,7 @@
 #                               harness session (the old one hung on continue). The supervisor does
 #                               this by itself after two stalled resumes in a row.
 #   --dry-run                   print the commands, run nothing
-#   --owner-screen              the owner is using this screen: no window, desktop driver or screenshot (tf-screen.sh)
+#   --owner-screen              owner on this screen (tf-screen.sh on, even over an off)
 #
 # Exit codes: 0 goal complete · 3 agent declared the goal BLOCKED (owner input
 # needed) · 4 max cycles reached · 5 the provider refuses the model (a monthly or
@@ -85,7 +85,7 @@ while [[ $# -gt 0 ]]; do
     --resume) RESUME=1; shift ;;
     --fresh) FRESH=1; shift ;;
     --dry-run) DRY=1; shift ;;
-    --owner-screen) export TF_OWNER_SCREEN=1; shift ;;
+    --owner-screen) export TF_OWNER_SCREEN=1 TF_OWNER_SCREEN_FORCE=1; shift ;;
     -h|--help) sed -n '2,46p' "$0"; exit 0 ;;
     --) shift; break ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;

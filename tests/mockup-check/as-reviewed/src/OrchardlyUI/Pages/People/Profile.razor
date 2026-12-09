@@ -1,0 +1,12 @@
+@page "/Profile"
+@* Orchardly (invented): the present profile page holds the person's orchard details. *@
+<FieldLabel For="p-name">Name</FieldLabel>
+<Input @bind-Value="@Person.Name" Id="p-name" />
+<FieldLabel For="p-phone">Phone</FieldLabel>
+<Input @bind-Value="@Person.Phone" Id="p-phone" />
+<FieldLabel For="p-orchard">Orchard name</FieldLabel>
+<Input @bind-Value="@Person.OrchardName" Id="p-orchard" />
+<FieldLabel For="p-region">Orchard region</FieldLabel>
+<Input @bind-Value="@Person.OrchardRegion" Id="p-region" />
+<FieldLabel For="p-size">Orchard size</FieldLabel>
+<Input @bind-Value="@Person.OrchardSize" Id="p-size" />

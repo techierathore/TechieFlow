@@ -8,9 +8,14 @@
 //     [Export("tfZoomIn:")] public void ZoomIn(NSObject aSender) => BlazorZoom.ZoomBy(1);
 //     [Export("tfZoomOut:")] public void ZoomOut(NSObject aSender) => BlazorZoom.ZoomBy(-1);
 //     [Export("tfZoomReset:")] public void ZoomReset(NSObject aSender) => BlazorZoom.Reset();
-// Optional: set BlazorZoom.FirstLevel before the page is built (for example from the screen size) to open
-// at more than 100% before anyone has zoomed; Cmd/Ctrl+0 still means 100%.
-// Proved on Lekhak's BlogAdmin (macOS 27, 2026-10-11): bash .tfcore/utils/tf-verify-zoom.sh checks it.
+// Set BlazorZoom.FirstLevel before the page is built, from the screen's point width over 2560 (a level equal to the
+// screen's own is not saved, so a later screen opens at its own); Cmd/Ctrl+0 still means 100%.
+// The stylesheet rule text needs on a Mac (§9b), last in the page's head, after every stylesheet and script:
+//   html{-webkit-text-size-adjust:none !important;text-size-adjust:none !important}
+// and a full-height box is calc(100vh / var(--tr-zoom, 1)), not 100vh.
+// Zoom is CSS zoom on the page, not WKWebView.PageZoom, which magnifies without laying the page out again: a centred
+// card landed off centre and text did not grow (found 21 Nov 2026, fixed in the framework 4 Dec 2026).
+// Proved on two Mac Catalyst apps (macOS 27, 2 Dec 2026); tf-verify-zoom.sh checks that text grows with the level.
 
 #nullable enable
 #if MACCATALYST
@@ -31,7 +36,7 @@ namespace YourApp;
 /// <para><b>Code Flow:</b> <c>MainPage</c> hands the platform web view to <see cref="Attach"/> once the BlazorWebView is
 /// initialised, which applies the saved level. Mac Catalyst: the View menu's Zoom In (Cmd+=), Zoom Out (Cmd+-) and
 /// Actual Size (Cmd+0), added by <see cref="BuildMenu"/> from the app delegate, call <see cref="ZoomBy"/> and
-/// <see cref="Reset"/>, which set <c>WKWebView.PageZoom</c> on every attached web view, one per window. Windows: WebView2's own zoom (25% to 500%, uneven steps,
+/// <see cref="Reset"/>, which set CSS zoom on the page (WKWebView.PageZoom does not lay the page out again). Windows: WebView2's own zoom (25% to 500%, uneven steps,
 /// not kept) is turned off, and a script run on every page handles Ctrl+plus, Ctrl+minus, Ctrl+0 and Ctrl+wheel with
 /// the same steps, posting each new level back to be saved (and keeping it for the session, so a page reload keeps
 /// it). The WinUI WebView2 control does not expose WebView2's own ZoomFactor, so that cannot be saved instead.</para>
@@ -39,7 +44,9 @@ namespace YourApp;
 public static class BlazorZoom
 {
     /// <summary>The Preferences key the zoom level is kept under.</summary>
-    public const string PreferenceKey = "tf.zoom";
+    /// <remarks>Renamed from "tf.zoom" on 21 Nov 2026: a level saved before then was picked while text did not
+    /// grow with the zoom (21 Nov 2026), so it is left alone and the app opens at the level for this screen.</remarks>
+    public const string PreferenceKey = "tf.zoom.v2";
 
     /// <summary>Smallest zoom, 50%.</summary>
     public const double Min = 0.5;
@@ -62,7 +69,7 @@ public static class BlazorZoom
     public static double Clamp(double aLevel) => Math.Round(Math.Clamp(aLevel, Min, Max) * 10) / 10;
 
 #if MACCATALYST
-    // every window's web view, weakly, so a Mac app with several BlazorWebView windows zooms them all (Chatur TF-010)
+    // Every window's web view, not only the last one attached: Cmd+= must reach all of them (Chatur TF-010).
     private static readonly List<WeakReference<WKWebView>> lstWebViews = new();
     private static bool blnMenuSet;
 
@@ -70,9 +77,16 @@ public static class BlazorZoom
     /// <param name="aPlatformWebView">The <c>BlazorWebViewInitializedEventArgs.WebView</c>.</param>
     public static void Attach(object aPlatformWebView)
     {
-        if (aPlatformWebView is WKWebView objWebView)
+        var objWebView = aPlatformWebView as WKWebView;
+        if (objWebView != null)
         {
             lstWebViews.Add(new WeakReference<WKWebView>(objWebView));
+            // A page load (a reload, a sign-out) starts from a fresh document: this script, run at its
+            // start, gives it the level kept in localStorage before anything is drawn.
+            var strSaved = Clamp(Preferences.Default.Get(PreferenceKey, FirstLevel)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            objWebView.Configuration.UserContentController.AddUserScript(new WKUserScript(
+                new NSString("(function(){var z=parseFloat(localStorage.getItem('" + PreferenceKey + "'))||" + strSaved + ";" + ApplyScript("z") + "})();"),
+                WKUserScriptInjectionTime.AtDocumentStart, true));
         }
 
         Apply(Preferences.Default.Get(PreferenceKey, FirstLevel));
@@ -131,16 +145,41 @@ public static class BlazorZoom
     private static void Apply(double aLevel)
     {
         Level = Clamp(aLevel);
-        Preferences.Default.Set(PreferenceKey, Level);
+        // A level equal to the one this screen opens at is not a choice: nothing is kept, so a later
+        // screen (a laptop's own, a 4K monitor) still opens at its own level (owner run, 21 Nov 2026).
+        var blnOwnLevel = Level == Clamp(FirstLevel);
+        if (blnOwnLevel)
+        {
+            Preferences.Default.Remove(PreferenceKey);
+        }
+        else
+        {
+            Preferences.Default.Set(PreferenceKey, Level);
+        }
+
         lstWebViews.RemoveAll(w => !w.TryGetTarget(out _));
         foreach (var objRef in lstWebViews)
         {
-            if (objRef.TryGetTarget(out var objWebView))
+            if (!objRef.TryGetTarget(out var objWebView))
             {
-                objWebView.PageZoom = (nfloat)Level;
+                continue;
             }
+
+            // WKWebView.PageZoom on Mac Catalyst magnifies the page without laying it out again, so a
+            // centred card lands right of centre (seen 15 Nov 2026 at 1.6). CSS zoom lays the page out at
+            // the new size; --tr-zoom lets full-height boxes stay one window tall.
+            objWebView.PageZoom = 1;
+            var strLevel = Level.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var strKeep = blnOwnLevel ? "localStorage.removeItem('" + PreferenceKey + "');" : "localStorage.setItem('" + PreferenceKey + "',z);";
+            objWebView.EvaluateJavaScript("(function(){var z=" + strLevel + ";" + strKeep + ApplyScript("z") + "})();", null);
         }
     }
+
+    /// <summary>The script that puts zoom level <paramref name="aVariable"/> on the page.</summary>
+    /// <param name="aVariable">The name of the script variable holding the level.</param>
+    /// <returns>Script text, no trailing return.</returns>
+    internal static string ApplyScript(string aVariable)
+        => "var d=document.documentElement;if(d){d.style.zoom=" + aVariable + ";d.style.setProperty('--tr-zoom'," + aVariable + ");}";
 #elif WINDOWS
     private const string MessagePrefix = "tfzoom:";
 

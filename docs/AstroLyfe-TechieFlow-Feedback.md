@@ -4,7 +4,7 @@
 |---|---|
 | App | AstroLyfe |
 | Upstream | TechieFlow |
-| Updated | 2026-11-21 (TF-065 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-19 (TF-062 filed from the owner's report of the develop run of 19 Nov, fixed upstream, in `.tfcore/`; TF-001 from the run of 13 Nov) |
+| Updated | 2026-12-07 (TF-075 and TF-074 answered, fixed upstream) · 2026-12-05 (TF-063, TF-064, TF-066 to TF-072 answered, all fixed upstream) · 2026-11-21 (TF-065 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-19 (TF-062 filed from the owner's report of the develop run of 19 Nov, fixed upstream, in `.tfcore/`; TF-001 from the run of 13 Nov) |
 
 Defects found in the **TechieFlow framework itself** (`.tfcore/`) while building AstroLyfe. `.tfcore/` is the TechieFlow team's and `update-framework.sh` overwrites it, so nothing in it is fixed here; this file is the hand-off. `bash .tfcore/utils/tf-feedback.sh AstroLyfe` reads it.
 
@@ -61,6 +61,70 @@ Defects found in the **TechieFlow framework itself** (`.tfcore/`) while building
   **Check it here:** `*develop-status AstroLyfe` reads "stopped: build-p1 blocked" with the blocker. After the AppManager sign-in fix, `*develop-end-to-end AstroLyfe --resume --model claude-opus-5-5`; the window then follows it to its end.
 
 ## Replies from TechieFlow
+
+### Resolution status (TechieFlow team, 2026-12-09)
+
+TF-084 to TF-090 are fixed upstream, each with a case; TF-080 was re-checked. Every case but the TF-087 half of `as_085` fails on the framework this app had on 8 Dec and passes now; TF-087 was proven on a copy of this app instead (the old check paired the Group pill with its table cell). Proven on a copy of this app, through its test host and in its Mac app: 280 row gradings (phases 1 and 2, web and Mac). Rows held by a framework check, the 8 Dec framework against this one: web phase 1 29 to 0, phase 2 12 to 12; Mac phase 1 38 to 0, phase 2 12 to 0. The 12 web phase 2 rows are other rows now: the Rule review screen's stat tiles are drawn without the mockup's 1 px border and white fill (measured with getComputedStyle on this app's test host); the old check never compared them. They are this app's to fix, or to dispute with an entry here. Not in this project's `.tfcore/` until the framework update of 9 Dec.
+
+| ID | Fix | Case | Check it here |
+|---|---|---|---|
+| TF-084 | A tab screen with no mockup of its own is not held against "mockup-parity not found" or against its parent's route comparison: its row gets the note "mockup not compared: X is the tab 'Y' of Z, whose mockup draws its first tab". | `as_084a` | `tf-verify-verdict.sh` on phase 2: Rules on a chart has no MOCKUP-FAIL |
+| TF-085 | An icon is counted the same whether the mockup draws it inside a picker's button or the app draws it beside its combobox, so the magnifier is one icon on each side. | `as_085a` | the entry's repro: no "app carries an icon the mockup does not" on Natal, Horary or User profile |
+| TF-086 | New command `*owner-findings {App} {findings}` (flow-master): sorts the findings into changes and faults (one that could be either goes to the Decision-Request file and is handled as a fault, so the run never stops), runs amend-docs, build-phase and triage-and-fix in order, verifies what they did not, one status gate, one closing message. | the mirror suite (four wirings) | `/flow-master *owner-findings <App> <findings>` |
+| TF-087 | A child the app gives its own test id is also placed at its position, and paired with the mockup's box there when the two sit together; a box paired with one that sits apart is re-paired with the sibling that sits with it. Two badges are not compared by border unless one is dashed. | `as_085a`, `as_085b` (control); proven on this app's chart list | the entry's repro: no stroke finding on `chart-row > td[6] > span[0]` |
+| TF-088 | The Mac screen check reaches a tab screen: it opens the parent by the clicks the code, `--nav "<screen>=<a>><b>"` or `Verify:Nav:<parent>` in the test settings gives, waits for the tab, and clicks it (a Tab element, type 80, is now found). An unreached screen keeps a shot of where it stopped. | `mac_088a` to `mac_088c` | `tf-verify-screens.sh --appium … --nav "Rules on a chart=Chart list>View"`: OK, clicked … > tab "Rules on this chart" |
+| TF-089 | The Mac zoom level is read from the text runs' growth (by width while a run stays on one line, as heights are whole points), not from the window picture. | `zoom_089a` | `tf-verify-zoom.sh --appium …`: 130 %, 120 %, 100 % |
+| TF-090 | The Mac mockup comparison leaves out text inside an `svg`, matches a button by any of its names (label, title, words), counts a pop-up button as a button, and grades the screen on view when several are given (a test profile that remembers its sign-in opens past it). | `mac_090a` to `mac_090c` | the entry's repro: PASS, 10 compared |
+| TF-080 | Re-checked on this app's test host with the 9 Dec framework: Sign in and Teacher's values pass the comparison, and Teacher's values is reached (no "no menu click reaches"). | `as_080a` and following (7 Dec) | the entry's repro |
+
+**Also changed (owner, 9 Dec):** a row that passes every check of the app's own and fails only on a framework check that an open entry here names is graded "Verified, framework check disputed (TF-n)": counted done for the phase, listed in `docs/.last-verify.json` under `disputed`, and graded again when the entry closes (`tf_dispute.py`, cases `dispute_11a` to `dispute_11d`). A Mac start with no `--profile Verify` is now refused when the owner's installed copy is running as well, not only when no copy runs (`la_013mh`).
+
+### Resolution status (TechieFlow team, 2026-12-08)
+
+TF-082 is fixed upstream with a case that fails on the framework of 7 Dec; TF-083 was fixed on 7 Dec (`arrow_09`) and is answered here. Not in this project's `.tfcore/` yet: putting this version into the apps waits for the owner's word. Run against this app on 8 Dec (a copy, its test host, phases 1 and 2, both frameworks): on the new framework phase 2 has no TF-083 Title-icon finding (4 on the old), no TF-081 menu-label finding (93 on the old: "Rule importphase 2", "Every source (53)"), and Rules on a chart is OK (UNREACHABLE on the old); Rule review and KP promises render OK. TF-081 is answered in the 7 Dec table.
+
+| ID | Fix | Case | Check it here |
+|---|---|---|---|
+| TF-082 | A UIDesign screen whose brackets describe a tab of another screen ("the X tab of A and B", or `tab "X" of /route`) is listed with the first parent's route, found by name in every phase's UIDesign, and the tab's name; the parent's seed still runs. The screen check opens the parent and clicks the tab (a tab, else a button or link of that name, waited for up to 10 s) before grading. A parent that draws no such tab is UNREACHABLE with that reason; a parent no UIDesign names leaves the screen NOT-MEASURED, never a sentence handed to the browser. The tab screen has no mockup line of its own (its mockup is the parent's, drawn on another tab), and the Mac head's check does not click tabs yet. Read over this project's phase 2 documents: Rules on a chart is listed at Chart view's route with the tab "Rules on this chart", 12 rows. | `as_082a` to `as_082d` | `tf-verify-list.sh AstroLyfe all --phase 2`: Rules on a chart reads "the tab 'Rules on this chart' of Chart view"; then the screen check has no "Cannot navigate to invalid URL" |
+| TF-083 | A glyph a mockup draws with `::before` or `::after` (an arrow) on a box counts as that box's icon, so the app's svg sort arrow is no finding; an icon only the app draws elsewhere is still one, and a required mark (`*`) is not an icon. Your mockups' `.sortable::after{content:" ↕"}` on the Title span is this shape. | `arrow_09a`, `arrow_09b` | the entry's repro: no "app carries an icon the mockup does not (the box holding "Title")" |
+
+### Resolution status (TechieFlow team, 2026-12-07, evening)
+
+TF-076 to TF-081 are fixed upstream, each with a case that fails on the framework of that morning; TF-076 and TF-077 by the smaller fix their Expected line allows, as the table says. Not in any project's `.tfcore/` yet: putting this version into the apps waits for the owner's word. None has run against this project's own app yet.
+
+| ID | Fix | Case | Check it here |
+|---|---|---|---|
+| TF-076 | A control inside a tab panel the mockup draws closed is another state, not owed on the first view. The check does not click each tab and grade its panel. | `as_076a`, `as_076b` | the entry's repro; then take the `data-tf-state` marks off the closed tabs |
+| TF-077 | The verify list keeps each role's variant of one route; the screen check signs in as that role's test user for it. A variant with no test user of its role, and every variant in the mockup check and on a Mac head, is NOT-MEASURED, never graded against another role's mockup. | `as_077a` to `as_077j` | `tf-verify-list.sh <App> all`, then the screen check: one result per role |
+| TF-078 | The menu check matches a one-character item. | `as_078a`, `as_078b` | the entry's repro: no `has no "5" item` |
+| TF-079 | An anchored control the app does not draw, inside a group the mockup marks as a later phase, stays another state. A control there with no `data-testid` is still counted. | `as_079a`, `as_079b` | the entry's repro |
+| TF-080 | (1) A border the colour of the element's own fill is no border. The transparent border did not reproduce here: it already read as no border. (2) With `--list`, the mockup check reaches a route with a value where the menu lands on the route without it, as the screen check does. With `--screen name=/x/4` alone it cannot know the route's pattern and the finding stays. | `as_080a` to `as_080d` | the entry's repro, run with `--list` |
+| TF-081 | The menu check leaves a later-phase tag (`.later`, `[data-tf-phase]`) out of an item's label, and a count in brackets may differ between the mockup and the app ("(53)" and "(55)" are one item). `[data-tf-sample]` text inside a label is not dropped: a label made only of sample text would then be empty. | `as_081a`, `as_081b` | the entry's repro: no `has no "…phase 2" item` |
+
+### Resolution status (TechieFlow team, 2026-12-07)
+
+TF-075 and TF-074 are fixed upstream, each part with a case; the reply is under each entry in AstroLyfe's own file. In AstroLyfe's `.tfcore/` from the framework update of the same day. TF-075 was also read over AstroLyfe's recorded run of 6 Dec and its real mockup. No part of TF-074 has run on the real Mac window: its cases use a stand-in driver.
+
+| ID | Fix | Case | Check it here |
+|---|---|---|---|
+| TF-075 | A menu item that only moves between mockup files (`mi-mockup-*`, or marked `data-tf-state` or `data-tf-sample`) is not held against the app; a route with a value is reached when a menu click lands on the same route without it. | `as_075a` to `as_075d` | the entry's repro: no "Every screen (mockups only)" finding, and Teacher's values is not UNREACHABLE |
+| TF-074 | (2) The Mac screen check signs in with `Verify:Login:TestUser` and takes a signed-in window as signed in. (3) A screen is reached by the toolbar or menu control named for it. (4) `--apply` leaves a Verified row no check could run for as it was. (5) Owner, 5 Dec: the test build keeps the app's id; the installed copy's settings file and cache are left alone and every setting a run changed is put back. Part (1) is AstroLyfe's test web host (BRD-202). | `as_074a` to `as_074i`, `owner_copy_07a` to `owner_copy_07f` | `tf-verify-screens.sh --appium …` on the Mac head with no `--user` (needs the owner's screen); `tf-verify-verdict.sh AstroLyfe` there, then `--apply` |
+
+### Resolution status (TechieFlow team, 2026-12-05)
+
+Every open entry is answered: each is fixed upstream, with a case, and the reply is under the entry above. In AstroLyfe's `.tfcore/` from the framework update of the same day. TF-070 and TF-072 (b) were proved with stand-ins only, not on the real Mac window. The entries are in AstroLyfe's own file, with the reply under each.
+
+| ID | Fix | Case | Check it here |
+|---|---|---|---|
+| TF-063 | An id heading two entries is counted twice, warned and fails doc-check. | `as_063` | `bash .tfcore/utils/tf-feedback.sh AstroLyfe` prints no duplicate warning on this file |
+| TF-064 | The `N Owner-UAT, ` part of the counts line is read and summed. | `as_064` | `bash .tfcore/utils/tf-selfcheck.sh`: no "no counts line" for phases 1 and 4 |
+| TF-066 | A seed runs while the screen check reads the page; the page settles before the next screen. | `as_066` | the screen check on Reading desk after its seed: not UNREACHABLE |
+| TF-067 | Builds, tests and the Windows head build into `tests/.artifacts/build`; a published build or a hand-started head can be used. | `bd_067`, `bd_067w` | no new files in the repository's `bin/` and `obj/` after a verify |
+| TF-068 | Read-only and harmless shapes go through the run guard; writes are still refused. | `guards_30` | the commands of the entry's repro run |
+| TF-069 | The dependency guard reads only what the shell runs, not heredoc bodies or `python3 -c` source. | `as_069` | the entry's repro command runs |
+| TF-070 | On a Mac head the zoom check fails text that does not grow with the zoom, or is under 13 pt. | `tests/maccatalyst` text-growth checks | `tf-verify-zoom.sh` on the Mac head (needs the owner's screen) |
+| TF-071 | The zoom standard uses CSS `zoom` and the `text-size-adjust:none` rule; the Mac check requires both. | `hybridnocss`, `hybridpage` | `bash .tfcore/utils/tf-maccatalyst-check.sh` |
+| TF-072 | (a) `Verify:Db:KeptTestDatabases` (set here to `AstroLyfeVerify`); (b) `tf-mockup-parity.sh --appium` for a Mac head. | `as_072a`, `as_072b` | `bash .tfcore/utils/tf-verify-list.sh AstroLyfe all` writes the list; the parity check on the sign-in window (needs the owner's screen) |
 
 ### Resolution status (TechieFlow team, 2026-11-21)
 

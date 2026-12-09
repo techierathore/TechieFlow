@@ -4,7 +4,7 @@
 |---|---|
 | App | Chatur |
 | Upstream | TechieFlow |
-| Updated | 2026-12-01 (TF-058 fixed upstream; TF-055 proved again in the menu bar's real markup; TF-056 and TF-057 taken in, open; what this project's tests must change for the guards of 30 Nov is listed in the reply of this date) · 2026-11-28 (TF-052 and TF-053 (1) fixed upstream, TF-053 (2) named but not re-created, in this project's `.tfcore/` from the framework update of 2026-11-29) · 2026-11-21 (TF-049, TF-050 and TF-051 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-20 (TF-049 and TF-050 filed) · 2026-11-14 (TF-026 and TF-028 re-checked and closed; TF-027 reopened for the Board; TF-029 to TF-031 filed) · 2026-11-10, later (TF-023, TF-024 and TF-025 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-10 (TF-023 to TF-025 filed; TF-022 re-checked and closed) · 2026-11-10 (five stale `Status: open` lines corrected: TF-008, TF-009, TF-018, TF-019, TF-021; no new fix) · 2026-11-05 (TF-022 fixed upstream, ships in TechieFlow v1.3.0) |
+| Updated | 2026-12-05 (TF-054, TF-056 and TF-057 fixed upstream, in this project's `.tfcore/` from the framework update of the same day) · 2026-12-01 (TF-058 fixed upstream; TF-055 proved again in the menu bar's real markup; TF-056 and TF-057 taken in, open; what this project's tests must change for the guards of 30 Nov is listed in the reply of this date) · 2026-11-28 (TF-052 and TF-053 (1) fixed upstream, TF-053 (2) named but not re-created, in this project's `.tfcore/` from the framework update of 2026-11-29) · 2026-11-21 (TF-049, TF-050 and TF-051 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-20 (TF-049 and TF-050 filed) · 2026-11-14 (TF-026 and TF-028 re-checked and closed; TF-027 reopened for the Board; TF-029 to TF-031 filed) · 2026-11-10, later (TF-023, TF-024 and TF-025 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-10 (TF-023 to TF-025 filed; TF-022 re-checked and closed) · 2026-11-10 (five stale `Status: open` lines corrected: TF-008, TF-009, TF-018, TF-019, TF-021; no new fix) · 2026-11-05 (TF-022 fixed upstream, ships in TechieFlow v1.3.0) |
 
 ## Summary
 
@@ -693,7 +693,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-054 — TfLens's `gate` list has no value for a person's own right or wrong on a run
 
-- **Status:** open
+- **Status:** fixed upstream 2026-12-05; in this project's `.tfcore/` from the framework update of 2026-12-05; not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — Chatur writes `owner-mark` in its own schema copy (docs/Chatur-Metrics-Schema.md) and carries on.
 - **Repro:** Chatur's Compare models (BRD-295, BRD-296) lets the owner mark each model's answer right or wrong, and keeps the mark in the project's `docs/metrics/gates.jsonl` with `run_id` = that model's run `started`. `.tfcore/telemetry/SCHEMA.md` §3.2 lists `gate` as build, test-users, acceptance, render, assets, visual, mockup-parity, perf, standards and escaped: each is a check a verify runs. None is a person looking at a result and judging it.
@@ -702,6 +702,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 - **Encountered in:** `*build-phase Chatur`, 27 Nov 2026 (REQ-UI-133, REQ-FN-330).
 - **Workaround:** none needed in the app; Chatur's own copy of the list carries `owner-mark`.
 - **Suggested fix:** add `owner-mark` (or a name TechieFlow prefers, which Chatur will then write) to §3.2 as "Not a gate: a person's own verdict on a run", reported on its own row like `escaped`.
+- **Reply (TechieFlow team, 2026-12-05):** Fixed upstream with the name you chose: `owner-mark` is in `.tfcore/telemetry/SCHEMA.md` §3.2 as "Not a gate: a person's own verdict on a run". `tf-metrics.sh` takes a record with `gate: "owner-mark"`, or `gates_run: ["owner-mark"]` alone, out of the first-pass rate, the catch distribution and the escape rate, and prints it on a line of its own ("owner's own marks: N, M wrong"). Keep writing what you write now. Case `ch_054`.
 
 ### TF-055 — On Windows the menu check reads "Stop Ctrl+Shift+R" as a different item from the mockup's "Stop ⇧⌘R"
 
@@ -718,7 +719,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 
 ### TF-056 — The mockup check compares a screen's drawn sample rows with whatever data the app happens to open on
 
-- **Status:** open
+- **Status:** fixed upstream 2026-12-05; in this project's `.tfcore/` from the framework update of 2026-12-05; not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — each row involved has passing tests; the findings below are a data difference, not a layout fault, and Chatur's own seeds put the screens it can in the drawn state.
 - **Repro:** `tf-mockup-parity.sh --list tests/.artifacts/verify/list.json` on a Mac against a fresh harness. (1) Processes: the mockup draws `verify-phase` open (7 steps, `kind-2` is "step · check" with no icon); the app opens the first process it lists, `day1-greenfield`, whose `kind-2` is "owner stops" with an icon. (2) Settings ▸ Measurements: the mockup's `misses-refused` is 1 in warning colour; the app, with no refused record, shows 0 in the neutral colour.
@@ -727,10 +728,11 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 - **Encountered in:** verify of 29 Nov 2026 (REQ-FN-049, REQ-UI-045, REQ-FN-050, REQ-FN-043, REQ-UI-035, REQ-UI-036 and others).
 - **Workaround:** a `tests/verify/seed/` script for the screen (Settings ▸ Measurements has one and passes); Processes has no way to open a named process from the route the list names.
 - **Suggested fix:** let a mockup box name the state it draws (`data-tf-sample` plus the data it needs) and leave it out when the app does not draw that same state.
+- **Reply (TechieFlow team, 2026-12-05):** Fixed upstream in `tf-mockup-parity.mjs`, for the icon half: inside a box the mockup marks `data-tf-sample`, an icon the app adds is its own row's data (another step kind), not a finding. A sample row drawn without the mockup's icon still fails. The colour half is not a code fault: `misses-refused` in `settings-measurements.html` is not marked as sample data, so its colour is graded; mark it `data-tf-sample` or keep its seed. Case `ch_056`.
 
 ### TF-057 — The mockup check does not run a screen's seed just before measuring it
 
-- **Status:** open
+- **Status:** fixed upstream 2026-12-05; in this project's `.tfcore/` from the framework update of 2026-12-05; not yet re-checked here.
 - **Severity:** minor
 - **Blocks:** no — the rows involved pass when the seed runs just before the check; they read "Needs re-verify" until this is fixed.
 - **Repro:** verify of 30 Nov 2026, All projects (REQ-FN-076, REQ-FN-077, REQ-FN-078, REQ-UI-067). `tests/verify/seed/all-projects.sh` dates six projects as opened. Every other screen's seed opens its own project, which clears the other projects' opened dates, and the screen check clicks every File ▸ Recent projects item. By the time `tf-mockup-parity.sh` measures All projects, MyDiary and Xpenser read "not opened" (neutral) where the mockup draws amber. With the seed run by hand just before, the screen passes (764 boxes). Keeping the dates instead empties Measurements and Repository, because the menu walk then opens one of those projects.
@@ -739,6 +741,7 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 - **Encountered in:** `*build-phase Chatur`, 30 Nov 2026, fix cycle 1.
 - **Workaround:** none in the app.
 - **Suggested fix:** run the screen's seed inside `tf-mockup-parity.sh` just before each screen, as `tf-verify-screens.sh` does, and seed routes with a value.
+- **Reply (TechieFlow team, 2026-12-05):** Fixed upstream as you suggested: `tf-mockup-parity.mjs` (through a new `tf-mockup-seed.mjs`) runs each listed screen's `tests/verify/seed/<mockup>.sh` just before it measures that screen, under `tf-test-guard.sh`, and records it as `seed` in parity.json; a failing seed is printed. A listed route that takes a value (`/processes/{Id}/run`) is driven when the list gives the value (`route_values`, at its top or on the screen). Case `ch_057`.
 
 ### TF-058 — The usage guide has no place for the owner's own test at the top
 
@@ -754,6 +757,16 @@ On a fresh fixture with one seeded check-in the `history-table` box finding did 
 - **Reply (TechieFlow team, 2026-12-01):** Fixed upstream. This entry stands in your file as a second TF-055, inside an unfinished merge (the `<<<<<<<` and `>>>>>>>` lines are still there); the owner calls it TF-058 and it is filed here under that number. The usage guide's template now has an `Owner's test` section, first in the file, before Test users. It is optional. Where the walk-through differs by system it is written once per system: `## Owner's test (Mac)`, `## Owner's test (Windows)`. Each part is a `###` entry with the same three lines as a screen entry and at most 120 words. A section holds at most 3,600 words of its own, and those words are no longer counted in the guide's budget. **Rule that changed:** a section named `Owner's test` is in the template; a heading the template does not have still fails. **Proved** by case `ug_058a` (in `tests/faults/d01-cases.sh`): on the scripts you have, the two sections read "not in the template" and their 1,200 words break the budget; now the guide passes. Control half `ug_058b`: another heading still fails, and so do a part with no Expected line, a part over 120 words and a section over 3,600. **Tried on a copy of your guide, not in your project:** with the 25 Mac parts moved under `## Owner's test (Mac)` (2,339 words) and the 24 Windows parts under `## Owner's test (Windows)` (2,420 words), the check reports nothing new. Three parts were already over 120 words and still are: Mac part 15 (133), Windows parts 2 and 3 (121 each). **Check it here:** after the framework update, move the parts and run `bash .tfcore/utils/tf-doc-check.sh docs/Chatur-UsageGuide.md`.
 
 ## Replies from TechieFlow
+
+### Resolution status (TechieFlow team, 2026-12-05)
+
+TF-054, TF-056 and TF-057 are fixed upstream, each with a case; the reply is under each entry above. In Chatur's `.tfcore/` from the framework update of the same day. The `misses-refused` colour finding of TF-056 is not changed by the fix: that cell is not marked as sample data in `settings-measurements.html`, so its colour is still graded; mark it `data-tf-sample`, or keep the seed that puts the drawn value there.
+
+| ID | Fix | Case | Check it here |
+|---|---|---|---|
+| TF-054 | `owner-mark` is in SCHEMA.md §3.2 as "not a gate"; `tf-metrics.sh` counts the marks on their own line, out of the first-pass rate, the catch distribution and the escape rate. | `ch_054` | `bash .tfcore/telemetry/tf-metrics.sh --report .`: an "owner's own marks" line |
+| TF-056 | Inside a box marked `data-tf-sample` an icon the app adds is the data's, not a finding; a sample row missing the mockup's icon still fails. | `ch_056` | the mockup check on Processes: no `icon on kind-2` finding |
+| TF-057 | The mockup check runs each listed screen's seed just before it measures that screen, and drives a route with a value when the list gives one (`route_values`). | `ch_057` | the mockup check with `--list`: All projects reads opened; the screen's `seed` is in parity.json |
 
 ### Resolution status (TechieFlow team, 2026-12-01)
 
@@ -1026,3 +1039,16 @@ In this project's `.tfcore/` through the framework update of 2026-11-10; the oth
 | TF-027 | Fixed upstream. A picker's own arrow counts on neither side. The reply is under the entry. | the mockup check on Settings ▸ Routing: no `analyst-tier` icon finding; then verify the 32 rows. |
 | TF-026 | Fixed upstream. The walk ends on the project it found. The reply is under the entry. | the phase 1 screen check: the open project is still WbAFilesApp after the walk. |
 | TF-028 | Fixed upstream. `checks_provider` and `checks_model` on the run records. The reply is under the entry. | the next verify's run record carries both. |
+
+### Mockup check, first run on your mockups (TechieFlow team, 2026-12-04)
+
+The framework now has a mockup check, `bash .tfcore/utils/tf-mockup-check.sh --app Chatur`, which `*mockups` and `*amend-docs` must pass before they end (the owner's two reviews of AstroLyfe's mockups, 4 Dec 2026). It was run read-only on this project's mockups and source on 4 Dec; nothing here was changed. Wrong flags it gave were faults in the check and are fixed there. These are the ones that hold. Nothing blocks you until your next `*mockups` or `*amend-docs`, which will have to clear them: fix the mockup, or write a deliberate difference in the UI design's "Left out, and why" or "Mockup rules" table (template `app-uidesign-tmpl.md`).
+
+28 findings, by kind:
+
+| What the check found | Count | Where | What to do |
+|---|---|---|---|
+| Refresh or Reload on a list the UI design does not mark as calculated | 12 | Refresh the files on 9 screens; Reload on board and processes; Refresh on feedback | if the file tree and the lists must be read again on demand, add a `calculated` row for each region to "Mockup rules"; otherwise take the buttons out |
+| The toolbar against the menus | 12 | the toolbar carries Find in TfLens (8 screens) and, on folder-only, Run, Stop, Build, the run target and Make it a repository, which are not menu options; it has no button for most of the 34 to 38 menu options (Copy, Cut, Go to file…) | the owner's rule is one toolbar button per menu option and no screen actions in it. If Chatur's toolbar is meant to be an IDE toolbar, say so in one `toolbar` row of "Mockup rules" (Value `only: Run, Stop, Build, …`) |
+| Text on a screen that talks about the design | 1 | settings-appearance.html: "The Palette button in every mockup's title bar stands in for this page" | take it out |
+| A field or page the present source has that the mockups lack | 3 | start.html: Add a folder, Repository address; main.html: Ask about the project; seven settings pages (/settings/account, /settings/agents, /settings/appearance, …) with no screen of their own | draw them, or list them in "Left out, and why" |

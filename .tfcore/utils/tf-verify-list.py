@@ -161,10 +161,61 @@ def split_by_mockup(name, route, mocks):
              "route_pattern": route, "parent": name} for v, mk in zip(values, mocks)]
 
 
+def role_variants(screens, users):
+    """project A TF-077: `### Screen: Home (/start)`, `Home (Grower) (/start)` and `Home (Buyer) (/start)` are one
+    screen drawn three ways, one per role. Read by name alone ("home") the three were one, the last, and the run's own
+    user was graded against that role's mockup. Each is kept: marked variant_of and role, and given the test user of
+    that role (sign_in: the name it signs in with and its TestUsers number in the test settings, never a password), or
+    not_measured when the UsageGuide names no test user of that role with a password. The one with no role in
+    brackets is drawn for the run's own sign-in."""
+    groups = {}
+    for s in screens:
+        m = re.match(r"^(.*?)\s*\(([^()]+)\)\s*$", s["name"])
+        groups.setdefault((s["route"].lower(), norm_name(s["name"])), []).append((s, m.group(1).strip() if m else s["name"], m.group(2).strip() if m else ""))
+    flat = lambda t: re.sub(r"[^a-z0-9]+", "", re.sub(r"\(.*?\)", "", t or "").lower())
+    for (_, base), members in groups.items():
+        roles = [r for _, _, r in members]
+        if not base or len(members) < 2 or not any(roles) or len(set(roles)) != len(roles):
+            continue
+        for s, shown, role in members:
+            s["variant_of"], s["role"] = shown, role
+            if not role:
+                continue
+            u = next((x for x in users if flat(x["role"]) == flat(role) and x["password_set"]), None)
+            if u:
+                at = re.match(r"\S+@\S+", u["user"].strip())    # "a@b.c — the second user" signs in as a@b.c
+                s["sign_in"] = {"user": at.group(0) if at else re.split(r"\s+[—–-]\s+|\s+\(", u["user"].strip())[0], "test_user": u.get("test_user", "")}
+            else:
+                s["not_measured"] = f"the UsageGuide names no test user with the role {role} and a password"
+
+
+def tab_screens(screens, others):
+    """project A TF-082: `### Screen: Rules on a chart (the Rules on this chart tab of Chart view and Reading desk)` is a tab
+    of another screen, with no route of its own; its brackets went to the browser as an address. The parent is found by
+    name among the UIDesigns' screens (or named by its route: `(tab "Rules" of /charts/{id})`): the screen takes the first
+    parent's route and the tab, which the screen check clicks after opening it. A parent no UIDesign names leaves the
+    screen not measured. It has no mockup line of its own: its mockup is the parent's, drawn on another tab."""
+    by = {norm_name(x["name"]): x for x in others if x["route"].startswith("/")}
+    for s in screens:
+        if s["route"].startswith("/"):
+            continue
+        m = re.match(r'(?i)^(?:the\s+)?["“]?(.+?)["”]?\s+tab\s+of\s+(.+)$', s["route"]) \
+            or re.match(r'(?i)^tab\s+["“](.+?)["”]\s+of\s+(.+)$', s["route"])
+        parents = [x.strip() for x in re.split(r",|\band\b", m.group(2))] if m else []
+        hit = next(((x, x if x.startswith("/") else by[norm_name(x)]["route"]) for x in parents
+                    if x.startswith("/") or norm_name(x) in by), None)
+        if not hit:
+            s["not_measured"] = f"its heading names no route (\"{s['route']}\")" + (
+                f" and no UIDesign names a screen {' or '.join(parents)} it is a tab of" if m else "")
+            s.update(route="", mockup="", seed_mockup=s["mockup"])
+            continue
+        s.update(route=hit[1], tab=m.group(1).strip(), tab_of=hit[0], mockup="", seed_mockup=s["mockup"])
+
+
 def seed_of(screen):
     """tests/verify/seed/<mockup name>.sh, when the project has one: it puts the running app in the
     state the mockup draws before the screen is driven (Chatur TF-002). tf-verify-screens runs it."""
-    stem = os.path.basename(screen.get("mockup") or "")[:-5] or re.sub(r"[^a-z0-9]+", "-", screen["name"].lower()).strip("-")
+    stem = os.path.basename(screen.get("mockup") or screen.get("seed_mockup") or "")[:-5] or re.sub(r"[^a-z0-9]+", "-", screen["name"].lower()).strip("-")
     p = os.path.join("tests", "verify", "seed", f"{stem}.sh")
     return p if os.path.isfile(p) else ""
 
@@ -259,6 +310,9 @@ def test_users(path):
             users.append({"user": u.group(1).strip() if u else plain(c[cols["user"]]),
                           "password_source": plain(c[cols["pw"]]) if cols["pw"] is not None and len(c) > cols["pw"] else "",
                           "role": plain(c[cols["role"]])})
+            # its number in the test settings: the key its password cell names (TestUsers:3:Password), else its # cell
+            n = re.search(r"TestUsers:(\w+)", users[-1]["password_source"])
+            users[-1]["test_user"] = n.group(1) if n else (plain(c[0]) if plain(c[0]).isdigit() else "")
     return users
 
 
@@ -366,13 +420,21 @@ def main(argv):
     # AppManager, 2026-11-13: a guide's Password column can hold the password itself. No script prints a
     # password, a key, a token or a connection string: the user, the role, and whether a password is set.
     users = [{"user": u["user"], "role": u["role"], "password_set": bool(u["password_source"]) and not
-              re.match(r"(?i)\s*(none|no sign-in|-|n/?a)\b", u["password_source"])} for u in test_users(usage_guide(app))]
-    by_name = {norm_name(s["name"]): s for s in screens}
+              re.match(r"(?i)\s*(none|no sign-in|-|n/?a)\b", u["password_source"]), "test_user": u.get("test_user", "")} for u in test_users(usage_guide(app))]
+    role_variants(screens, users)
+    tab_screens(screens, screens + [x for p in range(1, phase + 1) for x in
+                                    screens_of_uidesign(os.path.join("docs", f"{app}-UIDesign.md" if p == 1 else f"{app}-P{p}-UIDesign.md"))])
+    # by name, mockup and route the variants of one screen are one entry: the one with no role, else the first
+    # (any other screens that share a key: the last, as before); by_full knows a variant by its whole name
+    by_name, by_mock, by_route = {}, {}, {}
+    by_full = {re.sub(r"[^a-z0-9]+", " ", s["name"].lower()).strip(): s for s in screens if s.get("role")}
+    for s in screens:
+        for d, k in ((by_name, norm_name(s["name"])), (by_mock, s["mockup"]), (by_route, s["route"].lower())):
+            if (k or d is not by_mock) and not (d is by_route and s.get("tab")) and (k not in d or not s.get("variant_of") or not s.get("role")):
+                d[k] = s
     for s in screens:                   # a split screen's own name reaches its first tab
         if s.get("parent"):
             by_name.setdefault(norm_name(s["parent"]), s)
-    by_mock = {s["mockup"]: s for s in screens if s["mockup"]}
-    by_route = {s["route"].lower(): s for s in screens}
     by_section = {s["section"]: s for s in screens if s.get("section")}
 
     # TfLens TF-060: a later phase can change an earlier phase's screen. A row no screen of its own phase owns is
@@ -399,8 +461,14 @@ def main(argv):
             n = norm_name(c)
             if not n:
                 continue
-            if n in by_name:
-                row["screen"], row["route"] = by_name[n]["name"], by_name[n]["route"]
+            full = by_full.get(re.sub(r"[^a-z0-9]+", " ", c.lower()).strip())   # "Home (Grower)" names that role's variant
+            if full or n in by_name:
+                s = full or by_name[n]
+                # a row on a screen drawn per role belongs to the variant whose mockup it names
+                v = by_mock.get(e["mockup"])
+                if not full and v and v.get("variant_of") and v.get("variant_of") == s.get("variant_of") and v["route"] == s["route"]:
+                    s = v
+                row["screen"], row["route"] = s["name"], s["route"]
                 break
             if n in dialogs and dialogs[n].lower() in by_route:
                 s = by_route[dialogs[n].lower()]
@@ -427,9 +495,11 @@ def main(argv):
         work.append(row)
 
     screen_list = []
+    # every variant of a screen drawn per role is driven once a row is on any of them (project A TF-077)
+    live = {(s["variant_of"], s["route"]) for s in screens if s.get("variant_of") and any(r["screen"] == s["name"] for r in work)}
     for s in screens:
         owned = [r["id"] for r in work if r["screen"] == s["name"]]
-        if owned:
+        if owned or (s.get("variant_of"), s["route"]) in live:
             screen_list.append(dict(s, rows=owned, seed=seed_of(s)))
     graph = navigation(screen_list)
 
@@ -447,9 +517,12 @@ def main(argv):
               + (f" — seed {s['seed']}" if s["seed"] else "")
               + (f" — served by {s['project']}" if s.get("project") else "")
               + (f" — reached{' from ' + s['nav_from'] if s.get('nav_from') else ''} by clicking {' > '.join(repr(x) for x in s['nav'])}" if s.get("nav") else "")
-              + f" — rows {', '.join(s['rows'])}")
+              + (f" — the {s['role']} role's variant of {s['variant_of']}: " + (f"graded signed in as {s['sign_in']['user']}" if s.get("sign_in")
+                 else f"NOT MEASURED, {s['not_measured']}") if s.get("role") else "")
+              + (f" — the tab {s['tab']!r} of {s['tab_of']}" if s.get("tab") else f" — NOT MEASURED, {s['not_measured']}" if s.get("not_measured") and not s.get("role") else "")
+              + f" — rows {', '.join(s['rows']) or 'none of its own'}")
     par = [f"--screen {os.path.basename(s['mockup'])[:-5]}={s['route']}" for s in screen_list
-           if s["mockup"] and "{" not in s["route"]]
+           if s["mockup"] and "{" not in s["route"] and not s.get("role")]
     if par:
         # --list carries each screen's mockup path: the --screen name is the file's stem only, so
         # a mockup in a subfolder is not found by it

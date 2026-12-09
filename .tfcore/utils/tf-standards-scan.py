@@ -8,7 +8,7 @@ Rule 1: test settings come from the test settings file, never from an environmen
 and line: process.env.X / process.env['X'] / Deno.env.get (TypeScript, JavaScript), Environment.GetEnvironmentVariable
 and AddEnvironmentVariables (C#), os.environ / os.getenv (Python), $env:X (PowerShell), System.getenv (Java). Settings
 are read from tests/verify/testsettings.json with the owner's testsettings.Local.json over it (the stack's own
-appsettings-style reader in C#; a small reader in TypeScript, as AstroLyfe's tests/verify/_settings.ts does).
+appsettings-style reader in C#; a small reader in TypeScript, as a project's tests/verify/_settings.ts may).
 Not settings, and so allowed: the framework's own hand-over to a seed or a test run that has no settings key (TF_*, and
 APPIUM_URL for a Mac head), what a shell or runner itself sets (CI, PATH, HOME, TMPDIR, TEMP, TMP, TZ, PWD, and Windows'
 own folders: USERPROFILE, LOCALAPPDATA, APPDATA, PROGRAMDATA, PROGRAMFILES), and a PowerShell line that gives a variable
@@ -51,7 +51,12 @@ def main(argv):
         return 2
     problems, files = [], 0
     for cur, dirs, names in os.walk(root):
-        dirs[:] = [d for d in dirs if d not in SKIP]
+        # a Python environment holds other people's packages and their tests (TrStudio TF-017: sympy, mpmath and numpy
+        # tests inside data/local-voice/venv read as the project's 1,450 test files)
+        if os.path.isfile(os.path.join(cur, "pyvenv.cfg")):
+            dirs[:] = []
+            continue
+        dirs[:] = [d for d in dirs if d not in SKIP and d not in ("site-packages", "dist-packages", "__pycache__")]
         for n in names:
             if not n.endswith(CODE):
                 continue

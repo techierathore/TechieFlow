@@ -1,0 +1,7 @@
+<div data-testid="weather-panel">
+    <Sketch Title="" Data="@Forecast.Curve" />
+    <DataTable TData="WeatherDay" Data="@Days">
+        <DataTableColumn TData="WeatherDay" TValue="string" Property="@(p => p.Day)" Header="Day" />
+        <DataTableColumn TData="WeatherDay" TValue="string" Property="@(p => p.Low)" Header="Low" />
+    </DataTable>
+</div>

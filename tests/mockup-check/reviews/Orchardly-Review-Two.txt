@@ -1,0 +1,17 @@
+Orchardly mockups: second review (invented for the mockup check's tests; Orchardly is not a real app)
+
+1. Toolbar buttons are icons with the name as a tooltip, and there is one for every menu option.
+2. Shell
+2.1. Light and dark is a drop-down: Light, Dark, System.
+2.2. Home draws the tree list, so it needs no "Open the tree list" button.
+3. Tree view
+3.1. Planting time in 12-hour form; the site as farm, county, country. No latitude, longitude or offset.
+3.2. No calculation stamp under the title.
+3.3. Sketches medium sized, the season table under them, two columns, not three.
+3.4. The Weather tab draws the weather chart, then the frost table, as the present page does.
+3.5. Harvest by month and Spray links show every month. Information shows everything the present page shows.
+3.6. No "Show rules that did not fire" box. The counts at the top must match the lists drawn under them.
+4. No sentence beside a title on any screen. Refresh only where something is calculated.
+5. No sentence beside the Varieties and Rootstocks titles either.
+6. User profile holds the signed-in person's orchard details, editable, and opens their own trees.
+7. No banner explaining the role. That is the guide's job.

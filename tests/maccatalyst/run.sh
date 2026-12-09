@@ -4,7 +4,7 @@
 # list, one with an empty list, one with two buttons on top of each other) and checks:
 #   1. tf-verify-boot.sh   picks the maccatalyst head unasked on a Mac, builds, starts the app,
 #                          prints BOOTED mode=appium with the bundle id, once a mac2 session has
-#                          reached the app's first screen (its window saved; Lekhak TF-026)
+#                          reached the app's first screen (its window saved; project L TF-026)
 #   2. tf-verify-screens.sh --appium  Home and Posts OK; Empty render EMPTY (zero-rows); Overlap
 #                          visual FAIL (overlap) and render EMPTY (an empty label); a screenshot per
 #                          screen the size of the app's window, not of the display
@@ -15,7 +15,7 @@
 #   6. a Blazor Hybrid head (make-hybrid.sh): boots with webview=yes; the check runs without control
 #      names, Home OK, Crowded visual FAIL, Broken render ERROR (the error bar); a screen reached by the
 #      code's menu label, another head's screen skipped, an unlinked screen UNREACHABLE, both widths
-#      measured (Lekhak TF-027); the verdict writes
+#      measured (project L TF-027); the verdict writes
 #      "control names not measured"; stop leaves nothing running
 # Before all that, on any machine with node (Linux CI included): the grading itself, over the saved
 # element trees in tests/maccatalyst/sources/ (--from-source): overlap found, the error bar found,
@@ -60,7 +60,7 @@ out="$(rules nodelegate)"; check "rules: a manifest naming an unregistered deleg
 out="$(rules keychain)";   check "rules: keychain with no profile is a WARN, exit 0" "$(grep -q "WARN .*keychain-access-groups" <<<"$out" && grep -q "exit=0" <<<"$out"; echo $?)"
 out="$(rules keydebug)";   check "rules: a Debug entitlements file without the keychain is OK" "$(has "$out" "^OK ")"
 out="$(rules keyprofile)"; check "rules: a provisioning profile is OK" "$(has "$out" "^OK ")"
-# zoom in a Blazor Hybrid head (coding-standards-dotnet.md §9b; Lekhak, 2026-10-11)
+# zoom in a Blazor Hybrid head (coding-standards-dotnet.md §9b; project L, 2026-10-11)
 mkhybrid() { # name targets zoom(yes|no)
   local d="$K/$1/src/App"; mkdir -p "$d/Platforms/MacCatalyst"
   echo "<Project Sdk=\"Microsoft.NET.Sdk.Razor\"><PropertyGroup><TargetFrameworks>$2</TargetFrameworks><UseMaui>true</UseMaui></PropertyGroup></Project>" > "$d/App.csproj"
@@ -68,13 +68,19 @@ mkhybrid() { # name targets zoom(yes|no)
     '<key>UIWindowSceneSessionRoleApplication</key><array><dict><key>UISceneDelegateClassName</key>' '<string>SceneDelegate</string></dict></array></dict></dict></dict></plist>' > "$d/Platforms/MacCatalyst/Info.plist"
   echo '[Register("SceneDelegate")] public class SceneDelegate : MauiUISceneDelegate { }' > "$d/Platforms/MacCatalyst/SceneDelegate.cs"
   echo '<ContentPage><BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html" /></ContentPage>' > "$d/MainPage.xaml"
-  [[ "$3" == yes ]] && cp "$ROOT/.tfcore/standards/blazor-zoom.cs.txt" "$d/BlazorZoom.cs"
+  [[ "$3" == yes || "$3" == nocss || "$3" == pagezoom ]] && cp "$ROOT/.tfcore/standards/blazor-zoom.cs.txt" "$d/BlazorZoom.cs"
+  # project A TF-071: the text grows only with the page's text-size-adjust rule, and only with CSS zoom
+  [[ "$3" == yes || "$3" == pagezoom ]] && { mkdir -p "$d/wwwroot"; echo '<html><head><style>html{-webkit-text-size-adjust:none !important;text-size-adjust:none !important}</style></head></html>' > "$d/wwwroot/index.html"; }
+  [[ "$3" == pagezoom ]] && sed -e 's/style\.zoom/pageZoomOnly/g' -e 's/style\.setProperty/setAttr/g' "$d/BlazorZoom.cs" > "$d/z.tmp" && mv "$d/z.tmp" "$d/BlazorZoom.cs"
   return 0
 }
 mkhybrid hybridbare "net10.0-maccatalyst;net10.0-windows10.0.19041.0" no; mkhybrid hybridzoom "net10.0-maccatalyst;net10.0-windows10.0.19041.0" yes
 mkhybrid winbare "net10.0-windows10.0.19041.0" no
+mkhybrid hybridnocss "net10.0-maccatalyst" nocss; mkhybrid hybridpage "net10.0-maccatalyst" pagezoom
 out="$(rules hybridbare)"; check "rules: a Blazor Hybrid head without zoom is a WARN naming both heads, exit 0" "$(grep -q "WARN .*without OS zoom: Mac .*; Windows" <<<"$out" && grep -q "exit=0" <<<"$out"; echo $?)"
 out="$(rules hybridzoom)"; check "rules: the standard's zoom snippet copied in is OK" "$(has "$out" "^OK   src/App/App.csproj")"
+out="$(rules hybridnocss)"; check "rules: the zoom file without the page's text-size-adjust rule is a WARN naming it (Orchardly TF-071)" "$(grep -q "WARN .*text-size-adjust:none" <<<"$out" && ! grep -q "not CSS zoom" <<<"$out"; echo $?)"
+out="$(rules hybridpage)";  check "rules: a Mac zoom by WKWebView.PageZoom alone, not CSS zoom, is a WARN (Orchardly TF-071)" "$(grep -q "WARN .*not CSS zoom" <<<"$out" && ! grep -q "text-size-adjust" <<<"$out"; echo $?)"
 out="$(rules winbare)";    check "rules: a Windows-only Blazor Hybrid project is read for zoom, and only Windows is named" "$(grep -q "WARN .*without OS zoom: Windows" <<<"$out" && ! grep -q "Mac (no" <<<"$out"; echo $?)"
 out="$(rules good)";       check "rules: a MAUI head with no BlazorWebView is not asked for zoom" "$(! grep -q "zoom" <<<"$(grep -v '^OK' <<<"$out")"; echo $?)"
 
@@ -90,6 +96,23 @@ if command -v node >/dev/null 2>&1; then
   check "offline: every screen records the names as not measured" "$(python3 -c "import json,sys;d=json.load(open(sys.argv[1]));sys.exit(0 if d['anchors_not_measured'] and all(s.get('anchors_not_measured') for s in d['screens']) else 1)" "$O/web.json"; echo $?)"
   out="$(node "$ROOT/.tfcore/utils/tf-verify-native.mjs" --from-source "$HERE/sources/clipped-text.xml" --boot /nonexistent --json-out "$O/native.json" --shots-dir "$O/shots" 2>&1)"
   check "offline: a text cut off by its cell is not an overlap (native rules, text compared)" "$(has "$out" "^OK   clipped-text")"
+  # project A TF-070: boxes grew 20% and every label kept its size, and the zoom check passed. The text runs are now
+  # measured from the accessibility tree: project A's own numbers before the fix fail, after it pass.
+  out="$(cd "$ROOT/.tfcore/utils" && node --input-type=module -e "
+import { textRuns, textGrowth } from './tf-verify-zoom.mjs';
+const win = (runs) => '<XCUIElementTypeApplication><XCUIElementTypeWindow x=\"0\" y=\"0\" width=\"1200\" height=\"800\"><XCUIElementTypeMenuBar x=\"0\" y=\"0\" width=\"1200\" height=\"24\"><XCUIElementTypeStaticText value=\"File menu\" x=\"0\" y=\"0\" width=\"40\" height=\"20\"/></XCUIElementTypeMenuBar><XCUIElementTypeWebView x=\"0\" y=\"28\" width=\"1200\" height=\"760\">'
+  + runs.map(([t, w, h]) => '<XCUIElementTypeStaticText value=\"' + t + '\" x=\"10\" y=\"40\" width=\"' + w + '\" height=\"' + h + '\"/>').join('') + '</XCUIElementTypeWebView></XCUIElementTypeWindow></XCUIElementTypeApplication>';
+const { parseSource } = await import('./tf-appium.mjs');
+const t = ['Sign in', 'Welcome back to the app', 'Email Address', 'Password', 'Forgot password'];
+const base = t.map((x, i) => [x, [64, 268, 94, 70, 120][i], 18]);
+const flat = t.map((x, i) => [x, [64, 268, 94, 70, 120][i], 18]);
+const grown = t.map((x, i) => [x, [76, 321, 113, 84, 144][i], 21.6]);
+const tiny = t.map((x, i) => [x, [64, 268, 94, 70, 120][i], i ? 18 : 11]);
+const tinyz = t.map((x, i) => [x, [76, 321, 113, 84, 144][i], i ? 21.6 : 13.2]);
+const r = (a, b) => textGrowth(textRuns(parseSource(win(a))), textRuns(parseSource(win(b))), 1.2);
+console.log('flat', r(base, flat).ok, 'grown', r(base, grown).ok, 'tiny', r(tiny, tinyz).ok, 'few', r(base.slice(0, 3), grown.slice(0, 3)).ok, 'menu', textRuns(parseSource(win(base))).some((x) => x.text === 'File menu'));
+" 2>&1)"
+  check "offline: zoomed boxes round text that did not grow fail the zoom check; text that grew passes (Orchardly TF-070)" "$(grep -q 'flat false grown true tiny false few false menu false' <<<"$out"; echo $?)"
   # the zoom measure (tf-verify-zoom.mjs): a drawn page and the same page at 130% and 90%, with a title bar
   # that does not zoom and a header whose height does not follow the zoom (BlogAdmin's did not)
   out="$(cd "$ROOT/.tfcore/utils" && node --input-type=module -e "
@@ -127,7 +150,7 @@ check "boot picks the maccatalyst head unasked" "$(has "$out" "PICK head=maccata
 out="$(bash $U/tf-verify-boot.sh start 2>&1)"; rc=$?; echo "     $out" | cut -c1-200
 check "boot reports BOOTED mode=appium (exit $rc)" "$(has "$out" "BOOTED head=maccatalyst mode=appium")"
 check "boot names the bundle id" "$(has "$out" "bundle=com.techieflow.macfixture")"
-check "boot reached the first screen in a mac2 session and saved its window (Lekhak TF-026)" "$([[ -s tests/.artifacts/verify/boot-4723-window.png ]] && has "$out" "window=tests/.artifacts/verify/boot-4723-window.png" || echo 1)"
+check "boot reached the first screen in a mac2 session and saved its window (Scribo TF-026)" "$([[ -s tests/.artifacts/verify/boot-4723-window.png ]] && has "$out" "window=tests/.artifacts/verify/boot-4723-window.png" || echo 1)"
 AURL="$(python3 -c 'import json;print(json.load(open("tests/.artifacts/verify/boot.json"))["url"])')"
 
 # ---- 2. screens -------------------------------------------------------------------------------
@@ -184,7 +207,7 @@ out="$(bash $U/tf-verify-screens.sh --list $V/list.json --appium "$AURL" 2>&1)";
 check "hybrid: Home OK without names" "$(has "$out" "^OK   Home .*names not measured")"
 check "hybrid: Crowded's buttons are visual FAIL" "$(has "$out" "Crowded .*visual FAIL.*Button \"Save\" overlaps Button \"Cancel\"")"
 check "hybrid: Broken shows the error bar, render ERROR" "$(has "$out" "Broken .*render ERROR.*error bar is showing")"
-check "hybrid: a screen is reached by the menu label the code gives (Lekhak TF-027)" "$(has "$out" "Manage Crowd .*visual FAIL.*clicked \"Crowded\"")"
+check "hybrid: a screen is reached by the menu label the code gives (Scribo TF-027)" "$(has "$out" "Manage Crowd .*visual FAIL.*clicked \"Crowded\"")"
 check "hybrid: a screen another project serves is skipped, not driven" "$(has "$out" "^SKIP Website Search .*another head's screen: served by src/TfWebSite")"
 check "hybrid: a screen nothing reaches is UNREACHABLE, never graded on the screen on view" "$(has "$out" "Never Linked .*render UNREACHABLE")"
 check "hybrid: each screen is measured at 1280 and 390, window shots" "$(python3 -c 'import json,sys,os

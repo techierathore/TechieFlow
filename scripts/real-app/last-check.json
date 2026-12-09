@@ -1,0 +1,19 @@
+{
+ "framework": "0b957db139220a9f",
+ "apps": {
+  "project A": {
+   "date": "2026-12-09",
+   "rows": 280,
+   "passed_old": 167,
+   "passed_new": 230,
+   "stops": [],
+   "fails_on_both": 9,
+   "not_sorted": 0,
+   "held": 0,
+   "ungraded": 0,
+   "accepted": 12,
+   "secs": 2791
+  }
+ },
+ "date": "2026-12-09"
+}

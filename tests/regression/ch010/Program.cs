@@ -2,4 +2,5 @@
 var lstViews = new[] { new WebKit.WKWebView(), new WebKit.WKWebView(), new WebKit.WKWebView() };
 foreach (var objView in lstViews) YourApp.BlazorZoom.Attach(objView);
 YourApp.BlazorZoom.ZoomBy(1);
-Console.WriteLine(string.Join(" ", lstViews.Select(v => ((double)v.PageZoom).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))));
+// the level each web view was given: CSS zoom through its script, PageZoom left at 1
+Console.WriteLine(string.Join(" ", lstViews.Select(v => v.PageZoom == 1 ? System.Text.RegularExpressions.Regex.Match(v.Script, @"var z=([0-9.]+)").Groups[1].Value : "PageZoom")));

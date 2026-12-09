@@ -1,5 +1,5 @@
 // tf-menus.mjs — open every menu, click every item, and say which screens a click reaches (Chatur TF-011).
-// Imported by tf-verify-screens.mjs and tf-mockup-parity.mjs; not run on its own.
+// Imported by tf-verify-screens.mjs and tf-mockup-parity.mjs.
 //
 // A box marked data-tf-state="popup-open" is a menu drawn open; the nearest box around it with a data-testid
 // opens it. Each one the app draws is graded against the mockup: an item the app lacks; every item disabled
@@ -7,40 +7,40 @@
 // does not draw; an enabled item that does nothing: no address, window, dialog, zoom, text, theme or own tick
 // (Chatur TF-049) changed. A choice already the state is clicked again after a sibling moved it, the theme is put
 // back (Sevak TF-006), a one-of choice is chosen back (Chatur TF-025), as is a submenu row the page showed (TF-026).
-// Not owed: a data-tf-sample item, a menu inside another state's box. Checked, not clicked: a pick-list, an item
+// Not owed: a data-tf-sample, data-tf-state or mi-mockup-* item (project A TF-075), a menu in another state's box. Checked, not clicked: a pick-list, an item
 // that ends the session or the work (Exit, Sign out, Close …, Delete, --no-click). With no menu marked, the app's
 // [aria-haspopup] and [role=menubar] menus are graded; a popover is its aria-controls box. A submenu row is graded
-// by the submenu appearing, its rows clicked one level deep (TF-022). A trigger hidden at that width is "not
+// by the submenu appearing, its rows clicked one level deep (TF-022). A trigger hidden at that width: "not
 // shown" (TF-053). A menu that opens nothing is tried once more on the screen reopened (TF-052). A shortcut
 // after a label, for either system, is not the label (TF-055). reachability() names screens no click reached.
 
 export const PLACEHOLDERS = ['Nothing to do yet', 'Coming soon', 'Not built yet', 'Not implemented yet', 'TODO'];
 export const NO_CLICK = ['exit', 'quit', 'sign out', 'log out', 'logout', 'close', 'delete', 'remove', 'uninstall'];
 
-// "Nothing to do yet" in any case; "TODO" only in capitals, so a board's "To do" column is not one
+// "TODO" only in capitals, so a board's "To do" column is not one
 export const placeholderRe = (extra = []) => [...PLACEHOLDERS, ...extra].map((p) =>
   new RegExp(`(^|[^A-Za-z])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z])`, p === p.toUpperCase() ? '' : 'i'));
 
 export const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-// a shortcut at the end, written for either system: "Stop Ctrl+Shift+R" and "Stop ⇧⌘R" are both "Stop"
+// a shortcut at the end: "Stop Ctrl+Shift+R" and "Stop ⇧⌘R" are both "Stop"
 const KEYS = /\s*(?:(?:ctrl|control|shift|alt|option|opt|cmd|command|meta|win|super)\s*\+\s*|[⌘⇧⌥⌃]\s*)+(?:f\d{1,2}|[a-z0-9]|enter|return|esc|escape|tab|space|del|delete|backspace|home|end|pgup|pgdn|up|down|left|right|[^\p{L}\p{N}\s])\s*$/iu;
 export const bare = (s) => String(s || '').replace(KEYS, '');
-// the same item: one label is the other plus at most two short words, so "Run" is not "Run queue…"
+// the same item: one label is the other plus at most two short words ("Run", not "Run queue…"); a count in brackets may differ
 const sameLabel = (a, b) => {
-  const [x, y] = [norm(bare(a)), norm(bare(b))].sort((p, q) => p.length - q.length);
+  const [x, y] = [a, b].map((s) => norm(bare(s).replace(/\(\s*\d[\d,. ]*\)/g, ''))).sort((p, q) => p.length - q.length);
+  if (x === y) return !!x;
   if (x.length < 2) return false;
-  if (x === y) return true;
   if (!y.startsWith(x + ' ')) return false;
   const extra = y.slice(x.length + 1).split(' ');
   return extra.length <= 2 && extra.every((w) => w.length <= 4);
 };
 
-// -- the mockup's menus (in the page)
+// -- the mockup's menus
 const READ_MOCK = (attr) => {
   const ITEM = 'button, a[href], [role^="menuitem"], [role="option"]';
   const label = (el) => {
     const c = el.cloneNode(true);
-    c.querySelectorAll('.sub, kbd, .tick, [class*="shortcut"], svg, [data-shortcut]').forEach((x) => x.remove());
+    c.querySelectorAll('.sub, kbd, .tick, [class*="shortcut"], svg, [data-shortcut], .later, [data-tf-phase]').forEach((x) => x.remove());
     return (c.textContent || '').replace(/\s+/g, ' ').trim();
   };
   const out = [];
@@ -54,7 +54,7 @@ const READ_MOCK = (attr) => {
       .filter((el) => { const sub = el.closest('[data-tf-state="popup-open"]'); return sub === p; })
       .map((el) => ({ label: label(el), disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
         href: el.tagName === 'A' ? (el.getAttribute('href') || '') : '',
-        sample: !!el.closest('[data-tf-sample],[data-tf-state="sample-data"]') }))
+        sample: !!el.closest('[data-tf-sample],[data-tf-state="sample-data"]') || /^mi-mockup-/.test(el.getAttribute(attr) || '') || (el !== p && el.hasAttribute('data-tf-state')) }))
       .filter((x) => x.label);
     out.push({ popup: p.getAttribute(attr) || '', trigger: wrap ? wrap.getAttribute(attr) : '', trigger_text: btn ? label(btn) : '',
       text: (p.textContent || '').replace(/\s+/g, ' ').trim(), items });
@@ -115,8 +115,7 @@ const APP_ITEMS = ({ popupId, attr, controls }) => {
       // the value already chosen does nothing when chosen again: never "an item that does nothing"
       const checked = el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-selected') === 'true' || el.getAttribute('data-state') === 'checked'
         || [...el.querySelectorAll('svg')].some(tick) || !!el.querySelector('[data-icon="check"], [data-lucide="check"]') || /✓|✔/.test(el.textContent || '');
-      // disabled by attribute, or by taking no pointer events at all (TrBlazeUI's menu items set only
-      // pointer-events:none and half opacity, with no aria-disabled)
+      // disabled by attribute, or by taking no pointer events (TrBlazeUI sets only pointer-events:none)
       const sub = /^(menu|true)$/i.test(el.getAttribute('aria-haspopup') || '') || /[▸►▶]\s*$/.test(text(el));
       return { i, label: text(el), sub, controls: el.getAttribute('aria-controls') || '', disabled: el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('data-disabled')
         || getComputedStyle(el).pointerEvents === 'none',
@@ -260,8 +259,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
     // a trigger that is itself disabled, or whose only button is, cannot be opened in this state
     const off = async (l) => l.evaluate((e) => e.matches(':disabled') || e.getAttribute('aria-disabled') === 'true').catch(() => false);
     if (await off(trig) || (tries.length > 1 && await off(inner))) return { disabled: true };
-    // clicked again (three times at most) when clicked before the page was interactive or toggled open and shut;
-    // the first click waits up to the render wait, and none clicks a menu its trigger reads open (Chatur TF-052)
+    // clicked up to three times; the first waits the render wait; never a menu its trigger reads open (Chatur TF-052)
     const open1 = async (t) => (await t.getAttribute('aria-expanded').catch(() => null)) === 'true';
     let wait = o.renderWait ?? 4000;
     for (const t of [...tries, tries[0], tries[0]]) {
@@ -278,8 +276,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
     }
     return { opened: false };
   };
-  // the item with that label in the menu as it is drawn now: a menu that redraws itself when it opens
-  // (Blazor re-rendering on the trigger's pointerdown) has dropped the marks the first reading put on it
+  // the item with that label in the menu as drawn now: one that redraws as it opens has dropped the first marks
   const current = async (m, label) => {
     await page.waitForTimeout(200);
     const now = await page.evaluate(APP_ITEMS, { popupId: m.popup, attr, controls: m.controls }).catch(() => null);
@@ -321,8 +318,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
     if (got.note) rec.note = got.note;
     const ph = placeholderIn(got.text);
     if (ph) findings.push({ class: 'placeholder', popup: m.popup, detail: `the menu "${name}" shows placeholder text "${got.text.match(ph)[0].trim()}"` });
-    // what the mockup owes. One item disabled is the state the app is in, so it is noted; a menu whose
-    // every item is disabled where the mockup draws one enabled does nothing, which is a finding.
+    // what the mockup owes. One item disabled is the app's state, noted; every item disabled is a finding.
     const offVsMock = [];
     for (const want of m.items) {
       if (want.sample) continue;
@@ -452,7 +448,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
       c.effect = c.error ? 'could not be clicked' : newPages.length ? 'opened a window' : events.length ? events.join(', ') : effectOf(before, after);
       if (/^changed the/.test(c.effect)) moved = `${name} › ${item.label}`;
       if (c.error) findings.push({ class: 'menu', popup: m.popup, detail: `"${name} › ${item.label}" could not be clicked (${c.error.slice(0, 80)})` });
-      // put back: a web tab closed (a desktop window is the owner's), a dialog shut, a toggle undone, the screen reopened
+      // put back: a web tab closed (a desktop window is the owner's), a dialog shut, a toggle undone
       if (!o.keepWindows) for (const np of newPages) await np.close().catch(() => {});
       await page.keyboard.press('Escape').catch(() => {});   // a dialog the item opened
       await shut(m);
@@ -467,12 +463,11 @@ export async function walkMenus(page, mockMenus, o = {}) {
       const now = await page.evaluate(SIGNATURE, MENU_SEL).catch(() => null);
       if (o.back && (!now || !before || now.url !== before.url || now.dialogs > before.dialogs)) await o.back();
     }
-    // a choice already the state (Light in a light app) shows nothing: when a sibling moved the
-    // theme or the page in place, that sibling is clicked first and the choice looked at again
+    // a choice already the state shows nothing: a sibling that moved the theme or page is clicked first
     const donor = mine.find((x) => !x.item.checkbox && /^changed the (theme|page)$/.test(x.c.effect || ''));
     for (const { c, item } of mine) {
       if (c.effect !== 'nothing') continue;
-      // ticked: it is the state already (the branch checked out); choosing it again does nothing
+      // ticked: it is the state already
       if (item.checked) { c.effect = 'already the state (ticked)'; continue; }
       if (donor && donor.item.label !== item.label && !/^menu did not reopen/.test(await press(m, donor.item.label))) {
         const second = await press(m, item.label);
@@ -516,7 +511,8 @@ export async function placeholdersOnPage(page, mockText = '', extra = []) {
 
 // -- the way into each screen
 // A screen has a way in when a mockup menu item links its mockup; reached when such a click landed on its
-// route or showed half its anchors anew. One whose every way in was left unclicked is not judged.
+// route or showed half its anchors anew. One whose every way in was left unclicked is not judged. A route
+// with a value (/x/{id}) is reached at /x too, unless /x is another listed screen (project A TF-075).
 export function reachability(screens, clicks) {
   const base = (p) => String(p || '').split(/[?#]/)[0].split('/').pop();
   const routeRe = (r) => new RegExp('^' + String(r || '').split('?')[0].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{[^}]*\}/g, '[^/]+').replace(/\/$/, '') + '/?$', 'i');
@@ -530,13 +526,14 @@ export function reachability(screens, clicks) {
     if (!ways.length) continue;
     const tried = ways.filter((c) => c.effect && !/^not clicked|^menu did not reopen|^submenu did not reopen/.test(c.effect));
     if (!tried.length) continue;
-    const re = routeRe(s.route_pattern || s.route);
+    const re = routeRe(s.route_pattern || s.route), bare0 = String(s.route_pattern || '').split('?')[0].replace(/(\/\{[^}]*\})+\/?$/, '');
+    const re0 = bare0 && bare0 !== s.route_pattern && !screens.some((o) => o !== s && routeRe(o.route_pattern || o.route).test(bare0)) ? routeRe(bare0) : null;
     const want = (s.anchors || []).filter((a) => !(s.state_only || []).includes(a));
     const hit = tried.find((c) => {
       if (!c.landed) return false;
       let path = '';
       try { path = new URL(c.landed.url).pathname; } catch (e) { path = ''; }
-      if (path && re.test(path) && c.effect !== 'nothing') return true;
+      if (path && (re.test(path) || (re0 && re0.test(path))) && c.effect !== 'nothing') return true;
       if (!want.length) return false;
       const fresh = want.filter((a) => (c.landed.ids || []).includes(a) && !(c.landed.window ? [] : c.ids_before || []).includes(a));
       return fresh.length >= Math.ceil(want.length / 2);

@@ -97,6 +97,41 @@ def _secret_key(key):
     return bool(re.search(r"(?i)pass|secret|token|key|conn|credential", last))
 
 
+SEARCHES = {"grep", "egrep", "fgrep", "rg", "ag", "ack", "ggrep", "zgrep"}
+SEARCH_VALUE = {"-A", "-B", "-C", "-m", "-d", "-D", "-g", "-t", "-T", "-j", "--max-count", "--context", "--after-context",
+                "--before-context", "--glob", "--type", "--type-not", "--max-depth", "--threads", "--color", "--colour"}
+
+
+def _files_of(h, args):
+    """the arguments a command may open as files. For a search command the text it searches FOR is not one: `grep -r
+    "process\\.env" tests` was refused as reading .env, a file that holds secrets (TrBlazeUI TF-008). The text is the
+    value of -e/--regexp, or else the first plain word; every other word (a file or folder, -f's file) is still read."""
+    if h not in SEARCHES:
+        return args
+    out, k, has_e = [], 0, any(re.match(r"^(-[A-Za-z]*e|--regexp(=.*)?)$", a) for a in args)
+    first = not has_e and not any(a in ("-f", "--file") or a.startswith("--file=") for a in args)
+    while k < len(args):
+        a = args[k]
+        if a == "--":
+            rest = args[k + 1:]
+            return out + (rest[1:] if first else rest)
+        if re.match(r"^(-[A-Za-z]*e|--regexp)$", a):
+            k += 2
+            continue
+        if a in SEARCH_VALUE or a in ("-f", "--file"):   # a flag's value is not the text searched for; it is still read (rg -g .env)
+            out += args[k:k + 2]
+            k += 2
+            continue
+        if a.startswith("--regexp="):
+            pass
+        elif a.startswith("-") or not first:
+            out.append(a)
+        else:
+            first = False
+        k += 1
+    return out
+
+
 def check(ctx, head, args, words, cwd, raw_head):
     """one simple command; adds to ctx.found['secret'|'settings'|'windows'|'build']"""
     h = head.lower()
@@ -107,14 +142,18 @@ def check(ctx, head, args, words, cwd, raw_head):
     if USER_SECRETS.search(full) and h not in ("grep", "rg", "egrep", "fgrep") or (h in ("dotnet", "dotnet.exe") and args[:1] == ["user-secrets"] and args[1:2] != ["init"]):
         f["secret"].append("this reads or changes the user-secrets folder; it is the owner's, never an agent's")
     if h not in CONTENT_FREE and not h.startswith(("tf-testsettings", "-")):   # `[[ -f x ]]` tests a file, it reads nothing
-        for a in args:
+        for a in _files_of(h, args):
             if SECRET_FILE.search(a.strip("\"'")):
                 f["secret"].append(f"`{head}` reads {os.path.basename(a.strip(chr(34) + chr(39)))}, a file that holds secrets")
                 break
     if h.startswith("python") and args and os.path.basename(args[0]) == "tf-testsettings.py" or h == "tf-testsettings.py":
         rest = args[1:] if h.startswith("python") else args
         if rest[:1] == ["pairs"] or (rest[:1] in (["get"], ["set-local"]) and len(rest) > 1 and _secret_key(rest[1])):
-            f["secret"].append("this prints or types a secret from the test settings; hand it to the program with tf-secret.sh")
+            f["secret"].append(
+                f"setting {rest[1]} is the owner's, even a fake-mode value (a run cannot tell it from a real one): say "
+                f"in the closing message that the owner types, once: ! python3 .tfcore/utils/tf-testsettings.py set-local "
+                f"{rest[1]} <value>   (TrStudio TF-018)" if rest[:1] == ["set-local"] else
+                "this prints or types a secret from the test settings; hand it to the program with tf-secret.sh")
     if h in ("env", "printenv") and not [a for a in args if not a.startswith("-")] or h == "printenv" and args and SECRET_NAME.search(args[0]) \
             or (h in ("export", "declare", "typeset") and any(a in ("-p", "-x", "-px") for a in args) and len(args) <= 1) \
             or (h == "set" and not args) or (h in WIN_SHELLS and re.search(r"(?i)(get-childitem|gci|dir|ls)\s+env:|/c\s+set\s*($|[&|])", joined)):

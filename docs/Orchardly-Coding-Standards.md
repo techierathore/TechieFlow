@@ -1,5 +1,5 @@
-<!-- FRAMEWORK REFERENCE SAMPLE — example of a per-project Coding-Standards doc the day-1 analyst task produces. AstroLyfe illustrates the no-prefix instance-field choice; AppManager illustrates the obj-prefix choice. Not a live project doc. -->
-# AstroLyfe Coding Standards
+<!-- FRAMEWORK REFERENCE SAMPLE — example of a per-project Coding-Standards doc the day-1 analyst task produces. Orchardly (an invented app) illustrates the no-prefix instance-field choice; AppManager illustrates the obj-prefix choice. Not a live project doc. -->
+# Orchardly Coding Standards
 
 ## Database Naming Conventions
 
@@ -37,7 +37,7 @@
 
 #### Fields, Parameters, and Local Variables (project convention)
 
-AstroLyfe uses a deliberate prefix scheme so the role of every identifier is unambiguous on sight. **NEVER use underscores** anywhere in any identifier.
+Orchardly uses a deliberate prefix scheme so the role of every identifier is unambiguous on sight. **NEVER use underscores** anywhere in any identifier.
 
 | Kind | Convention | Example |
 |------|-----------|---------|
@@ -53,7 +53,7 @@ AstroLyfe uses a deliberate prefix scheme so the role of every identifier is una
 **Why this scheme:**
 - The `a`/`v` prefixes make parameter-vs-local-vs-field unambiguous in long methods without IDE colour.
 - Fields share PascalCase with properties — the real distinction is access modifier (`private` field vs. `public` property), which is already explicit in the declaration.
-- The scheme is enforced retroactively across the AstroAPI service layer (see F0-11 closure note in `docs/AstroLyfe-Development-Plan.md`) and is the canonical project convention.
+- The scheme is enforced retroactively across the OrchardAPI service layer (see F0-11 closure note in `docs/Orchardly-Development-Plan.md`) and is the canonical project convention.
 
 **Things this scheme deliberately rejects:**
 - ❌ `_underscore` field prefixes (Microsoft .NET default style).
@@ -75,9 +75,9 @@ Environment variable names follow the **same no-underscore rule** as every other
 | `lowercase` | `appmanagerbaseurl` | ❌ unreadable, no separator visible |
 | double-underscore .NET style | `AppManager__BaseUrl` | ❌ rejected — same rule |
 
-**Bash / POSIX shells are case-sensitive on env-var names**, so `export AppManagerBaseUrl=…` and `$AppManagerBaseUrl` work as written. This has been verified on bash, zsh, sh, dash; GitHub Actions, GitLab CI, CircleCI; Docker, Kubernetes ConfigMap/Secret, systemd `Environment=`. The only known historical exception is Jenkins ≤ 2.x on Windows agents, which is not in AstroLyfe's deployment scope.
+**Bash / POSIX shells are case-sensitive on env-var names**, so `export AppManagerBaseUrl=…` and `$AppManagerBaseUrl` work as written. This has been verified on bash, zsh, sh, dash; GitHub Actions, GitLab CI, CircleCI; Docker, Kubernetes ConfigMap/Secret, systemd `Environment=`. The only known historical exception is Jenkins ≤ 2.x on Windows agents, which is not in Orchardly's deployment scope.
 
-**.NET configuration binding shim required.** ASP.NET Core's default `EnvironmentVariablesConfigurationProvider` translates `AppManager__BaseUrl` (double-underscore) into the `AppManager:BaseUrl` config path. Since we forbid underscores, we ship a small custom provider (F0-10 §2 in `docs/AstroLyfe-Development-Plan.md`) that maps each PascalCase env var to the corresponding `:`-nested config path. Do not enable both providers — pick the custom one and stop calling `builder.Configuration.AddEnvironmentVariables()` with the default behaviour.
+**.NET configuration binding shim required.** ASP.NET Core's default `EnvironmentVariablesConfigurationProvider` translates `AppManager__BaseUrl` (double-underscore) into the `AppManager:BaseUrl` config path. Since we forbid underscores, we ship a small custom provider (F0-10 §2 in `docs/Orchardly-Development-Plan.md`) that maps each PascalCase env var to the corresponding `:`-nested config path. Do not enable both providers — pick the custom one and stop calling `builder.Configuration.AddEnvironmentVariables()` with the default behaviour.
 
 **Application code** then reads values via `IConfiguration` exactly as it would from `appsettings.json`:
 ```csharp
@@ -100,7 +100,7 @@ using System;
 using System.Collections.Generic;
 
 // 2. File-scoped namespace
-namespace AstroAPI.Services.Example;
+namespace OrchardAPI.Services.Example;
 
 // 3. Class/Interface
 public class DatabaseService
@@ -215,13 +215,13 @@ public async Task<DataTable> ExecuteQueryAsync(string query)
 ```csharp
 /// <summary>
 /// Verifies that GetConnectionAsync returns a connection in the Open state when
-/// supplied with a valid AstroLyfe connection string.
+/// supplied with a valid Orchardly connection string.
 /// </summary>
 [Test]
 public async Task ConnReturnsOpen()
 {
     // Arrange
-    var vConnectionString = "Server=...;Database=AstroLyfe;...";
+    var vConnectionString = "Server=...;Database=Orchardly;...";
 
     // Act
     var vConnection = await GetConnectionAsync(vConnectionString);

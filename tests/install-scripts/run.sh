@@ -23,6 +23,7 @@
 # Everything it writes is under tests/.artifacts/install-scripts/ (ignored), removed at the end.
 # Run: bash tests/install-scripts/run.sh    (under a minute; exit 0 = every check passed)
 set -u
+export TF_REAL_APP_CHECK=off   # the suites update throw-away projects; the real-app gate is for real ones (tests/faults: real_app_08)
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 WORK="$ROOT/tests/.artifacts/install-scripts/run.$$"
 mkdir -p "$WORK"

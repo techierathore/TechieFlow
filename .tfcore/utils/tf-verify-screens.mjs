@@ -56,12 +56,11 @@ const LOGIN_PATH = arg('--login-path') || fromSettings('Verify:Login:Path');
 const USER = arg('--user') || fromSettings('Verify:Login:User'); const PASS = arg('--password') || (arg('--user') ? null : fromSettings('Verify:Login:Password'));
 const COOKIE = arg('--cookie'); const STORAGE = arg('--storage-state');
 const SETTLE = parseInt(arg('--wait', '1500'), 10);
-// how long to wait for the FIRST render after the page has settled: many stacks paint after the network
-// goes quiet (a held connection, a client router, a lazy bundle). It waits for CONTENT, whatever the stack.
+// how long to wait for the FIRST render once the page has settled: many stacks paint after the network goes
+// quiet (a held connection, a client router, a lazy bundle). It waits for CONTENT, whatever the stack.
 const RENDER_WAIT = parseInt(arg('--render-wait', '5000'), 10);
 const ATTR = arg('--testid-attr', 'data-testid');
-// The banner a stack shows when its client side has fallen over: a list a project extends with
-// --error-selector (repeatable); the defaults are one framework's id and a plain attribute.
+// The banner a stack shows when its client side has fallen over: --error-selector (repeatable) adds to the defaults.
 const ERROR_SELECTORS = [...args('--error-selector'), '#blazor-error-ui', '[data-error-ui]'];
 // null = auto: light, and dark if the app has one
 const THEMES = parseThemes(arg('--themes', 'auto'));
@@ -76,16 +75,15 @@ if (!BASE && !CDP) { console.error('tf-verify-screens: --base URL or --cdp URL i
 
 // ---------------------------------------------------------------- screens
 let screens = [];
-// Sample values for route parameters: a route such as `/items/{Id:long}` opened as
-// written answers 404. --route-value Id=21 (repeatable), or "route_values" in the list, at its
-// top or on one screen. A screen whose route still needs a value is not driven, and says which.
+// Sample values for route parameters (`/items/{Id:long}` opened as written answers 404): --route-value Id=21
+// (repeatable), or "route_values" in the list, at its top or on one screen. A screen still needing one is not driven.
 const ROUTE_VALUES = {};
 for (const kv of args('--route-value')) { const m = kv.match(/^([^=]+)=(.*)$/); if (m) ROUTE_VALUES[m[1].trim().toLowerCase()] = m[2]; }
 let listValues = {};
 if (LIST) {
   const l = JSON.parse(readFileSync(LIST, 'utf8'));
   listValues = l.route_values || {};
-  screens = (l.screens || []).map((s) => ({ name: s.name, route: s.route, mockup: s.mockup || '', rows: s.rows || [], route_values: s.route_values || {}, seed: s.seed || '' }));
+  screens = (l.screens || []).map((s) => ({ name: s.name, route: s.route, mockup: s.mockup || '', rows: s.rows || [], route_values: s.route_values || {}, seed: s.seed || '', tab: s.tab, ...roleSignIn(s, CDP), ...(s.not_measured && !s.role && { nm: `not measured: ${s.name}: ${s.not_measured}` }) }));
 }
 for (const s of args('--screen')) {
   const m = s.match(/^([^=]+)=(.+)$/);
@@ -188,18 +186,16 @@ function writeOut(extra, results = [], login = null) {
   return summary;
 }
 
-// The sign-in recipe and the way a screen behind an in-page sign-in is reached live in
-// tf-login.mjs, shared with tf-mockup-parity and tf-assets so every check reaches a screen the
-// same way.
-import { signIn, signedOut as signedOutShared, navigateInApp as navigateInAppShared, ensureDrawing, openFresh, gotoRetry, waitForRender as waitForRenderShared, waitLoaded, quietConsole } from './tf-login.mjs';
+// The sign-in recipe and the way a screen behind an in-page sign-in is reached live in tf-login.mjs, shared with
+// tf-mockup-parity and tf-assets so every check reaches a screen the same way.
+import { signIn, roleSignIn, roleEntry, roleFailed, signedOut as signedOutShared, navigateInApp as navigateInAppShared, ensureDrawing, openFresh, gotoRetry, waitForRender as waitForRenderShared, waitLoaded, quietConsole, openTab } from './tf-login.mjs';
 const LOGIN_OPTS = { base: BASE, loginPath: LOGIN_PATH, user: USER, password: PASS, attr: ATTR, settle: SETTLE, renderWait: RENDER_WAIT };
-const login = (page) => signIn(page, LOGIN_OPTS);
+const login = (page, as) => signIn(page, as ? { ...LOGIN_OPTS, ...as } : LOGIN_OPTS);   // as: a role's test user (project A TF-077)
 
 async function contextFor(width) {
   const z = sizeOf(width);
   if (CDP) { z.applied = FIT ? await FIT.applySize(cdpPage, z) : await cdpPage.setViewportSize({ width, height: z.h }).catch(() => {}); return { page: cdpPage, close: async () => {} }; }
-  // a development head on HTTPS carries a certificate nothing trusts; unless it is accepted, as
-  // tf-mockup-parity and tf-assets accept it, every screen is UNREACHABLE
+  // a development head on HTTPS carries a certificate nothing trusts: accepted, or every screen is UNREACHABLE
   const opts = { viewport: { width, height: z.h }, deviceScaleFactor: z.dpr, ignoreHTTPSErrors: true };
   if (STORAGE && existsSync(STORAGE)) opts.storageState = STORAGE;
   const ctx = await browser.newContext(opts);
@@ -231,14 +227,12 @@ async function navigate(page, route, anchors = [], again = 0) {
   } catch (e) { return { status: 0, error: e.message.split('\n')[0] }; }
 }
 
-// Signed out: on the sign-in address, or drawing a sign-in form (a password field WITH a sign-in
-// button; a signed-in "Create user" form has a password field too). tf-login.mjs decides.
+// Signed out: on the sign-in address, or drawing a sign-in form (tf-login.mjs decides).
 const signedOut = (page) => signedOutShared(page, LOGIN_OPTS);
 // Open a route from inside the page, the way its own links do (tf-login.mjs).
 const navigateInApp = (page, route) => navigateInAppShared(page, LOGIN_OPTS, route);
 
-// Wait for the screen's first render before measuring anything (tf-login.mjs): it never decides
-// anything; when nothing appears within RENDER_WAIT the page is graded exactly as it stands.
+// Wait for the screen's first render (tf-login.mjs); nothing within RENDER_WAIT: the page is graded as it stands.
 const waitForRender = (page, anchors, attr) => waitForRenderShared(page, { ...LOGIN_OPTS, attr }, anchors);
 
 // what the page says about itself: anchors, tables, text, boxes
@@ -248,9 +242,7 @@ async function inspect(page, anchors, attr, errorSelectors) {
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
       if (el.getAttribute('aria-hidden') === 'true') return false;
-      // display:none on a box hides everything inside it, while each control inside still computes
-      // its own display as written. (visibility is inherited, so the lines above already see it on
-      // an ancestor.)
+      // display:none on a box hides all inside it, each still computing its own display (visibility is inherited)
       for (let p = el.parentElement; p; p = p.parentElement) {
         if (getComputedStyle(p).display === 'none') return false;
       }
@@ -258,12 +250,8 @@ async function inspect(page, anchors, attr, errorSelectors) {
       if (r.width <= 1 && r.height <= 1 && cs.position === 'absolute') return false; // sr-only
       return true;
     };
-    // The rectangle an element actually PAINTS in: its own box intersected with the clip
-    // rectangle of every ancestor that clips (any overflow other than `visible`). A table row
-    // inside a horizontal scroller is laid out wider than the scroller, so its unclipped box
-    // reaches past the point where its pixels stop and would seem to cover the card beside it.
-    // Overlap and off-screen are judged on this rectangle; zero-size still uses the
-    // element's own box, since a control scrolled out of view is not a collapsed one.
+    // The rectangle an element PAINTS in: its box cut by every ancestor that clips. Overlap and off-screen are judged
+    // on it; zero-size on the element's own box (scrolled away is not collapsed).
     const clipRect = (el) => {
       const r = el.getBoundingClientRect();
       let x1 = r.left, y1 = r.top, x2 = r.right, y2 = r.bottom, clipped = false;
@@ -298,9 +286,8 @@ async function inspect(page, anchors, attr, errorSelectors) {
       const tag = el.tagName.toLowerCase();
       const r = el.getBoundingClientRect();
       const text = String(el.innerText || el.value || el.getAttribute('aria-label') || '').trim();
-      // A progress bar shows its value as a filled width, not as text: a native
-      // progress or meter, a role="progressbar" carrying aria-valuenow, or a track holding a fill
-      // that has size and paints something (a background, an image or a border).
+      // A progress bar shows its value as a filled width, not text: a native progress or meter, a role="progressbar"
+      // with aria-valuenow, or a track holding a fill that has size and paints (a background, an image, a border).
       const bar = '[role="progressbar"][aria-valuenow],progress,meter';
       const paints = (c) => {
         const cr = c.getBoundingClientRect();
@@ -309,10 +296,8 @@ async function inspect(page, anchors, attr, errorSelectors) {
         return !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor) || cs.backgroundImage !== 'none'
           || ['Top', 'Right', 'Bottom', 'Left'].some((s) => parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== 'none');
       };
-      // A checkbox, switch or radio drawn by a library (<button role="checkbox"
-      // aria-checked="false">, no text, no child while unticked) paints its own box, the way a native
-      // <input type="checkbox"> does. Counted filled when it paints; an unpainted one
-      // with no size is still empty.
+      // A checkbox, switch or radio drawn by a library (<button role="checkbox" aria-checked="false">, no text, no
+      // child while unticked) paints its own box, as a native one does: filled when it paints, else still empty.
       const toggle = '[role="checkbox"],[role="switch"],[role="radio"],[aria-checked]';
       const filled = text.length > 0 || ['input', 'select', 'textarea', 'img', 'svg', 'canvas', 'video', 'iframe', 'progress', 'meter'].includes(tag)
         || el.matches(bar) || el.querySelector(`img,svg,canvas,input,select,textarea,button,a,${bar}`) !== null
@@ -334,10 +319,7 @@ async function inspect(page, anchors, attr, errorSelectors) {
     els.forEach((el, i) => {
       const r = el.getBoundingClientRect();
       const c = clipRect(el);            // what is painted, not what is laid out
-      // An inline element that wraps paints one fragment per line, and its bounding box is the union
-      // of them: two sentences sharing a line then "overlap" across the tile's whole width though no
-      // pixel of one is drawn over the other. Keep the fragments,
-      // each cut to the painted rectangle, and compare those.
+      // An inline element that wraps paints one fragment per line: the fragments are compared, not their union.
       let frags = null;
       if (getComputedStyle(el).display === 'inline') {
         const fs = [...el.getClientRects()].map((f) => {
@@ -380,8 +362,7 @@ function grade(info, consoleErrors, width, excused = [], stateOnly = [], overlay
   if (info.overflow_x) findings.push({ check: 'visual', class: 'offscreen', detail: `the page scrolls sideways at ${width}px` });
   for (const a of info.anchors) {
     if (a.present && a.visible && (a.w === 0 || a.h === 0)) findings.push({ check: 'visual', class: 'clipped', detail: `anchored control "${a.id}" has zero ${a.w === 0 ? 'width' : 'height'}` });
-    // judged on the painted rectangle: a control inside a scroller is reachable by scrolling
-    // that container, which is a layout decision, not a control that has fallen off the page
+    // judged on the painted rectangle: a control inside a scroller is reached by scrolling it, not off the page
     const ax = a.cx === undefined ? a.x : a.cx, aw = a.cw === undefined ? a.w : a.cw;
     if (a.present && a.visible && a.w > 0 && aw > 0 && (ax + aw > info.vw + 2 || ax < -2)) findings.push({ check: 'visual', class: 'offscreen', detail: `anchored control "${a.id}" sits outside the viewport at ${width}px` });
   }
@@ -435,7 +416,11 @@ let loginResult = null;
 let firstUnreachable = false;
 let darkOffered = false;  // auto mode: has any screen shown a dark theme yet?
 let console_before_run = 0;  // console messages an attached app logged before the run, charged to no screen
-for (const width of WIDTHS) {
+// project A TF-077: a role's variant of a screen has a pass of its own, signed in as that role's test user
+const USERS = [null, ...new Set(screens.map((s) => s.as?.user).filter(Boolean))];
+for (const width of WIDTHS) for (const who of USERS) {
+  const mine = screens.filter((s) => (s.as?.user || null) === who);
+  if (!mine.length) continue;
   const { page, close } = await contextFor(width);
   if (sizeOf(width).taken === false) { console.log(`SIZE ${width}: ${sizeOf(width).applied}`); continue; }   // Sevak TF-062
   const consoleErrors = page._tfErrors || (page._tfErrors = []);   // one listener on an attached page, not one per width
@@ -445,11 +430,16 @@ for (const width of WIDTHS) {
     page.on('pageerror', (e) => consoleErrors.push(String(e.message || e)));
   }
   if (CDP && width === WIDTHS[0]) console_before_run = await quietConsole(page);   // Lekhak TF-040
-  if (!CDP) { const l = await login(page); if (loginResult === null) loginResult = l; }
-  for (const s of screens) {
+  if (!CDP) { const l = await login(page, mine[0].as); if (!who && loginResult === null) loginResult = l; if (who && !l.ok) for (const s of mine) s.nm = roleFailed(s, l); }
+  for (const s of mine) {
     let r = results.find((x) => x.name === s.name);
+    if (s.nm) {   // no test user of its role, or that sign-in failed: not measured, never graded as another role
+      if (!r) results.push(r = { name: s.name, route: s.route, mockup: s.mockup, rows: s.rows, anchors: anchorsOf(s.mockup), widths: [] });
+      if (!r.widths.some((w) => w.render === 'NOT-MEASURED')) r.widths.push(roleEntry(s, width));
+      continue;
+    }
     if (!r) {
-      r = { name: s.name, route: s.route, mockup: s.mockup, rows: s.rows, anchors: anchorsOf(s.mockup), widths: [] }; results.push(r);
+      r = { name: s.name, route: s.route, mockup: s.mockup, rows: s.rows, anchors: anchorsOf(s.mockup), widths: [], ...(who && { role: s.role, signed_in_as: who }) }; results.push(r);
       r.hidden_by_width = await hiddenByWidth(mockBrowser, s.mockup, r.anchors, WIDTHS, ATTR);
       r.state_only = await stateOnlyOf(mockBrowser, s.mockup, r.anchors, PHASE, ATTR);
       r.overlay = FIT ? FIT.overlayOf(s.mockup, r.anchors, ATTR) : [];
@@ -465,8 +455,7 @@ for (const width of WIDTHS) {
     const entry = { width, url: nav.url || '', status: nav.status, screenshot: shot, console_errors: [] };
     if (CDP && nav.arrived === false) entry.arrived = false;
     if (nav.reopened) entry.reopened = 1;
-    // A minimized desktop window draws no frames, and every click and wait on it times out.
-    // Counted before measuring; restored once by the boot's process id; still not drawing: not measured.
+    // A minimized window draws no frames: restored once by the boot's pid; still not drawing: not measured.
     if (CDP && nav.status === 200) {
       const dr = await ensureDrawing(page, CDP);
       if (!dr.drawing) {
@@ -479,11 +468,8 @@ for (const width of WIDTHS) {
       }
       if (dr.restored) entry.window_restored = dr.restored;
     }
-    // A sign-in the page keeps for itself, not in a cookie. The document for a
-    // signed-in screen answers 401 because the server cannot see the sign-in; the page then draws the
-    // screen once its live connection reads the session in the tab, or never, when the sign-in lives
-    // only in that connection. So a 401 or 403 is judged by what the page draws: signed in, the screen
-    // is graded; still signed out, the tool signs in again and opens the screen from inside the page.
+    // A sign-in the page keeps for itself: a 401 or 403 is judged by what the page draws: signed in, graded; still
+    // signed out, signed in again and opened from inside the page.
     if (!CDP && LOGIN_PATH && USER && (nav.status === 401 || nav.status === 403)) {
       await waitForRender(page, [], ATTR);
       let how = `answered HTTP ${nav.status}, then drew the screen signed in`;
@@ -504,7 +490,11 @@ for (const width of WIDTHS) {
       r.widths.push(entry);
       continue;
     }
-    // the mockup check's waiting rule (tf-login.mjs waitLoaded); one that never loads is graded as it is
+    if (s.tab && !(await openTab(page, s.tab))) {   // project A TF-082
+      Object.assign(entry, { render: 'UNREACHABLE', visual: 'n/a', findings: [{ check: 'render', class: 'other', detail: `${s.route} drew no tab "${s.tab}" to open` }] });
+      r.widths.push(entry); continue;
+    }
+    // the mockup check's waiting rule (tf-login.mjs waitLoaded)
     const ld = await waitLoaded(page, { ...LOGIN_OPTS, attr: ATTR }, (r.anchors || []).filter((id) => !excused.includes(id) && !stateOnly.includes(id)), settled[s.name]);
     settled[s.name] = ld.present; entry.render_wait_ms = ld.waited_ms;
     if (!ld.loaded) { entry.loaded = false; entry.anchors_when_measured = `${ld.present} of ${ld.of}`; }
@@ -585,19 +575,20 @@ if (WALK_MENUS && mockBrowser) {
       try { await mp.goto('file://' + resolve(s.mockup), { waitUntil: 'load', timeout: 15000 }); await markLaterPhase(mp, PHASE); byScreen[s.name] = await mockupMenus(mp, ATTR); } catch (e) { byScreen[s.name] = []; }
     }
     await ctx.close().catch(() => {}); }
-  const key = (m) => `${m.trigger}|${m.popup}`;
+  for (const s of screens) for (const m of byScreen[s.name] || []) m.who = s.as?.user || '';   // a role's menu is its own
+  const key = (m) => `${m.trigger}|${m.popup}|${m.who}`;
   const done = new Map();          // menu key -> its findings
   const width = WIDTHS[0];
   const anyMockMenus = Object.values(byScreen).some((l) => l.length);
   for (const s of screens) {
     const r = results.find((x) => x.name === s.name);
-    if (!r || r.render === 'UNREACHABLE' || r.widths.every((w) => w.render === 'UNREACHABLE')) continue;
+    if (!r || s.nm || r.render === 'UNREACHABLE' || r.widths.every((w) => w.render === 'UNREACHABLE')) continue;
     const todo = (byScreen[s.name] || []).filter((m) => !done.has(key(m)));
     if (anyMockMenus && !todo.length) continue;
     if (!anyMockMenus && done.size) break;      // the app's own menus: walked once, on the first screen
     const { page, close } = await contextFor(width);
     try {
-      if (!CDP) await login(page);
+      if (!CDP) await login(page, s.as);
       const back = async () => { await navigate(page, s.route); await waitForRender(page, (r.anchors || []).slice(0, 20), ATTR); };
       await back();
       const pages = async () => CDP ? browser.contexts().flatMap((c) => c.pages()) : page.context().pages();

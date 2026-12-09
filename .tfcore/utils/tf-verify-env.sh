@@ -114,4 +114,19 @@ if [[ ${#missing[@]} -gt 0 ]]; then
 else say ".gitignore: complete"; fi
 
 mkdir -p tests/.artifacts/verify tests/verify 2>/dev/null
+
+# sign-in for the screen checks (TrStudio TF-020: READY on a new machine whose test settings could not sign in, and
+# 76 rows went unmeasured). Read from the settings' keys only; no value is printed.
+TS="$(dirname "${BASH_SOURCE[0]}")/tf-testsettings.py"
+if [[ -f "$TS" && -f tests/verify/testsettings.json ]]; then
+  lscript="$(python3 "$TS" get Verify:Login:Script 2>/dev/null)"; lpath="$(python3 "$TS" get Verify:Login:Path 2>/dev/null)"
+  luser="$(python3 "$TS" get Verify:Login:User 2>/dev/null)"; lpass="$(python3 "$TS" get Verify:Login:Password 2>/dev/null)"
+  if [[ -n "$lscript" ]]; then
+    if [[ -f "$lscript" ]]; then say "sign-in: the screen checks sign in through $lscript (Verify:Login:Script)"
+    else say "sign-in: Verify:Login:Script names $lscript, which does not exist; the screen checks cannot sign in"; ok=0; fi
+  elif [[ -n "$lpath" && ( -z "$luser" || -z "$lpass" ) ]]; then
+    say "sign-in: Verify:Login:Path is set but $([[ -z "$luser" ]] && printf 'Verify:Login:User')$([[ -z "$luser" && -z "$lpass" ]] && printf ' and ')$([[ -z "$lpass" ]] && printf 'Verify:Login:Password') $([[ -z "$luser" || -z "$lpass" ]] && printf 'is empty'); the screen checks cannot sign in. The owner fills it once (! python3 .tfcore/utils/tf-testsettings.py set-local <key> <value>), or the project names a module that signs in: Verify:Login:Script"
+    ok=0
+  fi
+fi
 if [[ $ok -eq 1 ]]; then echo "READY"; exit 0; else echo "NOT-READY"; exit 1; fi

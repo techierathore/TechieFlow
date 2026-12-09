@@ -26,4 +26,13 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 2
 fi
 
-exec python3 "$SELF_DIR/tf-doc-check.py" "$@"
+python3 "$SELF_DIR/tf-doc-check.py" "$@"; RC=$?
+# The status file or the whole app is being checked: on a library, no release number above the last release tag
+# (tf-release-number.py, TrBlazeUI TF-009). The same FAIL and WARN lines, the same exits.
+case " $* " in *" --app "*|*"PROJECT-STATUS.md "*)
+  W=""; case " $* " in *" --warn "*) W="--warn" ;; esac
+  if [[ $RC -lt 2 && -f "$SELF_DIR/tf-release-number.py" ]]; then
+    python3 "$SELF_DIR/tf-release-number.py" "${TF_PROJECT_DIR:-${CLAUDE_PROJECT_DIR:-$PWD}}" $W || RC=1
+  fi ;;
+esac
+exit $RC

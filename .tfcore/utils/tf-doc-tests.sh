@@ -3,8 +3,8 @@
 #
 #   bash .tfcore/utils/tf-doc-tests.sh <doc> [<doc>…] [--target <sln|csproj>] [--root <copy>]
 #
-# A project may guard a document with a unit test: Lekhak's VerificationRuleDocTests reads
-# docs/Lekhak-UsageGuide.md and fails when the REQ-NFR-042 paragraph is gone. *amend-docs removed that
+# A project may guard a document with a unit test: one of Lekhak's unit tests reads
+# its UsageGuide and fails when one of its rule paragraphs is gone. *amend-docs removed that
 # paragraph, ran no test, closed green, and only CI noticed. This script looks for test source files
 # (a path containing "test") that name one of the documents, by file name or by name without ".md".
 # When one does, it runs the test projects holding those files, each on its own through tf-build.sh

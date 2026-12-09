@@ -35,8 +35,27 @@ const opts = (o) => ({ attr: 'data-testid', settle: 1500, renderWait: 5000, ...o
 // email field found" (Chatur TF-019).
 export const LOGIN_PATHS = ['/login', '/sign-in', '/signin', '/account/login', '/Account/Login'];
 
+// TrStudio TF-020 (4 Dec 2026): on a new machine the app's own sign-in had no settings ("Sign-in is not set up in this
+// copy") and 76 rows went unmeasured, while the project's browser tests signed in through a dev-session page every
+// app shapes its own way. Verify:Login:Script names a module of the project's that signs a page in:
+//   export async function signIn(page, base) { …; return true }   // false or a throw: not signed in
+// It is used before the form, by every check that signs in here.
+const { setting: _setting } = await import('./tf-testsettings.mjs').catch(() => ({ setting: () => '' }));
+async function scriptSignIn(page, base, script) {
+  const { pathToFileURL } = await import('node:url'); const { resolve } = await import('node:path');
+  const root = process.env.TF_PROJECT_DIR || process.cwd();
+  try {
+    const m = await import(pathToFileURL(resolve(root, script)).href);
+    const ok = await m.signIn(page, base);
+    return ok === false ? { attempted: true, ok: false, via: script, error: `${script} said it could not sign in` }
+      : { attempted: true, ok: true, via: script, url: page.url() };
+  } catch (e) { return { attempted: true, ok: false, via: script, error: `${script}: ${String(e.message || e).split('\n')[0].slice(0, 160)}` }; }
+}
+
 export async function signIn(page, o) {
   guardScreenshots(page);
+  const script = o.script ?? (String(_setting('Verify:Login:Script') || '').trim());
+  if (script) return scriptSignIn(page, opts(o).base, script);
   const { base, user, password, attr, settle } = opts(o);
   let { loginPath } = opts(o);
   if (!loginPath || !user) return { attempted: false };
@@ -104,6 +123,23 @@ export async function signIn(page, o) {
     return { attempted: true, ok: false, error: e.message.split('\n')[0] };
   }
 }
+
+// project A TF-077: a screen drawn one way per role (the list's variant_of, role and sign_in, from tf-verify-list.py)
+// is graded signed in as the test user of that role: TestUsers:<n>:Email and :Password of the test settings. Returns
+// { as: { user, password } } to sign in with; { nm: why } when it cannot be, so the screen is not measured rather than
+// graded against another role's mockup; {} for any other screen. No password is ever printed or written.
+export function roleSignIn(s, cdp) {
+  if (!s.role) return {};
+  const who = `${s.name} is the ${s.role} role's variant of ${s.variant_of || 'its screen'}`, u = s.sign_in, n = u && u.test_user;
+  if (!u) return { nm: `not measured: ${who}, and ${s.not_measured || 'the list names no test user of that role'}` };
+  if (cdp) return { nm: `not measured: ${who}, and an attached app stays signed in as it is; grade it on the web head` };
+  if (String(_setting('Verify:Login:Script') || '').trim()) return { nm: `not measured: ${who}, and the project's sign-in script (Verify:Login:Script) signs in as one user` };
+  const user = (n && _setting(`TestUsers:${n}:Email`)) || u.user, password = n ? _setting(`TestUsers:${n}:Password`) : '';
+  if (!user || !password) return { nm: `not measured: ${who}, and the test settings hold no password for its test user ${u.user} (TestUsers:${n || '<n>'}:Password)` };
+  return { as: { user, password } };
+}
+export const roleFailed = (s, l) => `not measured: ${s.name} is the ${s.role} role's variant of ${s.variant_of || 'its screen'}, and the sign-in as its test user ${s.as.user} failed: ${(l && l.error) || 'no sign-in address is set (--login-path)'}`;
+export const roleEntry = (s, width) => ({ width, url: '', status: 0, screenshot: '', render: 'NOT-MEASURED', visual: 'n/a', findings: [{ check: 'render', class: 'not-measured', detail: s.nm }] });
 
 // The page is signed out when it sits on the sign-in address, or when it draws a sign-in form: a
 // password field WITH a button that says sign in / log in beside it. A password field alone is not
@@ -241,7 +277,7 @@ export async function reach(page, o, route) {
 // ---- a desktop head: arriving on a screen, and a window that draws ----------------------------
 // Lekhak TF-037: on a desktop head a screen is opened by pushState, which changes the address at once,
 // while the app draws the new page a moment later. The check read the anchors and took the screenshot
-// in between: AI Setup's four anchors were "not on the page" over a picture of AI Story Studio. So the
+// in between: a settings screen's four anchors were "not on the page" over a picture of another screen. So the
 // anchors present BEFORE the move are noted, and after it the check waits (bounded) until the address
 // matches the route and one of the screen's own anchors that was not there before is attached, then
 // until the page stops changing for 300 ms. It never decides anything: on the timeout the page is
@@ -277,7 +313,7 @@ export async function waitArrived(page, route, anchors = [], before = [], o = {}
   try {
     // 2026-11-10: one new control was enough, and a control every screen shares counted as new when the
     // page before had none. A page drawn late by an EARLIER move (the app still finishing what the last
-    // tool asked of it) then passed for this screen: AI Setup was compared on Story Studio's page, top
+    // tool asked of it) then passed for this screen: a settings screen was compared on another screen's page, top
     // bar matching, "PASS, compared 1 of the app's 2 controls" (lk_037b, 2 full runs in 5). The screen
     // has arrived when a control that was not there before is attached AND at least half of the
     // screen's own controls are; a page of another screen holds the shared ones only.
@@ -456,4 +492,19 @@ export async function keepDrawing(stop, cdpUrl, dir = 'tests/.artifacts/verify')
     const t = setInterval(() => { if (!existsSync(stop)) { clearInterval(t); child.kill(); res(); } }, 1000);
     child.on('exit', () => { clearInterval(t); res(); });
   });
+}
+
+// project A TF-082: a screen that is a tab of another (the list's `tab`) is opened as a person opens it: the parent's
+// route, then a click on the tab named so (a tab, else a button or a link with that name), waited for up to 10 s.
+// false: the parent drew no such tab.
+export async function openTab(page, name) {
+  const ways = [page.getByRole('tab', { name, exact: true }), page.getByRole('tab', { name }),
+    page.getByRole('button', { name, exact: true }), page.getByRole('link', { name, exact: true })];
+  for (let t = 0; t < 20; t++) {
+    for (const w of ways) {
+      try { if (await w.count()) { await w.first().click({ timeout: 5000 }); await page.waitForTimeout(400); return true; } } catch (e) { /* the next way */ }
+    }
+    await page.waitForTimeout(500);
+  }
+  return false;
 }

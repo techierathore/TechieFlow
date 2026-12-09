@@ -8,7 +8,7 @@
 
 ## Summary
 
-16 entries: 2 open and not blocking (TF-015, TF-016), 10 fixed upstream and not yet re-checked here (TF-001 to TF-007; TF-012 on 2026-11-29; TF-013 and TF-014 on 2026-11-30 and 2026-12-01, which reach this project's `.tfcore/` at the next framework update and need the launch settings written here), 4 closed (TF-008 to TF-010 re-checked on 20 Nov 2026, TF-011 on 22 Nov 2026).
+16 entries here (TF-017 to TF-020 are in TrStudio's own file, answered below): 0 open, 12 fixed upstream or answered and not yet re-checked here (TF-001 to TF-007; TF-012 on 2026-11-29; TF-015 and TF-016 on 2026-12-05; TF-013 and TF-014 on 2026-11-30 and 2026-12-01, which reach this project's `.tfcore/` at the next framework update and need the launch settings written here), 4 closed (TF-008 to TF-010 re-checked on 20 Nov 2026, TF-011 on 22 Nov 2026).
 
 Nothing is blocked by the framework. On 16 Nov 2026 the Mac app was driven with the fixed checker: the four signed-out screens and the seven admin screens were reached by its own clicks at 1280 and 390. Two steps are TrStudio's: the `span` around `sign-in` (TF-002), and test users whose role gives them the creator surface (TF-006). TF-015 (30 Nov 2026): a stale shared compiler server fails every Razor file and `tf-build.sh` calls the errors real. TF-016 (30 Nov 2026): the guard refuses the copy of the built Mac app to /Applications. Since 30 Nov the guards stop this project's checks until its test settings and guide change: the list is in the reply of 2026-12-01.
 
@@ -206,7 +206,7 @@ Nothing is blocked by the framework. On 16 Nov 2026 the Mac app was driven with 
 
 ### TF-015 — A stale shared compiler server fails every Razor file, and tf-build.sh reports it as real errors
 
-- **Status:** open
+- **Status:** fixed upstream 2026-12-05; not yet in TrStudio's `.tfcore/` (its verify-phase was running); not yet re-checked here.
 - **Severity:** major
 - **Blocks:** no — building with `UseSharedCompilation=false` and `MSBUILDDISABLENODEREUSE=1` passed, and the run went on
 - **Repro:** on a Mac where another project's run builds at the same time, `bash .tfcore/utils/tf-build.sh` on TrStudio: 62 errors in 8 untouched `.razor` files (RZ1021 "Markup in a code block must start with a tag", CS0246 `CascadingParameter` not found); moving every changed file out did not change them; the same sources built with the two settings above passed
@@ -218,7 +218,7 @@ Nothing is blocked by the framework. On 16 Nov 2026 the Mac app was driven with 
 
 ### TF-016 — The guard blocks installing the built Mac app to /Applications, which the owner's flow needs
 
-- **Status:** open
+- **Status:** answered upstream 2026-12-05, not opened: the copy into `/Applications` stays the owner's `!` line (reply below); the project closes it when it agrees.
 - **Severity:** minor
 - **Blocks:** no — the signed build in the project's own bin folder ran every check and the trial
 - **Repro:** `rm -rf /Applications/TrStudio.app` then `ditto <bin>/TrStudio.app /Applications/TrStudio.app` in a build run
@@ -227,6 +227,30 @@ Nothing is blocked by the framework. On 16 Nov 2026 the Mac app was driven with 
 - **Encountered in:** owner run of 30 Nov 2026, `*build-phase`, the Mac app install
 - **Workaround:** run the bin copy; the owner copies it to /Applications
 - **Suggested fix:** an `allowedInstallPaths:` list in core-config.yaml that guard-run.sh reads
+
+## Resolution status (TechieFlow team, 2026-12-05)
+
+From `docs/TrStudio-TechieFlow-Feedback.md` in TrStudio, read on 2026-12-04 (read only). TF-015 to TF-020 are answered: four fixed upstream, two answered and not opened (TF-016, TF-018), each with a case. TrStudio's verify-phase was running when this was written, so nothing was written into TrStudio and its `.tfcore/` was not updated: copy the replies below under the entries, and run the framework update when the run ends. **Done later on 2026-12-05:** TrStudio's run had ended; the framework was updated there and every reply below was written under its entry in TrStudio's own file, with TF-021 and TF-022, which its run of 4 Dec named in its closing message and never filed.
+
+| ID | Fix | Case | Check it here |
+|---|---|---|---|
+| TF-015 | On Razor (RZ) errors `tf-build.sh` builds once more without the shared compiler server and node reuse, and says so. | `ts_015` | `bash .tfcore/utils/tf-build.sh build` after a stale server: PASS "… it ran without a shared compiler server" |
+| TF-016 | Answered, not opened: the copy into `/Applications` stays the owner's line. | `ts_016` | the owner types it with `!` |
+| TF-017 | The standards scan skips a Python virtual environment (`pyvenv.cfg`), `site-packages`, `dist-packages` and `__pycache__`. | `ts_017` | `python3 .tfcore/utils/tf-standards-scan.py`: no finding under `.venv` |
+| TF-018 | Answered, not opened: a secret key in `testsettings.Local.json` is the owner's to set; the guard's refusal now gives the line to type. | `ts_018` | the refusal names `! python3 .tfcore/utils/tf-testsettings.py set-local <key> <value>` |
+| TF-019 | The 7-day sweep removes a `verify/run-*` folder only whole, and only when no process it started is alive and its newest file is older than 7 days; otherwise it keeps it whole. | `ts_019` | a session start during a verify leaves the run folder as it was |
+| TF-020 | `Verify:Login:Script` names a module of the project's that signs a page in, used by every check that signs in; the environment check is NOT-READY when the sign-in has no user, password or script. | `ts_020` | `bash .tfcore/utils/tf-verify-env.sh --check` names the sign-in |
+| TF-021 | The session-start sweep takes a build's `bin/` or `obj/` whole or not at all (an unpacked archive keeps its old dates; a half-swept `obj/` failed every Mac build with MT7091). | `ts_021` | a Mac build after a session start, nothing deleted by hand |
+| TF-022 | Answered, not opened, as TF-016. The install of 4 Dec that got through did so because the guard read the `2` and `1` of `2>&1` as arguments; closed. | `ts_022` | the owner installs with `!` |
+
+**Replies, one per entry (copy each under its entry in TrStudio's file):**
+
+- **TF-015 — Reply (TechieFlow team, 2026-12-05):** Fixed upstream in `tf-build.sh`. On macOS and Linux (WSL had its own branch already), when the build fails with Razor `RZ` errors it builds once more with `-p:UseSharedCompilation=false -nodeReuse:false` (and `MSBUILDDISABLENODEREUSE=1`), and its PASS or FAIL line says it ran without a shared compiler server, so a stale server is no longer reported as real errors. Case `ts_015`.
+- **TF-016 — Reply (TechieFlow team, 2026-12-05):** Answered, not opened. An install path a project setting allows (`allowedInstallPaths`) is one a run can write into that setting and then use: the guard cannot tell the owner's choice from the run's. The copy into `/Applications` stays the owner's line, typed once per build: `! ditto <the built .app> /Applications/TrStudio.app`. Case `ts_016`: the copy is refused with and without such a setting; a copy inside the project goes through.
+- **TF-017 — Reply (TechieFlow team, 2026-12-05):** Fixed upstream in `tf-standards-scan.py`: a folder holding `pyvenv.cfg` is a Python virtual environment and is not read, nor are `site-packages`, `dist-packages` and `__pycache__`. Case `ts_017`.
+- **TF-018 — Reply (TechieFlow team, 2026-12-05):** Answered, not opened. A value under a secret key in `testsettings.Local.json` is the owner's, even a fake-mode one: a run that may write one test password may write any. The guard's refusal now says so and gives the one line the owner types, `! python3 .tfcore/utils/tf-testsettings.py set-local <key> <value>`, and tells the run to put that line in its closing message. Case `ts_018`.
+- **TF-019 — Reply (TechieFlow team, 2026-12-05):** Fixed upstream in `sweep-artifacts.sh`. A `verify/run-*` folder is now removed whole or not at all: whole only when no process recorded in its `boot-<port>.json` is alive and its newest file is older than 7 days; otherwise it is kept whole, so a live run loses no file. Case `ts_019`.
+- **TF-020 — Reply (TechieFlow team, 2026-12-05):** Fixed upstream. `Verify:Login:Script` names a module of the project's (for example `tests/verify/sign-in.mjs`) exporting `signIn(page, base)`; `tf-login.mjs` uses it before the user and password in every check that signs in, so the screen checks can sign in the way the browser tests do (your dev-session page). A module that fails is reported with its error. `tf-verify-env.sh` is NOT-READY when `Verify:Login:Path` is set and the user or password is empty, or when the script named does not exist. TrStudio writes the module and sets the key; nothing of TrStudio's was changed. Case `ts_020`.
 
 ## Resolution status (TechieFlow team, 2026-12-01)
 
@@ -293,3 +317,14 @@ From `/mnt/c/1MyCode/TrStudio/docs/TrStudio-TechieFlow-Feedback.md`, read on 202
 
 **The table** (`measure-projects.py --base v1.3.1`), your row: rows whose verdict moves: not measured; tests a phase verify stops running: 0 of 40 stop; findings that appear or go: none; build list and next command: same. The screen and mockup checks changed, so a row with a screen reads "not measured" there: the saved records were written by the old checks. What they now do is in the cases above, and the earlier-phase screens (TfLens TF-060) are counted from your documents, not from a verify.
 
+### Mockup check, first run on your mockups (TechieFlow team, 2026-12-04)
+
+The framework now has a mockup check, `bash .tfcore/utils/tf-mockup-check.sh --app TrStudio`, which `*mockups` and `*amend-docs` must pass before they end (the owner's two reviews of AstroLyfe's mockups, 4 Dec 2026). It was run read-only on this project's mockups and source on 4 Dec; nothing here was changed. Wrong flags it gave were faults in the check and are fixed there. These are the ones that hold. Nothing blocks you until your next `*mockups` or `*amend-docs`, which will have to clear them: fix the mockup, or write a deliberate difference in the UI design's "Left out, and why" or "Mockup rules" table (template `app-uidesign-tmpl.md`).
+
+13 findings, by kind:
+
+| What the check found | Count | Where | What to do |
+|---|---|---|---|
+| Text on a screen that talks about the design | 2 | admin-policy.html: "Only the owner sees this page."; projects.html: a requirement number in brackets, (BRD-48) | take both out of the screens; the guide can say it |
+| A field, column or tab the present page has that the mockup lacks | 10 | account, admin-comfy, admin-provider, avatar-studio, image-studio, library, prompt-studio, video-studio, voice-studio (for example Video studio: Motion strength, Aspect ratio, Platform preset, Extend with Venice, Seconds to add, Name) | draw them, or list each in "Left out, and why"; `--list-source` prints what each page has |
+| A present page with no screen in the UI design | 1 | / (src/TrStudioUI/Pages/Home.razor) | give it a screen entry, or list it in "Left out, and why" |

@@ -1,0 +1,4 @@
+# tests/lanes.txt — suites that must not run at the same time, one lane per line (tests/run-all.sh).
+# The requirements suite runs these suites itself, and they share fixture folders (tests/.artifacts/verify-fixture,
+# the doc-check and bugs fixtures): side by side on 7 Dec 2026 the verify suite lost its fixture mid-build.
+requirements bugs doc-check verify mirror

@@ -918,6 +918,8 @@ def check_doc_rule(rule, c, rep):
         sys.path.insert(0, SELF_DIR)
         import tf_feedback
         es = tf_feedback.entries(path)
+        for k, v in tf_feedback.duplicates(path).items():   # AstroLyfe TF-063
+            rep.fail(rel, f"{k} heads {v} entries; give each later one the next free number")
         n = {s: [e["id"] for e in es if e["state"] == s] for s in ("open", "fixed", "closed")}
         truth = (f"{len(es)} entries: {len(n['open'])} open, {len(n['fixed'])} fixed upstream and not yet "
                  f"re-checked, {len(n['closed'])} closed")
@@ -1201,7 +1203,24 @@ def cross_checks(ctxs: dict, rep: Report, root: str):
                 if f.lower().endswith(".html") and f not in linked:
                     rep.warn(uis[0]["rel"], f"mockup {f} is not linked from any screen")
             check_mockups(root, rep)
+            mockup_quality(root, rep)
     cross_phase_checks(ctxs, rep, root, phases)
+
+
+def mockup_quality(root: str, rep: Report):
+    """the mockup quality check (tf-mockup-check.py: header, toolbar, counts, buttons, present pages, the owner's
+    findings, screen text), each finding one line here; its ASK lines are questions, so WARN (owner, 4 Dec 2026)"""
+    import subprocess
+    try:
+        out = subprocess.run([sys.executable, os.path.join(SELF_DIR, "tf-mockup-check.py"), "--root", root, "--quiet"],
+                             capture_output=True, text=True, timeout=300).stdout
+    except Exception:
+        return
+    for l in out.splitlines():
+        m = re.match(r"^(FAIL|ASK)\s+(\S+) (.+?): (.*)$", l)
+        if m:
+            where = m.group(3) if m.group(3).startswith("docs") or " screens (" in m.group(3) else f"docs/mockups/{m.group(3)}"
+            (rep.fail if m.group(1) == "FAIL" else rep.warn)(where, f"[mockup {m.group(2)}] {m.group(4)}")
 
 
 def cross_phase_checks(ctxs, rep, root, phases):

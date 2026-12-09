@@ -126,7 +126,7 @@ ch_053() {
   cat > "$d/docs/mockups/all.html" <<HTML
 <!doctype html><html><head><meta charset="utf-8">$css</head><body><div data-testid="window"><h1 data-testid="title">Across</h1>
 <div class="card"><p>$I Measurements across projects</p><table><tbody><tr data-tf-sample><td><a href="#">$I TfLens</a></td><td>24</td></tr>
-<tr data-tf-sample><td><a href="#">$I AstroLyfe</a></td><td>17</td></tr></tbody></table></div>
+<tr data-tf-sample><td><a href="#">$I Orchardly</a></td><td>17</td></tr></tbody></table></div>
 <div class="card"><p>Keys</p><div data-testid="key-row-1" data-tf-sample>$I My key</div><div data-testid="key-row-2" data-tf-sample>$I Other key</div></div></div></body></html>
 HTML
   cat > "$d/site/all/index.html" <<HTML
@@ -207,7 +207,7 @@ cc("b", "C:\\1MyCode\\Sevak", [("2026-11-13T06:00:01.000Z", 300, O, "m1"),   # r
 cc("c", "/mnt/c/1MyCode/Chatur", [("2026-11-27T05:00:00.000Z", 5, S, "m7"), ("2026-11-28T12:00:00.000Z", 100000, S, "m8")])
 db = os.path.join(d, "records", "opencode.db"); c = sqlite3.connect(db)
 c.execute("create table session (id text, directory text)"); c.execute("create table message (id text, session_id text, time_created int, data text)")
-c.execute("insert into session values ('s1', '/home/x/Lekhak')")
+c.execute("insert into session values ('s1', '/home/x/Scribo')")
 c.execute("insert into message values ('o1', 's1', 0, ?)", (json.dumps({"role": "assistant", "modelID": "gpt-5.6-sol", "providerID": "openai",
           "tokens": {"output": 9999}, "time": {"created": 1795848000000}}),))   # 2026-11-28T06:40:00Z
 c.commit(); c.close()

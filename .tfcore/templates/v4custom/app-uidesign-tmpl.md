@@ -4,6 +4,8 @@ file: docs/{App}-UIDesign.md
 header: App, Kind, Size, UI library, Theme
 section: Design system | required | max 300
 section: Screens | required
+section: Left out, and why | optional
+section: Mockup rules | optional
 section: Click-through flow | optional-small
 section: Branding guide | optional
 entries: Screens | Screen:
@@ -25,7 +27,12 @@ rule: mockup-links
      that phase's row in docs/{App}-Phases.md. Phase 1 is this template and keeps what every phase shares
      (library, theme, design system, the one click-through flow, branding); phase n is
      docs/{App}-Pn-UIDesign.md from app-phase-uidesign-tmpl.md, screens only, linking back here.
-     The mockup folder stays one click-through set across every phase. -->
+     The mockup folder stays one click-through set across every phase.
+     tf-mockup-check.sh reads two optional tables. "Left out, and why": | Screen | Left out | Why |, a tab,
+     column or field a present page has that the redesign drops (a part moved to another screen is written
+     "moved from <Screen>" in that screen's entry instead). "Mockup rules": | Rule | Screen | Target | Value | Why |,
+     rule toolbar (Value "none" or "only: A, B"), rows (Target a table's data-testid, Value 12 or 9-12),
+     calculated (Target the data-testid of a region Refresh may sit on); Screen is "every screen" or a mockup. -->
 
 # {App} — UI Design
 
@@ -62,6 +69,18 @@ rule: mockup-links
 **Dialogs opened here:** {Dialog name: fields …; or "none"}
 
 **States:** empty: {…} · loading: {…} · error: {…}
+
+## Left out, and why
+
+| Screen | Left out | Why |
+|---|---|---|
+| {Screen} | {a tab, column or field of the present page} | {the reason, with the owner's word or the BRD item} |
+
+## Mockup rules
+
+| Rule | Screen | Target | Value | Why |
+|---|---|---|---|---|
+| rows | {Screen} | {table data-testid} | {12} | {every house} |
 
 ## Click-through flow
 

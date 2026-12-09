@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Chatur TF-035 and Lekhak TF-045 fixture: four tab screens inside one window frame. The frame's three
+# Chatur TF-035 and project L TF-045 fixture: four tab screens inside one window frame. The frame's three
 # controls are drawn at once, as a desktop-style window draws its menu bar. The tab's five controls come
 # later: after 3.2 s on `board` (fetched by a timer, as a live connection brings data, so the network is
 # idle in between), never on `never`, which shows "Loading board…" for good, and never on `broken`, which

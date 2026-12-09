@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orchardly — Home</title>
+<link rel="stylesheet" href="orchardly.css">
+<script src="orchardly.js"></script>
+</head>
+<body>
+<div class="win" data-testid="window">
+<div class="menubar" data-testid="menubar">
+<a class="brand" href="home-advisor.html" data-testid="nav-brand" title="Home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-9 5-14 14-14 0 9-5 14-14 14Z"/></svg>ORCHARDLY</a>
+<div class="menu" data-testid="menu-trees"><button type="button" onclick="menu(this,event)">Trees</button>
+<div class="drop" data-testid="menu-trees-items" data-tf-state="popup-open">
+<a href="tree-list.html" data-testid="mi-tree-list">Tree list</a>
+<a href="new-tree.html" data-testid="mi-new-tree">New tree</a>
+<a href="varieties.html" data-testid="mi-varieties">Varieties</a>
+</div></div>
+<div class="menu" data-testid="menu-field"><button type="button" onclick="menu(this,event)">Field</button>
+<div class="drop" data-testid="menu-field-items" data-tf-state="popup-open">
+<a href="field-desk.html" data-testid="mi-field-desk">Field desk</a>
+<a href="visit-history.html" data-testid="mi-visit-history">Visit history</a>
+<a href="treatments.html" data-testid="mi-treatments">Treatments</a>
+</div></div>
+<div class="menu" data-testid="menu-help"><button type="button" onclick="menu(this,event)">Help</button>
+<div class="drop" data-testid="menu-help-items" data-tf-state="popup-open">
+<button type="button" data-testid="mi-usage-guide" onclick="say('Opens the usage guide (docs/Orchardly-UsageGuide.html).')">Usage guide</button>
+<button type="button" data-testid="mi-about" onclick="say('Orchardly keeps an orchard's trees, care rules and trials.')">About Orchardly</button>
+<hr>
+<a href="index.html" data-testid="mi-mockup-index">Every screen (mockups only)</a>
+</div></div>
+<div class="whoami"><button type="button" class="theme" onclick="toggleTheme()" data-testid="theme-toggle" title="Light or dark"><span class="lt">Light</span><span class="dk">Dark</span><span class="knob"></span></button><div class="menu usermenu" data-testid="user-menu"><button type="button" class="who" onclick="menu(this,event)" data-testid="signed-in" aria-haspopup="menu"><span class="av">TB</span><span class="nm" data-testid="signed-in-name">Tomas Brennick</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="drop" data-testid="user-menu-items" data-tf-state="popup-open"><div class="grouplbl" data-testid="signed-in-role">Advisor</div><a href="user-profile.html" data-testid="mi-user-profile">User profile</a><a href="change-password.html" data-testid="mi-change-password">Change password</a><hr><a href="sign-in.html" data-testid="mi-sign-out">Sign out</a></div></div></div>
+</div>
+<div class="toolbar" data-testid="toolbar" role="toolbar" aria-label="Menu shortcuts">
+<a class="tb" href="home-advisor.html" data-testid="tb-home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/></svg>Home</a>
+<span class="tbsep"></span>
+<a class="tb" href="new-tree.html" data-testid="tb-new-tree"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New tree</a>
+<a class="tb" href="tree-list.html" data-testid="tb-tree-list"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/></svg>Tree list</a>
+<a class="tb" href="field-desk.html" data-testid="tb-field-desk"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM8 7V4h8v3"/></svg>Field desk</a>
+</div>
+<main class="page" data-testid="page-home-advisor">
+<div class="ph" data-testid="page-header"><h1 class="title">Home</h1><div class="pacts" data-testid="page-actions"></div></div>
+<div class="alert info" data-testid="role-note">You are signed in as an advisor: you visit orchards and write field notes. Rules, trials and settings are the owner's.</div>
+<div class="card" data-testid="home-trees"><div class="ch">Tree list <a class="btn sm" href="tree-list.html" data-testid="btn-open-tree-list">Open the tree list</a></div><div class="gridwrap" title="Double-click a row to edit it." data-testid="home-trees-grid"><table class="grid" data-testid="home-trees-table"><thead><tr><th>Tree</th><th>Variety</th><th>Site</th><th>Planted</th><th>Last visit</th></tr></thead><tbody><tr data-tf-sample><td>C-14</td><td>Ember Pippin</td><td>Hollow Farm</td><td>14 Mar 2019</td><td>02 Dec 2026</td></tr><tr data-tf-sample><td>C-15</td><td>Russet Gold</td><td>Hollow Farm</td><td>14 Mar 2019</td><td>02 Dec 2026</td></tr><tr data-tf-sample><td>A-03</td><td>Halloway Red</td><td>Larkrise</td><td>02 Apr 2017</td><td>28 Nov 2026</td></tr><tr data-tf-sample><td>B-21</td><td>Quenby Sweet</td><td>Larkrise</td><td>11 Mar 2021</td><td>27 Nov 2026</td></tr></tbody></table></div></div>
+<div class="card" data-testid="weather-card"><div class="ch"><span>Weather now</span><button type="button" class="btn sm" data-testid="btn-weather-now" onclick="say('Reads the weather at the site now.')">Now</button></div><div class="gridwrap" data-testid="weather-now-grid"><table class="grid" data-testid="weather-now-table"><thead><tr><th>Reading</th><th>Value</th></tr></thead><tbody><tr data-tf-sample><td>Air</td><td>6 °C</td></tr><tr data-tf-sample><td>Soil</td><td>4 °C</td></tr></tbody></table></div></div>
+</main>
+</div>
+</body>
+</html>

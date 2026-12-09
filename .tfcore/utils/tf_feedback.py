@@ -83,7 +83,8 @@ def entries(path):
     """-> [{id, title, state, since, blocks, start, end}] in file order."""
     text = open(path, encoding="utf-8", errors="replace").read()
     heads = list(ENTRY_HEAD.finditer(text))
-    out = {}
+    replies_at = replies_start(text)
+    out, seen = {}, {}
     for i, m in enumerate(heads):
         end = heads[i + 1].start() if i + 1 < len(heads) else len(text)
         nxt = re.search(r"(?m)^#{1,%d}\s" % len(m.group(1)), text[m.end():end])
@@ -95,18 +96,36 @@ def entries(path):
         state = ("closed" if CLOSED.search(head) or CLOSED.search(title) or MERGED.search(m.group(3))
                  else "fixed" if FIXED_IN_BODY.search(head) or FIXED_IN_BODY.search(title) else "open")
         b = BLOCKS.search(body)
-        out.setdefault(m.group(2), {"id": m.group(2), "title": m.group(3).strip(" `"), "state": state,
+        # AstroLyfe TF-063: a second entry under an id already used is its own entry, counted and named, never
+        # dropped; a heading under the replies (AppManager's "### TF-001 — fixed …") is a reply, not an entry
+        key = m.group(2)
+        if m.start() < replies_at and key in out:
+            seen[key] = seen.get(key, 1) + 1
+            key = f"{key}#{seen[key]}"
+        out.setdefault(key, {"id": m.group(2), "dup": key != m.group(2), "title": m.group(3).strip(" `"), "state": state,
                                     "since": "", "blocks": b.group(1).lower() if b else "",
                                     "says_open": bool(STATUS_OPEN.search(body)),
                                     "start": m.start(), "end": m.end() + len(body)})
     # the upstream team's replies, in the shapes they have actually been written in
-    for rid, date in replied_fixed(text, list(out)):
-        e = out.get(rid)
-        if e and e["state"] == "open":
-            e["state"] = "fixed"
-        if e and not e["since"] and date:
-            e["since"] = date
+    for rid, date in replied_fixed(text, [k for k in out if "#" not in k]):
+        for e in [v for v in out.values() if v["id"] == rid]:
+            if e["state"] == "open":
+                e["state"] = "fixed"
+            if not e["since"] and date:
+                e["since"] = date
     return list(out.values())
+
+
+def replies_start(text):
+    """Where the upstream team's replies begin: the first level-2 reply heading, or the end of the file."""
+    m = re.search(r"(?mi)^##[ \t]+[^\n]*\b(?:resolution status|repl(?:y|ies) from)\b", text)
+    return m.start() if m else len(text)
+
+
+def duplicates(path):
+    """Ids that head more than one entry (AstroLyfe TF-063), each with how many times."""
+    es = entries(path)
+    return {e["id"]: 1 + sum(1 for x in es if x["id"] == e["id"] and x["dup"]) for e in es if e["dup"]}
 
 
 def reply_blocks(text):
@@ -231,6 +250,9 @@ def summary_line(path, app):
         ids = ", ".join(n["fixed"][:3]) + (" …" if len(n["fixed"]) > 3 else "")
         parts.append(f"{len(n['fixed'])} fixed upstream, not yet re-checked ({ids})")
     parts.append(f"{len(n['closed'])} closed")
+    dup = duplicates(path)
+    if dup:
+        parts.append("duplicate id: " + ", ".join(f"{k} ×{v}" for k, v in dup.items()))
     return f"- {upstream_of(path, app)}: " + " · ".join(parts) + f" — {rel}"
 
 
@@ -272,6 +294,7 @@ def main(argv):
         print(f"tf-feedback: no entry {rest[1]} in any docs/{app}-*-Feedback.md")
         return 2
     waiting = rest[:1] == ["--waiting"]
+    bad_ids = False
     for f in fs:
         es = entries(f)
         if waiting:
@@ -283,11 +306,15 @@ def main(argv):
         print(summary_line(f, app))
         for e in es:
             print(f"  {e['id']:<12} {e['state']:<7} {e['since'] or '':<10} {e['title'][:80]}")
+        for k, v in duplicates(f).items():
+            print(f"  WARN duplicate id: {k} heads {v} entries in {os.path.basename(f)}; give each later one the next "
+                  f"free number, so a reply and a close reach the right entry")
+            bad_ids = True
         stale = stale_status(f)
         if stale:
             print(f"  note: {', '.join(stale)} — answered above, but the entry's own Status line still says "
                   f"open; change that line to what the reply says ({os.path.basename(f)})")
-    return 0
+    return 1 if bad_ids else 0
 
 
 if __name__ == "__main__":

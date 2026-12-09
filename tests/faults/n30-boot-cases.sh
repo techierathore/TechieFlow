@@ -88,8 +88,8 @@ except Exception: s = {}
 print(eval(sys.argv[2]))' "$1" "$2" 2>&1
 }
 
-# --- AstroLyfe TF-067 (rule d): builds wrote into the folder the owner's own copy of the app runs from -------------------
-# Sevak's and AstroLyfe's runs built into the repository's bin/ and obj/ while the owner's app held them: tf-build.sh
+# --- project A TF-067 (rule d): builds wrote into the folder the owner's own copy of the app runs from -------------------
+# Sevak's and project A's runs built into the repository's bin/ and obj/ while the owner's app held them: tf-build.sh
 # built in place, so `tf-verify-tests.sh` (its unit step) and `tf-doc-tests.sh` did too. Now every build, test and
 # publish passes --artifacts-path <root>/tests/.artifacts/build (the Windows form on cmd.exe), and an SDK too old for it
 # is NOT-RUN, never a build in place. Controls: the build still PASSes; doc-tests' buildCopy still builds in the copy.
@@ -145,8 +145,8 @@ bd_067() {
     || bad bd_067f "dotnet ran: $line"
 }
 
-# --- AstroLyfe TF-067 (rule d): the Windows head ran `dotnet run` in the repository, and a published build had no way in --
-# `start --head windows` ran `dotnet run --project <repo project>`, building into the project's bin/ and obj/; AstroLyfe
+# --- project A TF-067 (rule d): the Windows head ran `dotnet run` in the repository, and a published build had no way in --
+# `start --head windows` ran `dotnet run --project <repo project>`, building into the project's bin/ and obj/; project A
 # had to publish elsewhere, start the exe by hand and write boot.json in the cdp shape. Now the head is built with
 # --artifacts-path, `--published <exe|folder>` (or Verify:Published) starts that build instead, and `adopt --cdp <url>`
 # records a hand-started desktop head as mode=cdp, which `stop` leaves running. Control: with no settings the boot is
@@ -246,6 +246,8 @@ SH
   printf '#!/usr/bin/env bash\necho com.fx.app\n' > "$d/bin/plutil"
   printf '#!/usr/bin/env bash\necho "This device does not require user authentication to enable Automation Mode."\n' > "$d/bin/automationmodetool"
   printf '#!/usr/bin/env bash\necho 15.0\n' > "$d/bin/sw_vers"   # a real Mac's sw_vers would make a missing scene manifest fatal
+  # The real appium sits beside node on PATH and lists no driver under the fixture's HOME (a Mac with Appium, 4 Dec)
+  printf '#!/usr/bin/env bash\n[[ "$*" == *"driver list"* ]] && echo '"'"'{"mac2":{"version":"99.0.0"}}'"'"'\nexit 0\n' > "$d/bin/appium"
   tf_sed_inplace "s#__D__#$d#g" "$d/bin/open"; tf_sed_inplace "s#__D__#$d#g" "$d/bin/pgrep"; chmod +x "$d/bin/"*
   cat > "$d/fake-appium.mjs" <<'JS'
 import { createServer } from 'node:http';
@@ -301,8 +303,8 @@ la_013m() {
   ( cd "$d" && HOME="$d/home" PATH="$d/bin:/usr/bin:/bin" bash "$UTILS/tf-verify-boot.sh" stop --port "$(cat "$d/appium.port")" ) >/dev/null 2>&1
   alive=0; kill -0 "$(cat "$d/app.pid")" 2>/dev/null && alive=1; _n30_mdone "$d"
   grep -q '^BOOTED head=maccatalyst mode=appium attach=yes' <<<"$out" && [[ ! -e "$d/open.log" && "$rec" == "('appium', True, True, 0)" && $alive -eq 1 ]] \
-    && [[ "$caps" == *'"appium:bundleId":"com.fx.app"'* && "$caps" == *'"appium:noReset":true'* && "$caps" != *appPath* ]] \
-    && ok la_013mb "Mac: with a copy running the boot attaches to it, the mac2 session picks it up by bundle id without relaunching, and stop leaves it running" \
+    && [[ "$caps" == *'"appium:bundleId":"com.fx.app"'* && "$caps" == *'"appium:noReset":true'* && "$caps" == *'"appium:appPath":"'*'/inst/Fx.app"'* ]] \
+    && ok la_013mb "Mac: with a copy running the boot attaches to it, the mac2 session picks up that .app (bundle id beside it) without relaunching, and stop leaves it running" \
     || bad la_013mb "$(grep -E '^(BOOTED|NONE)' <<<"$out" | cut -c1-160) // record $rec // alive $alive // session ${caps:0:220}"
   d="$(_n30_mac_fx la013mc)"
   printf '{"Verify": {"Launch": {"NeedsArguments": true, "Arguments": "--library test-verify"}}}\n' > "$d/tests/verify/testsettings.json"
@@ -337,11 +339,21 @@ la_013m() {
   grep -q '^BOOTED head=maccatalyst mode=appium ' <<<"$out" && [[ "$(tail -1 "$d/open.log" 2>/dev/null)" == *"--library test-verify" ]] \
     && ok la_013mg "control: another program running without those arguments stops nothing; the test copy is opened with them" \
     || bad la_013mg "$(grep -E '^(BOOTED|NONE)' <<<"$out" | cut -c1-200) // open: $(tail -1 "$d/open.log" 2>/dev/null)"
+  # owner, 9 Dec 2026: no arguments set and the owner's installed copy running: it was attached to; now refused
+  d="$(_n30_mac_fx la013mh)"
+  printf '{"Verify": {"Launch": {"NeedsArguments": true}}}\n' > "$d/tests/verify/testsettings.json"
+  printf '/Applications/Fx.app/Contents/MacOS/Fx\n' > "$d/app.running"
+  out="$(_n30_mboot "$d")"; _n30_mdone "$d"
+  grep -q '^NONE head=maccatalyst kind=launch-args .*the copy running is /Applications/Fx.app, not a build inside this project' <<<"$out" \
+    && [[ ! -e "$d/open.log" && ! -s "$d/sessions.log" && ! -e "$d/dotnet.log" ]] \
+    && ok la_013mh "Mac: no launch arguments set and the owner's installed copy running: refused, not attached, nothing built or opened" \
+    || bad la_013mh "$(grep -E '^(BOOTED|NONE)' <<<"$out" | cut -c1-220) // sessions: $(grep -c . "$d/sessions.log" 2>/dev/null)"
 }
 
 # --- TrStudio TF-014 (rule e) in tf-appium.mjs: a screen check's mac2 session closed the running test copy --------------
 # openSession() named the app by its .app path with no noReset, and mac2 then restarts an app that is running, with no
-# arguments: the owner's own library. Now a running copy is picked up by bundle id with noReset (never relaunched), an
+# arguments: the owner's own library. Now a running copy is picked up with noReset (never relaunched; by its .app since
+# TF-073 of 5 Dec 2026, as by bundle id alone macOS may name another copy), an
 # app not running is launched with the project's arguments, and one that needs them is never launched without.
 # Controls: the --env path (Sevak TF-013) and the owner-screen switch still hold.
 la_013s() {
@@ -372,8 +384,8 @@ JS
   }
   local A='{"bundleId":"com.fx.app","appPath":"/Apps/Fx.app"}'
   touch "$d/running"; out="$(_s '' "$A")"; rm -f "$d/running"
-  [[ "$out" == *'"appium:bundleId":"com.fx.app"'* && "$out" == *'"appium:noReset":true'* && "$out" == *'"appium:skipAppKill":true'* && "$out" != *appPath* ]] \
-    && ok la_013sa "a running copy is picked up by bundle id with noReset and skipAppKill, never relaunched from its .app" \
+  [[ "$out" == *'"appium:appPath":"/Apps/Fx.app"'* && "$out" == *'"appium:bundleId":"com.fx.app"'* && "$out" == *'"appium:noReset":true'* && "$out" == *'"appium:skipAppKill":true'* ]] \
+    && ok la_013sa "a running copy is picked up by its .app with its bundle id beside it, noReset and skipAppKill: mac2 activates it, never relaunches it (TF-073)" \
     || bad la_013sa "${out:0:240}"
   out="$(_s '{"launch_args":["--library","test-verify"],"needs_args":true}' "$A")"
   [[ "$out" == *'"appium:appPath":"/Apps/Fx.app"'* && "$out" == *'"appium:arguments":["--library","test-verify"]'* ]] \
@@ -401,8 +413,8 @@ JS
     && ok la_013sg "a copy running without the project's launch arguments is the owner's own: no session is asked for, and it is named" \
     || bad la_013sg "${out:0:300}"
   printf '  502 /Apps/Fx.app/Contents/MacOS/Fx --library test-verify\n' > "$d/ps.out"; out="$(_s "$L" "$A")"; rm -f "$d/running" "$d/ps.out"
-  [[ "$out" == *'"appium:bundleId":"com.fx.app"'* && "$out" == *'"appium:noReset":true'* && "$out" != *appPath* ]] \
-    && ok la_013sh "control: the test copy, running with the arguments, is picked up by bundle id" || bad la_013sh "${out:0:300}"
+  [[ "$out" == *'"appium:appPath":"/Apps/Fx.app"'* && "$out" == *'"appium:noReset":true'* ]] \
+    && ok la_013sh "control: the test copy, running with the arguments, is picked up by its .app" || bad la_013sh "${out:0:300}"
 }
 
 N30_CASES+=(bd_067 bd_067w la_013 la_013m la_013s)

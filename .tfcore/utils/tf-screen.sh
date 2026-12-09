@@ -11,15 +11,18 @@
 # desktop driver and a screenshot of the screen; tf-verify-boot.sh will not start a desktop head and tf-appium.mjs
 # opens no session, so the checks that need them are skipped and listed ("skipped: the owner is using this
 # screen"), never passed. The file is .tfcore/.session/owner-screen.json; it stays until `off`.
+# `off` wins over TF_OWNER_SCREEN=1 (owner, 5 Dec 2026): it writes owner-screen.off, which every reader takes as off
+# whatever the variable says, so a session started with the variable can be freed without a restart. `on` removes it.
 set -u
 ROOT="${TF_PROJECT_DIR:-${CLAUDE_PROJECT_DIR:-$PWD}}"
-F="$ROOT/.tfcore/.session/owner-screen.json"
+F="$ROOT/.tfcore/.session/owner-screen.json"; OFF="$ROOT/.tfcore/.session/owner-screen.off"
 case "${1:-status}" in
-  on)  mkdir -p "$(dirname "$F")"; printf '{"on":true,"since":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$F"
+  on)  mkdir -p "$(dirname "$F")"; rm -f "$OFF"; printf '{"on":true,"since":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$F"
        echo "owner's screen: ON — no browser window, app window, desktop driver or screenshot of the screen until: bash .tfcore/utils/tf-screen.sh off" ;;
-  off) rm -f "$F"; echo "owner's screen: OFF" ;;
+  off) rm -f "$F"; mkdir -p "$(dirname "$OFF")"; printf '{"off":true,"since":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OFF"
+       echo "owner's screen: OFF${TF_OWNER_SCREEN:+ (TF_OWNER_SCREEN=$TF_OWNER_SCREEN is overruled until: bash .tfcore/utils/tf-screen.sh on)}" ;;
   status)
-    if [[ "${TF_OWNER_SCREEN:-0}" == "1" || -f "$F" ]]; then echo "ON"; exit 0; fi
+    if [[ ! -f "$OFF" ]] && [[ "${TF_OWNER_SCREEN:-0}" == "1" || -f "$F" ]]; then echo "ON"; exit 0; fi
     echo "OFF"; exit 1 ;;
   *) echo "usage: tf-screen.sh on|off|status" >&2; exit 2 ;;
 esac

@@ -10,6 +10,151 @@
 
 ## Not yet tagged (since v1.3.2)
 
+- **2026-12-09 — Project A's seven entries fixed; a framework check never holds a phase; `*owner-findings`; the release check grades every screen on every head (owner).**
+  (1) **TF-084** a tab screen with no mockup of its own is noted "mockup not compared", never MOCKUP-FAIL (`tab_of` in
+  `tf-verify-verdict.py`). **TF-085** an icon counts the same inside a picker's button or beside its combobox (`adornment`).
+  **TF-087** a child with its own test id is also placed at its position and paired there when the boxes sit together; a
+  box paired apart is re-paired with the sibling beside it; two badges are compared by border only when one is dashed
+  (`tf-parity-pair.mjs`, new). **TF-088** the Mac screen check opens a tab's parent by the clicks the code, `--nav` or
+  `Verify:Nav:<screen>` gives and clicks the tab (Tab elements, type 80, and PopUpButtons, type 14, are now found); an
+  unreached screen keeps a window shot. **TF-089** the Mac zoom level is the text runs' growth (by width while a run stays
+  on one line). **TF-090** the Mac mockup comparison leaves out svg text, matches a button by any of its names, counts a
+  pop-up button, and grades the screen on view when several are given. Cases `as_084a`, `as_085a/b`, `mac_088a`-`c`,
+  `zoom_089a`, `mac_090a`-`c`; each fails on 8 Dec's framework except the TF-087 half of `as_085a`, proven on project A's copy.
+  (2) **The launch gap**: a Mac start with no `--profile Verify` is refused when the owner's installed copy is running too,
+  not only when none runs (`mac_ours` in `tf-boot-launch.sh`; `la_013mh`).
+  (3) **Disputed framework checks** (owner): a row that passes every check of the app's own and fails only a framework
+  check an open entry names and is about is graded "Verified, framework check disputed (TF-n)", counted done, listed in the
+  ledger's `disputed` map and re-graded when the entry closes. An entry the verdict filed for a shared cause does not
+  dispute (`tf_dispute.py`, new; `dispute_11a`-`d`).
+  (4) **The Mac head grades Sign in and Home**: with `--sign-out` (`Verify:SignOut`) a window that opened signed in is signed
+  out first and the sign-in form is graded as drawn; the screen the app opens on is on view when its control changes
+  nothing; clicks given come before a code link the window does not draw (`mac_open_11a`-`d`). Each screen is reached at
+  the first width (a 390 pt pass had hidden Chart view's tabs), and an unreached shot is of the app's own window. A Mac
+  comparison that did not have a screen on view is as one not given, never "not driven" (`macnot_11a`/`b`). `grade()`
+  moved to `tf-native-grade.mjs` for the size limit.
+  (5) **TF-086** `*owner-findings {App} {findings}` (flow-master): sorts the findings, runs amend-docs, build-phase and
+  triage-and-fix in order, verifies what they did not, one gate, one closing message. Four wirings; WORKFLOW.html rebuilt.
+  (6) **The release check missed 38 rows on 8 Dec** because it graded no mockup for Home (its filter left out a screen that
+  is a variant of itself), no tab screen against a mockup and no Mac head, and sorted a row the checker failed on both
+  frameworks as the app's. Now it grades the Mac head on a Mac (`mac_boot`, `mac_prepare`, `mac_nav`, `mac_sign_out`,
+  `mac_parity`), sorts rows by head, lists disputed rows apart (never a pass), and a listed screen a check left ungraded
+  stops the release; `update-framework.sh` refuses such a stamp (`realapp_11a`-`c`). A row only the new checker fails whose
+  finding was measured and is the app's goes in `<App>-accepted.json` beside the app's settings, with the measurement: listed,
+  stamped, and not a stop (`realapp_11d`).
+  Fixtures that copy the mockup check now copy `tf-parity-pair.mjs` too. Misses MISS-TechieFlow-20261208-05 to -18 (-18, a fault case racing under load, is open).
+  **Measured:** project A, phases 1 and 2, web (its test host) and Mac (its own app, `--profile Verify`), 280 row gradings: rows held by a framework check, old to new: web phase 1 29 to 0, phase 2 12 to 12 (other rows: the Review screen's stat tiles, measured as drawn without the mockup's border and fill, accepted as the app's); Mac phase 1 38 to 0, phase 2 12 to 0. None stopped, none held by a disputed check, none ungraded; 75 pass only on the new; 9 fail on both (open UAT defects, rows with no test). New half 46 min 31 s; old half 8-9 Dec. Every suite passes in UTC and Asia/Kolkata (faults and regression with Playwright); `maccatalyst` 49 of 49 in both zones. The Linux job is unproved until the pipeline runs it.
+
+- **2026-12-08 — TrStudio's comparison is clean; TF-082 fixed; the sweep keeps a project copy; project A clean (owner).**
+  (1) **The 13 stopped rows were one checker rule** (`tf-mockup-parity.mjs`, 7 Dec's `rows_09`): it took the icons of every
+  unnamed sample box, so a card's own sample picture left the mockup's side. It now takes only an unnamed sample box that
+  stands beside a named one of the same kind. Case `rows_09c` (fails on 7 Dec). `wrap_09` was rebuilt on two screens: its
+  control had never passed, the lost and added icons cancelling out (`wrap_09b`, last night's).
+  (2) **The sweep took half of the real-app copy** (session start, 8 Dec): rsync keeps the app's old dates. A folder holding
+  `.tfcore/` is now swept whole or not at all (`tf_sweep.py`). Case `sweep_10`.
+  (3) **Project A TF-082:** a UIDesign screen that is a tab of another ("the X tab of A", or `tab "X" of /route`) is listed with
+  its parent's route and the tab; the screen check clicks the tab first (`openTab` in `tf-login.mjs`), UNREACHABLE when the
+  parent draws no such tab, NOT-MEASURED when no UIDesign names the parent. Cases `as_082a` to `as_082d` (fail on 7 Dec).
+  Misses MISS-TechieFlow-20261208-01 to -03.
+  **Measured, Mac mini:** TrStudio, four phases, 297 rows: 237 pass on both frameworks, 60 grade the same on both, none
+  stopped; old half 55 min 43 s (7 Dec night), new half 59 min 32 s (8 Dec). Suites: every one passes in UTC and Asia/Kolkata
+  except `maccatalyst` while the Mac's screen was locked (24 checks, both zones: no test app could show a window); faults and regression were also run with Playwright (`TF_PLAYWRIGHT_DIR`).
+  Project A, phases 1 and 2 (8 Dec, after its test database's machine changed address: `copy_replace` in the app's settings
+  changes it in the copy only): 138 rows, 5 pass on the old framework and 17 on the new, none stopped, 119 fail on both,
+  70 min 24 s. Against the app, phase 2: TF-083's Title-icon finding 4 on the old, 0 on the new; TF-081's menu-label findings
+  93 on the old, 0 on the new; TF-082's Rules on a chart UNREACHABLE on the old, OK on the new. `maccatalyst` with the
+  screen unlocked: passes in UTC; in Asia/Kolkata 2 checks failed once (a click judged as changing nothing) and passed on
+  the rerun, logged as an open miss.
+  **Not done:** TF-082 has no Mac head tab click and a tab screen has no mockup line of its own; the Mac click timing miss is
+  not fixed (not reproduced). The Linux job is unproved until the pipeline runs it.
+
+- **2026-12-07 (night) — The real-app check is a comparison, on two apps; one same finding on three screens is not measured; nine entries fixed (owner).**
+  (1) **A comparison.** `scripts/tf-real-app-check.sh <App>` now runs the whole verify twice on one copy of the app: with the
+  framework the app has today, then with this one (`update-framework.sh` into the copy). `scripts/tf-real-app.py compare --old … --new …`
+  sorts the rows. A row that passes on the old and fails on the new stops the release (exit 1, and `update-framework.sh` refuses
+  the version, naming the rows). A row that fails on both is the app's or the copy's: listed "For the app", it stops nothing. A row
+  the old run did not measure and the new one fails is listed "Not sorted". `--only-new` runs the new half again after a fix and
+  compares with the old half kept. The stamp `scripts/real-app/last-check.json` holds one record per app. Cases `real_app_08a` to `08f`.
+  (2) **Two apps.** The second is a private project ("project A"), on a copy and through its test web host, phase 1; its settings
+  live in `scripts/real-app/private/`, which is git-ignored, and the stamp holds its label, counts and nothing else.
+  (3) **The shared-cause rule covers reached screens** (`tf_cause.py`, owner's decision): one same failing finding of the screen,
+  asset or mockup check on three or more screens of a run leaves those rows NOT-MEASURED with their status kept, and is written
+  once into the project's framework feedback file for the app's agent to judge as the app's fault or the checker's. Cases `cause_08f`, `cause_08g`.
+  (4) **Entries fixed, a case each:** project A TF-076 (a control in a tab panel drawn closed), TF-077 (one route drawn once per
+  role: listed per role, the screen check signs in as that role's test user, otherwise NOT-MEASURED), TF-078 (a one-character
+  menu item), TF-079 (a later-phase control in a group the app already draws), TF-080 (a border the colour of its own fill; a
+  route with a value reached through the list), TF-081 (a later-phase tag and a differing count in a menu label); TrBlazeUI TF-007
+  (the sweep and the run environment keep the temporary folder), TF-008 (`npm install` of a package named playwright, and a
+  searched text read as a file), TF-009 (a release number above the last release tag fails the gate's document check on a
+  library: `tf-release-number.py`, rule in `fix-issues.md` step 5a); and the guard's refusal of a framework script run from a
+  project copy under `tests/.artifacts/`. Cases in `tests/faults/d09a-cases.sh`, `d09b-cases.sh`, `d09c-cases.sh`.
+  (5) **Found by the second app and fixed in the mockup check, a case each:** a pick box the mockup draws open read as a box with
+  no border (`border_09`); a sort arrow drawn with CSS not seen as the icon the app draws (`arrow_09`); a long sample list keeping
+  the icons of its last rows (`rows_09`); an unnamed wrapper charged with the icons of a named box inside it (`wrap_09`). The
+  first try at the sort arrow failed seven screens of the second app and the comparison stopped it; it was narrowed.
+  **Measured, Mac mini:** project A, phase 1: 88 rows, 3 pass on both frameworks, 82 fail on both, none stopped, 35 min 28 s. TrStudio, four phases: 297 rows, 237 pass on the old framework and 224 on the new, 13 stopped (all one mockup-check rule, fixed 8 Dec), 50 fail on both, 1 not sorted, 111 min 16 s.
+  **Not done:** TF-077 in the mockup check and on a Mac head (a role's variant is NOT-MEASURED there, not signed in); TF-076 does
+  not click each tab; the guard still does not treat a line break as the end of a command (open miss); the second app ran without
+  its unit tests and beside its own running build, on the one test database the two share.
+- **2026-12-07 (afternoon) — A real app is the checker's test; one cause is not dozens of defects; the suites run side by side (owner).**
+  (1) `scripts/tf-real-app-check.sh [<App>]` copies an app (TrStudio by default; settings in `scripts/real-app/<App>.json`) into
+  `tests/.artifacts/real-app/`, puts this framework into the copy with `update-framework.sh`, and runs the verify there phase by
+  phase: unit tests, boot of the test web host, browser tests, screen check, asset check, mockup check, verdict (never `--apply`).
+  The app's own folder is only read. `scripts/tf-real-app.py compare` names every row that was Verified and that a check now
+  fails, whose screen was not reached, or that the app's last verify passed and this run did not, and records the result against
+  the framework's fingerprint in `scripts/real-app/last-check.json`. `update-framework.sh` refuses (exit 3) to put a framework
+  into a project when no clean check of that fingerprint is on record; a preview and a throw-away project under
+  `tests/.artifacts/` are not asked, `--unchecked` is the owner's override. First run on TrStudio, all four phases: 58 min 51 s;
+  284 Verified rows, 237 passed again, 42 did not (19 failing tests, 22 mockup findings, 1 render finding), 5 not measured as
+  before. So the check on record is NOT clean and the gate refuses this version. Not settled: which of the 42 are the checker's.
+  The mockup check has not changed since before TrStudio's verify of 5 Dec, and the copy starts from fresh test data, so some are
+  the copy's data order and some are tests the app has outgrown; the check cannot yet tell these apart (it has no run of the
+  old framework on the same copy to compare with). (2) `tf_cause.py`, read by `tf-verify-verdict.py`: when 3 or more screens of
+  one run are unreachable for the same reason (the first finding with names, routes and numbers taken out), their rows are
+  NOT-MEASURED and keep Status and %, and `--apply` writes one entry naming the cause, the screens and the rows in the
+  project's framework feedback file (none when an open entry carries the same cause key). A screen unreachable for a reason of
+  its own, and a row whose test failed, are graded as before. (3) `tests/run-all.sh` starts every suite at once, keeps the
+  suites of one lane (`tests/lanes.txt`: requirements, bugs, doc-check, verify and mirror share fixtures) one after another,
+  and prints each suite's line and the time on the clock: 23 min 51 s for all sixteen in Asia/Kolkata on the owner's Mac mini,
+  where the suites' own times add up to 65 min 45 s. The pipeline still runs them one after another. Cases in
+  `tests/faults/d08-cases.sh`: `cause_08a` to `cause_08e`, `real_app_08a` to `real_app_08e`, `par_08a` to `par_08c`.
+
+- **2026-12-07 — Project A's TF-075 and TF-074; a test build keeps the app's own id (owner, 5 Dec).**
+  TF-075: `tf-menus.mjs` no longer holds against the app a mockup menu item that only moves between mockup files (a test id
+  starting `mi-mockup-`, or the item marked `data-tf-state` or `data-tf-sample`), and a screen whose route takes a value
+  (`/x/{id}`) counts as reached when its menu item lands on `/x`, unless `/x` is another listed screen. Read over the project's
+  recorded run of 6 Dec and its real mockup: the item is no longer owed and the screen is reached. TF-074, on a Mac app
+  head: `tf-verify-native.mjs` signs in with the test settings' `Verify:Login:User`, `Password` or `TestUser`; a first screen
+  with no password field and no Sign in button is a window already signed in; a screen the code's link labels do not reach
+  is reached by the toolbar, tab or menu control named for it (the name less a trailing bracket or "form", on view or inside
+  a menu on view, opened in turn; a route with a value is no longer skipped unseen); and `tf-verify-verdict.py` leaves a
+  Verified row no check could run for as it was (Status, %, Remark) instead of sending it to Needs re-verify (`tf_signin.py`
+  holds the rule). Owner's decision: `tf-profile-watch.py` leaves the installed copy's settings file and cache alone when a
+  copy with the same id is installed and never lists them for the closing check; `snapshot` keeps each settings file's
+  values and the new `settings-back`, run by the boot's stop once the app has quit, writes back every setting the run
+  changed, naming it, never its value. Cases in `tests/faults/d07-cases.sh`: `as_075a` to `as_075d`, `as_074a` to `as_074i`,
+  `owner_copy_07a` to `owner_copy_07f`. Not run on the real Mac window: every TF-074 part and the settings put-back were
+  proved on stand-ins (the fake driver, a settings file inside the test folder).
+
+- **2026-12-05 (afternoon) — A Mac session is tied to the built copy, not the bundle id; `tf-screen.sh off` wins (a project's TF-073).**
+  With a second copy of the app (same bundle id) in /Applications, mac2 resolved a session named by bundle id to that copy:
+  "Application does not have a process ID", then a 240 s timeout. `openSession` now names the built `.app` with the bundle id
+  beside it and `noReset` (mac2 5.2.2 activates it, never relaunches), and passes `appium:showServerLogs` so the runner's lines
+  stay in the Appium log. The boot's stop quits the built copy by its pid, no longer `tell application id`. The host check names
+  Accessibility only when the runner says access was refused (`tf-verify-native.mjs` uses it too). `tf-screen.sh off` writes
+  `owner-screen.off`, which the status, guard, session opener and session-start hook read before `TF_OWNER_SCREEN=1`.
+  Cases `ts_073a` to `ts_073d`; `la_013sa`, `la_013sh`, `la_013mb` expect the `.app`.
+
+- **2026-12-05 — No private project's material in the public repository; a stopped run names what stopped it; TrStudio TF-021, TF-022.**
+  `tests/mockup-check/as-reviewed/` is now Orchardly, an invented orchard app (30 screens, two invented reviews, 32 findings, two
+  present pages) that carries every fault the cases need; every case fails and passes as before. Test files that named two
+  private projects now say project A and project L, and their fixtures use invented apps; a coding-standards sample, CHANGELOG
+  and session notes lost sign-in addresses, screen names and test names taken from them. New mirror check: no file under
+  `tests/` names a private project. `tf-feedback-gate.py` acts on what stopped the run (an open entry the closing message ties
+  to a stop, whatever its Blocks mark), not on `Blocks: yes` alone (case `stopped_first_05`). The sweep takes a build's `bin/` or
+  `obj/` whole or not at all (TrStudio TF-021, MT7091; case `ts_021`). The guard no longer reads the `2` and `1` of `2>&1` as
+  arguments, which had let an install into /Applications through (TrStudio TF-022; case `ts_022`). Framework put into TrStudio.
+
 v1.3.2 is the last published tag (`90014fa`, 21 Nov 2026; v1.3.1 is `15b61bb`, v1.3.0 is `96bea45`). What follows is
 in no tag yet. **The owner names the next tag when it is published; no file names it** (owner, 1 Dec 2026, evening: a
 number written ahead of a release was wrong twice: in this heading and the release notes' file name, and in three
@@ -17,6 +162,48 @@ scripts' comments). The text to paste into the release is `docs/TechieFlow-Relea
 This file has no section for v1.3.2 itself: which of the entries below it already carried was not read from git
 here, so the section is everything since v1.3.1 that is in the repository now. Until then `BASE_URL` and `CDP_URL`
 are still set for a test run; they go in a later release.
+
+- **The projects' feedback reaches this repository by itself; 20 open entries answered (owner, 2026-12-04, night; Mac mini).**
+  New `scripts/tf-upstream-feedback.py` reads `docs/<P>-TechieFlow-Feedback.md` in every project under `~/MyCode` and
+  lists the open entries nobody answered (a Reply line under the entry there, a Resolution status row in the copy
+  here, or fixed upstream). `session-pointer.sh` prints the list at a session's start and `guard-status-html.sh` (0d)
+  holds a run's end while one is listed, in this repository only (both call the script only where it exists). In a
+  project, new `tf-feedback-gate.py` (0c) holds the end of a turn that wrote a feedback file with an open
+  `Blocks: yes` entry until the closing message's first line names its id (`_status-update-gate.md` says so).
+  Cases `upstream_04`, `blocked_first_04`. The entries, each with a case in `tests/faults/d04-cases.sh` or
+  `d04b-cases.sh`. AstroLyfe TF-072: `Verify:Db:KeptTestDatabases` (`tf-db-common.py`, `tf-db-reach.py` check 3) and
+  `tf-mockup-parity.sh --appium` through new `tf-mockup-parity-native.mjs` for a Mac head (`as_072a`, `as_072b`).
+  TF-063: duplicate ids are counted and warned (`tf_feedback.py`, doc-check). TF-064: the Owner-UAT counts part
+  (`tf-selfcheck.sh`). TF-069: `guard-verify-deps.sh` reads only what the shell runs. TF-070: `tf-verify-zoom.mjs`
+  measures the text's growth on a Mac head. TF-071: `blazor-zoom.cs.txt` uses CSS zoom and the text-size-adjust rule,
+  and `tf-maccatalyst-check.sh` requires both. TF-066, TF-067, TF-068 were fixed on 30 Nov and only answered now.
+  TrStudio TF-015 (`tf-build.sh` reruns without the shared compiler server), TF-017 (`tf-standards-scan.py` skips a
+  Python virtual environment), TF-019 (`sweep-artifacts.sh` keeps a live `verify/run-*` folder whole), TF-020
+  (`Verify:Login:Script` in `tf-login.mjs`; `tf-verify-env.sh` checks the sign-in); TF-016 and TF-018 answered, not
+  opened (an install into `/Applications` and a secret in `testsettings.Local.json` stay the owner's `!` lines; the
+  refusal says which). Chatur TF-054 (`owner-mark` in SCHEMA.md §3.2, its own line in `tf-metrics.sh`), TF-056 (an icon
+  the app adds in a sample box is not graded), TF-057 (new `tf-mockup-seed.mjs`: a screen's seed just before the mockup
+  check measures it, and listed routes with a value). Sevak TF-062 (fixed 30 Nov, answered now), TF-063 (the sweep
+  keeps `.tf-keep` folders and `artifactKeep:` paths). Not run against a real Mac app: TF-070 and TF-072 (b).
+
+- **A mockup quality check that a mockups or amend-docs run must pass before it ends (owner, 2026-12-04; Mac mini).**
+  In two reviews of AstroLyfe's mockups on one day, the owner found by eye faults a script can catch. The old step
+  checked only links, dead ends, inert buttons and anchors. New `tf-mockup-check.py` (with `tf_mockup_*.py` modules and
+  `standards/screen-words.txt`) checks these rules. (1) The page header holds only the title and buttons; a sentence
+  beside the title fails unless it is marked `data-tf-value`. (2) The toolbar has one button per menu option, is the
+  same on every screen of a role, and carries no screen's own action. (3) A count on a tab, badge, pager or strip of
+  counts equals the rows drawn. (4) A fixed set named in the UI design draws that many rows. (5) No button opens its
+  own page or a list the page already draws; Refresh only on a region marked calculated. (6) For Blazor source, every
+  tab, grid column and form field of a present page is in the mockup or in the UI design's new "Left out, and why"
+  table; other stacks are listed in `tf_mockup_source.py`. (7) The owner's findings are kept as rows of
+  `docs/<App>-Owner-Findings.md`, each with a scope and a check, and re-checked on every run. `--review` refuses a
+  review point that has no row. A finding no code can check is asked per screen. (8) No screen text talks about the
+  design or how the program works. `tf-doc-check` runs the check. The Stop hook (`tf-mockup-gate.py`, from
+  `guard-status-html.sh`) refuses to end `*mockups`, `*amend-docs` or a day-1 run on any FAIL, on a review point with
+  no row, or on an unanswered question. Templates: optional "Left out, and why" and "Mockup rules" sections.
+  New suite `tests/mockup-check/` (14 cases). The as-reviewed AstroLyfe set fails by name on every fault the owner
+  listed; its corrected twin passes. Controls cover each wrong flag found on the four other projects. Miss
+  `MISS-TechieFlow-20261204-01` (weak-check). The four other projects' results are in their feedback files.
 
 - **The pipeline's second time zone only where a clock is read (owner, 2026-12-02; Mac mini).** Validate ran all
   fourteen suites in UTC and again in Asia/Kolkata. The second zone guards one fault, a script that mixes local and
@@ -954,7 +1141,7 @@ v1.2.3 was tagged on 2026-10-30 at `2d9bc3d`. What follows was deployed to all 1
   and passes now. Misses `MISS-TechieFlow-20261101-01` to `-06`, closed in the same run.
   - **Lekhak TF-037**: on a desktop head a screen is opened by pushState, and the app draws it a moment
     later. Both checks read the page after a fixed 1.5 s, so AI Setup's anchors were "not on the page" over
-    a screenshot of AI Story Studio. The screen check (`tf-verify-screens.mjs`) and the mockup check
+    a screenshot of Note Studio. The screen check (`tf-verify-screens.mjs`) and the mockup check
     (`tf-mockup-parity.mjs`) now note the anchors on the page before the move. After it they wait (at most
     5 s) for one of the screen's own new anchors, then for the page to stop changing. Case `lk_037`.
   - **Chatur TF-019**: `tf-login.mjs` tries the given sign-in path, then `/login`, `/sign-in`, `/signin`
@@ -1091,7 +1278,7 @@ lists what the dated entries do not.
 - **Feedback sweep of 2026-10-18: six open entries fixed, one standard added.** Each has a regression case that
   fails against the shipped scripts and passes now. **Lekhak TF-035** (major): `tf-verify-screens.mjs` called an
   unticked TrBlazeUI checkbox (`<button role="checkbox" aria-checked="false">`, no text, no child) empty, so AI
-  Story Studio's rows were a false RENDER-FAIL; a checkbox, switch or radio that paints its own box is now drawn,
+  Note Studio's rows were a false RENDER-FAIL; a checkbox, switch or radio that paints its own box is now drawn,
   and `tf-mockup-parity.mjs` no longer compares those controls by border style (a native checkbox computes
   `none`). Proved on BlogAdmin's Windows head: render EMPTY → OK, 31 → 22 parity findings, none on the checkbox;
   across the other projects' last evidence nothing else changes. Case `lk_035`. **Lekhak TF-034 and TechieRag
@@ -1739,7 +1926,7 @@ The reply is in Lekhak's feedback file, copied here.
 ## 2026-09-30 — Lekhak TF-016, TF-017 and TF-018: document edits, scoped verify, test reasons
 
 - **TF-016 (major).** `*amend-docs` removed a paragraph from Lekhak's UsageGuide that a unit test
-  (`VerificationRuleDocTests`) reads, ran no test, closed green, and only CI caught it. New
+  (`RuleDocTests`) reads, ran no test, closed green, and only CI caught it. New
   `.tfcore/utils/tf-doc-tests.sh <doc>…` looks for test source files that name a changed document and,
   when one does, runs the unit tests through `tf-build.sh test`: `NONE`, `PASS`, `FAIL` (exit 1) or
   `NOT-RUN`. The status gate (new step 4) and `*amend-docs` step 11 run it on every document the
@@ -1755,7 +1942,7 @@ The reply is in Lekhak's feedback file, copied here.
 
 Regression cases `lk_016`, `lk_017` and `lk_018` fail against the scripts Lekhak had and pass now
 (`lk_017c`, a full verify still running every spec, is the control). Proved on Lekhak's own repo:
-`tf-doc-tests.sh docs/Lekhak-UsageGuide.md` found `VerificationRuleDocTests.cs` and two other readers
+`tf-doc-tests.sh docs/Lekhak-UsageGuide.md` found `RuleDocTests.cs` and two other readers
 and ran the 855-test suite (PASS, 36 s); the BRD printed `NONE`. `tf-verify-list.sh Lekhak REQ-NFR-042`
 then `tf-verify-tests.sh --base http://localhost:59689` skipped the browser run and finished in 1 m 19 s
 with REQ-NFR-042 PASS and an empty reason. Misses `MISS-TechieFlow-20260930-01` (TF-017), `-02` (TF-018) and
@@ -4000,7 +4187,7 @@ The owner asked whether the WSL Windows/MAUI bridge (which lets the verifier obs
 - **`_smoke-test-policy.md`** (+ mirror ×2) — added the Appium mobile/desktop bridge as a permanent capability; new banned-excuse ("it's Android/iOS, can't run from WSL"); new "boot the emulator + Appium yourself" paragraph (iOS/Catalyst Mac is a genuine session dependency → STATIC-ONLY).
 - **`devguide.md`** (+ mirror ×2) — §5a OBSERVE notes that MAUI native apps are driven over the verifier's Appium endpoint (same observations/screenshots; unregistered/unreachable head → STATIC-ONLY).
 - **`verifier.md` agent** (+ mirror ×2) — `whenToUse` + a new core-principle name the per-head render engines.
-- **AutomationId coding standard** — new "MAUI UI testability" subsection in the canonical coding-standards block (`day1-brownfield.md §4`, which `day1-greenfield §4` reuses; day1-brownfield mirrored ×2) + both reference samples (`docs/AppManager-Coding-Standards.md`, `docs/AstroLyfe-Coding-Standards.md`). Stable `AutomationId` = the native analogue of a stable DOM id for Playwright.
+- **AutomationId coding standard** — new "MAUI UI testability" subsection in the canonical coding-standards block (`day1-brownfield.md §4`, which `day1-greenfield §4` reuses; day1-brownfield mirrored ×2) + both reference samples (`docs/AppManager-Coding-Standards.md`, `docs/Orchardly-Coding-Standards.md`). Stable `AutomationId` = the native analogue of a stable DOM id for Playwright.
 - **`WORKFLOW.html`** — new **§0b "Device-host bootstrap"** (mirrored-networking `.wslconfig` step + Android/Mac setup + registry + verify), TOC entry, **§11** mobile/desktop runtime-observe subsection (+ driver table), §17 per-platform table row + intro tweak, new **pain-point card #10**. **`README.md`** — mirrors all of these (§0b, §8 pain card, §11 subsection+table, §17 row+intro).
 - **Design doc** `Mobile-Runtime-Bridge-Design.md` at repo root (the approved spec).
 
@@ -4070,11 +4257,11 @@ Addressed four challenges the owner hit after using the framework for a few days
 
 4. **Token utilization.** New **`.tfcore/TOKEN-GUIDE.md`** (for owner + team): where tokens go and the levers — don't load whole docs/repos (load the section the task names), checklists markdown-only, fan out to subagents, incremental updates (`*amend-docs` / `*devguide --update`), recover with `*refresh-status` instead of re-running a build, keep `devLoadAlwaysFiles` lean, watch `/cost`. Ships with every app via the `.tfcore/` rsync. The owner chose "guide + baked-in defaults": #2 (no checklist HTML), the DevGuide's per-role fan-out + `--update`, and the existing "load resources at runtime" principle are the baked-in part.
 
-**Mirrors:** ten tasks (`devguide` [new], `render-workflow-docs`, `generate-html`, `_status-update-gate`, `split-brd`, `refresh-status`, `handoff-phase`, `amend-docs`, `day1-brownfield`, `day1-greenfield`) + `flow-master` were copied byte-identically to `.claude/commands/TechieFlow/` + `.opencode/command/TechieFlow/` (verified by `diff`). `opencode.jsonc` got the `devguide` task entry + the flow-master description update. Templates (`app-devguide-tmpl`, `html-render-shell`) are **not** mirrored (loaded by relative path). `.tfcore/TOKEN-GUIDE.md` is a root-level `.tfcore/` file: scaffold rsyncs all of `.tfcore/` so new apps get it, but `update-framework.sh` only syncs named root files — so it was **added to the `update-framework.sh` top-level `.tfcore/*.md` overwrite loop** (line ~231) + its header comment, then propagated to all three existing apps. **Applied to the three existing apps (2026-06-24):** ran `update-framework.sh` on AstroLyfe (`/mnt/c/1MyCode/AstroLyfe`), AppManager, TrBlazeUI; all picked up the new shell/tasks/template/TOKEN-GUIDE (their `docs/`, `src/`, `core-config.yaml`, `opencode.jsonc` preserved). First AstroLyfe DevGuide generated via the per-role fan-out (8 area files + index, ~93 screens, all HTML-rendered with the theme toggle); the mapping surfaced real code-path issues (no-op Save, missing `[Authorize]` on Admin Document pages, route mismatches, unwired Numerology stats, a 405 GET/POST) — proving the feature's purpose.
+**Mirrors:** ten tasks (`devguide` [new], `render-workflow-docs`, `generate-html`, `_status-update-gate`, `split-brd`, `refresh-status`, `handoff-phase`, `amend-docs`, `day1-brownfield`, `day1-greenfield`) + `flow-master` were copied byte-identically to `.claude/commands/TechieFlow/` + `.opencode/command/TechieFlow/` (verified by `diff`). `opencode.jsonc` got the `devguide` task entry + the flow-master description update. Templates (`app-devguide-tmpl`, `html-render-shell`) are **not** mirrored (loaded by relative path). `.tfcore/TOKEN-GUIDE.md` is a root-level `.tfcore/` file: scaffold rsyncs all of `.tfcore/` so new apps get it, but `update-framework.sh` only syncs named root files — so it was **added to the `update-framework.sh` top-level `.tfcore/*.md` overwrite loop** (line ~231) + its header comment, then propagated to all three existing apps. **Applied to the three existing apps (2026-06-24):** ran `update-framework.sh` on AstroLyfe (`/mnt/c/1MyCode/AstroLyfe`), AppManager, TrBlazeUI; all picked up the new shell/tasks/template/TOKEN-GUIDE (their `docs/`, `src/`, `core-config.yaml`, `opencode.jsonc` preserved). First AstroLyfe DevGuide generated via the per-role fan-out (8 area files + index, ~93 screens, all HTML-rendered with the theme toggle); the mapping surfaced real code-path issues (no-op Save, missing `[Authorize]` on Admin Document pages, route mismatches, an unwired stats page, a 405 GET/POST) — proving the feature's purpose.
 
 **Follow-up (same day) — bugs must reach the checklists + AppManager DevGuide.** The owner asked whether the DevGuide-found bugs were added to the checklists (they weren't — devguide was doc-only). So: (a) **added `devguide §6a`** — confirmed defects found during mapping are now logged into the owning checklist Requirements Status tables (Remarks + `Needs re-verify`, never `Verified`; security items prefixed `⚠ SECURITY`; markdown only), with a matching hard-rule + output-checklist item + the §7 PROJECT-STATUS note carve-out; mirrored + synced into all three apps. (b) **AstroLyfe** findings logged: 11 UI + 9 Functional REQs flipped to `Needs re-verify` with dated DevGuide remarks. (c) **Removed the stale `*-UI-Checklist.html` / `*-Functional-Checklist.html`** from AstroLyfe + AppManager (now banned — checklists are markdown-only). (d) **AppManager DevGuide generated** (index + 5 area files, 51 screens, all HTML) and its defects logged: 12 UI + 16 Functional `Needs re-verify`, with **⚠ SECURITY flags on REQ-NFR-002/FN-010/FN-027/FN-024/FN-001** (SQL injection in Reports RunReport, XSS in Issue description, missing `[Authorize]` on all Settings+Billing+Issues pages, plaintext "encrypted" DB connection string). AppManager turned out to be heavily stubbed (settings/billing/promo/subscription/report-download handlers, emails never sent) — a strong demonstration that the DevGuide catches what the verifier missed. (e) **`update-framework.sh` gap fixed**: new root-level `.tfcore/TOKEN-GUIDE.md` wasn't in the named-root-file sync loop — added it (+ header comment) so it propagates on update (scaffold already rsyncs all of `.tfcore/`).
 
-**Follow-up 2 (same day) — DevGuide hallucination caught in owner testing → LANDING-TRUTH + RENDER-TRUTH hardening.** The owner test-read the AstroLyfe **Admin** DevGuide and found (i) it implied SysAdmin lands on the Admin Dashboard after login, when `LoginPage.razor.cs:57/:84` redirect **every** role to `/Index` (the mapper inferred the landing from the folder name instead of reading the redirect), and (ii) the real landing page `Index.razor` had two live bugs the verifier AND the mapping both missed — the Ruling-Planet **Details** table renders empty (`RpCalcEngine.GetCurrentRps(...)` returns null/empty, `Index.razor.cs:62`) and the Kundali list shows its count but **blank rows** (grid binds an **undeclared `pagination`**, `KundaliList.razor:22`, + `"GetMyClients"`→`UserAstroData` column-mapping / computed `BirthDate`/`BirthTime` getters). Root cause = the mapper verified that *methods exist*, not that *data actually reaches/renders*, and inferred routing. **Framework fix (`devguide.md` §4 + hard rules + output checklist + `app-devguide-tmpl.md` depth mandate):** added **LANDING-TRUTH** (post-login landing / "reached via" MUST be read from the redirect code and cite file:line — never inferred from folder/role) and **RENDER-TRUTH** (verify guards, column→property mapping, throwing computed getters, and undeclared required component params; tag each control renders / renders-empty-suspected-defect / unresolved; log suspected defects via §6a). Mirrored + synced to all three apps. **AstroLyfe doc fixed:** added an accurate "Home (Index.razor)" screen block + landing correction to the Admin guide, a landing note + bug bullet to the index, and logged the two bugs to **REQ-UI-009** (kundali list blank) + **REQ-FN-014** (RP details empty); HTML re-rendered. Lesson recorded because it is the exact failure the framework exists to prevent — confident-but-wrong docs instead of found bugs.
+**Follow-up 2 (same day) — DevGuide hallucination caught in owner testing → LANDING-TRUTH + RENDER-TRUTH hardening.** The owner test-read the AstroLyfe **Admin** DevGuide and found (i) it implied SysAdmin lands on the Admin Dashboard after login, when `LoginPage.razor.cs:57/:84` redirect **every** role to `/Index` (the mapper inferred the landing from the folder name instead of reading the redirect), and (ii) the real landing page `Index.razor` had two live bugs the verifier AND the mapping both missed — the Ruling-Planet **Details** table renders empty (`RpCalcEngine.GetCurrentRps(...)` returns null/empty, `Index.razor.cs:62`) and the chart list shows its count but **blank rows** (grid binds an **undeclared `pagination`**, `ChartList.razor:22`, + `"GetMyClients"`→`UserChartData` column-mapping / computed `BirthDate`/`BirthTime` getters). Root cause = the mapper verified that *methods exist*, not that *data actually reaches/renders*, and inferred routing. **Framework fix (`devguide.md` §4 + hard rules + output checklist + `app-devguide-tmpl.md` depth mandate):** added **LANDING-TRUTH** (post-login landing / "reached via" MUST be read from the redirect code and cite file:line — never inferred from folder/role) and **RENDER-TRUTH** (verify guards, column→property mapping, throwing computed getters, and undeclared required component params; tag each control renders / renders-empty-suspected-defect / unresolved; log suspected defects via §6a). Mirrored + synced to all three apps. **AstroLyfe doc fixed:** added an accurate "Home (Index.razor)" screen block + landing correction to the Admin guide, a landing note + bug bullet to the index, and logged the two bugs to **REQ-UI-009** (chart list blank) + **REQ-FN-014** (RP details empty); HTML re-rendered. Lesson recorded because it is the exact failure the framework exists to prevent — confident-but-wrong docs instead of found bugs.
 
 **Follow-up 3 (same day) — owner pushback: the real fix is RUNTIME GROUNDING + a closed loop, not "read harder".** The owner correctly called Follow-up 2 a band-aid: static reading (even with LANDING/RENDER-TRUTH) can't see that a table renders blank or a calc returns empty at runtime — only running the app can, and it must be a loop, not a one-shot. Redesigned the DevGuide into a **3-pass, runtime-grounded, closed verification loop** (owner decisions: reuse the verifier as the runtime engine; strict render gate; land framework first then run live):
 - **`devguide.md` §5a OBSERVE + RECONCILE:** after the static MAP, boot the app (build ladder) and **observe every control's actual render** by reusing the verifier's render sweep, then reconcile — render-status becomes an OBSERVED fact; deviations are logged to the checklist as runtime-confirmed defects. If the app can't boot, the guide is stamped **`⚠ STATIC-ONLY`** (never a faked "renders ✓"). Every index + area file carries a **verification-status banner**.
@@ -4083,7 +4270,7 @@ Addressed four challenges the owner hit after using the framework for a few days
 - **`app-devguide-tmpl.md`:** added the verification-status banner at the top.
 - Mirrored (`devguide`, `verify-phase`, `_smoke-test-policy`) + synced to all three apps; existing AstroLyfe + AppManager DevGuide indexes stamped **STATIC-ONLY** pending the live pass (owner will run `*verify all` once the stacks are up). WORKFLOW.html/README updated. **Net:** "verified" now requires the UI to actually render its data, continuously — the band-aid is replaced with the stitch.
 
-**Follow-up 4 (same day) — FIRST LIVE RUN of the loop validated it.** Ran the runtime render-gate pass against a live AstroLyfe (owner had the stack up). Learnings: (1) the loop **works and immediately paid off** — logging in as `astrologer1@astrolyfe.com` and observing the Home page caught the Ruling-Planet **Details table rendering EMPTY** at runtime (chart renders on the same data; details card had only its header, 0 rows) — a real defect the OLD verifier would never have caught because that screen was `Done (pre-existing)` and got skipped. Written back to the checklist (REQ-FN-014 runtime-confirmed) + the DevGuide Home block (observed render-status) + a PARTIALLY-RUNTIME-VERIFIED banner. (2) Practical: "stack up" was incomplete — only **AppManager** (:5100/:5101) + Postgres + LM Studio were running; **AstroAPI was down**, so I booted AstroAPI (:6392, its config already targets the live AppManager/DB/LLM) + AstroBlazeWeb (:5099) myself; `AstroBlazeWeb/Program.cs` accepts the dev cert in Development, so WSL TLS was a non-issue. (3) The **UsageGuide test creds were partly wrong** vs the running AppManager (`admin@astrolyfe.com` fails "incorrect"; `astrologer1` works) — reconciled that table; the "16-charts-but-blank" kundali bug (REQ-UI-009) stays **runtime-pending** because no data-bearing account could log in. AstroLyfe's PROJECT-STATUS got a "▶ RESUME HERE" note with the exact stack bring-up recipe + open bugs for the owner's next (separate) session. **All three apps verified byte-identical to the canonical devguide/verify-phase/_smoke-test-policy/app-devguide-tmpl (this session's framework changes are fully propagated).** No further framework edits pending. `WORKFLOW.html` + `README.md` updated (§5 tree, §6 audiences, §7 handoff, §13.6 HTML rendering, new §13.12 DevGuide schema, §14 cheat sheet, §15 quick-ref, §16 FAQ, footer date). **Existing apps pick this up via `update-framework.sh`; restart any open session to load refreshed defs.**
+**Follow-up 4 (same day) — FIRST LIVE RUN of the loop validated it.** Ran the runtime render-gate pass against a live AstroLyfe (owner had the stack up). Learnings: (1) the loop **works and immediately paid off** — logging in as `an astrologer test account` and observing the Home page caught the Ruling-Planet **Details table rendering EMPTY** at runtime (chart renders on the same data; details card had only its header, 0 rows) — a real defect the OLD verifier would never have caught because that screen was `Done (pre-existing)` and got skipped. Written back to the checklist (REQ-FN-014 runtime-confirmed) + the DevGuide Home block (observed render-status) + a PARTIALLY-RUNTIME-VERIFIED banner. (2) Practical: "stack up" was incomplete — only **AppManager** (:5100/:5101) + Postgres + LM Studio were running; **AstroAPI was down**, so I booted AstroAPI (:6392, its config already targets the live AppManager/DB/LLM) + AstroBlazeWeb (:5099) myself; `AstroBlazeWeb/Program.cs` accepts the dev cert in Development, so WSL TLS was a non-issue. (3) The **UsageGuide test creds were partly wrong** vs the running AppManager (`the admin test account` fails "incorrect"; the astrologer account works) — reconciled that table; the "16-charts-but-blank" chart-list bug (REQ-UI-009) stays **runtime-pending** because no data-bearing account could log in. AstroLyfe's PROJECT-STATUS got a "▶ RESUME HERE" note with the exact stack bring-up recipe + open bugs for the owner's next (separate) session. **All three apps verified byte-identical to the canonical devguide/verify-phase/_smoke-test-policy/app-devguide-tmpl (this session's framework changes are fully propagated).** No further framework edits pending. `WORKFLOW.html` + `README.md` updated (§5 tree, §6 audiences, §7 handoff, §13.6 HTML rendering, new §13.12 DevGuide schema, §14 cheat sheet, §15 quick-ref, §16 FAQ, footer date). **Existing apps pick this up via `update-framework.sh`; restart any open session to load refreshed defs.**
 
 ### 2026-06-18 — Four owner-reported issues (persona rename, mandatory smoke-testing, test-user discipline, day-1 UsageGuide)
 Fixed four issues the owner hit using the framework.

@@ -1,0 +1,27 @@
+@page "/Trees/View/{TreeId:long}"
+@* Orchardly (invented): the present Tree view, its tabs and what each draws. *@
+<Tabs Value="@ActiveTab" ValueChanged="@OnTabChanged">
+    <TabsList data-testid="tree-tabs">
+        <TabsTrigger Value="Overview" data-testid="tab-overview">Overview</TabsTrigger>
+        <TabsTrigger Value="Weather" data-testid="tab-weather">Weather</TabsTrigger>
+        <TabsTrigger Value="Harvest" data-testid="tab-harvest-by-month">Harvest by month</TabsTrigger>
+        <TabsTrigger Value="Advisor" data-testid="tab-advisors-notes">Advisor's notes</TabsTrigger>
+    </TabsList>
+</Tabs>
+@switch (ActiveTab)
+{
+    case "Overview":
+        <OverviewSketches Tree="@Tree" />
+        break;
+    case "Weather":
+        <WeatherPanel Forecast="@Forecast" />
+        break;
+    case "Harvest":
+        <DataTable TData="HarvestMonth" Data="@Months">
+            <DataTableColumn TData="HarvestMonth" TValue="string" Property="@(p => p.Month)" Header="Month" />
+        </DataTable>
+        break;
+}
+@code {
+    private string ActiveTab = "Overview";
+}

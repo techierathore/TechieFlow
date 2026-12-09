@@ -199,15 +199,15 @@ s = json.load(open(path))
 # screen. It is killed below only when it has not quit within 15 s.
 if s.get("bundle_id") and s.get("app_path") and not s.get("stopped") and not s.get("attach"):
     exe_dir = os.path.join(s["app_path"], "Contents", "MacOS") + os.sep
-    def mac_running():
-        out = subprocess.run(["ps", "-A", "-ww", "-o", "command="], capture_output=True).stdout.decode(errors="replace")
-        return any(exe_dir in line for line in out.splitlines())
-    if mac_running():
-        bid = s["bundle_id"].replace('"', "")
+    def mac_running():   # the pids running from this .app, never another copy with the same bundle id (TF-073)
+        out = subprocess.run(["ps", "-A", "-ww", "-o", "pid=,command="], capture_output=True).stdout.decode(errors="replace")
+        return [l.split(None, 1)[0] for l in out.splitlines() if exe_dir in l]
+    for p in mac_running():   # Cmd-Q to that process alone; by bundle id macOS may name the copy in /Applications
         try:
-            subprocess.run(["osascript", "-e", f'if application id "{bid}" is running then tell application id "{bid}" to quit'], capture_output=True, timeout=30)
+            subprocess.run(["osascript", "-l", "JavaScript", "-e", f"ObjC.import('AppKit'); const a = $.NSRunningApplication.runningApplicationWithProcessIdentifier({int(p)}); if (!a.isNil()) a.terminate"], capture_output=True, timeout=30)
         except Exception:
             pass
+    if mac_running():
         for _ in range(15):
             if not mac_running():
                 break
@@ -294,6 +294,7 @@ for f in twins:
         pass
 print(f"STOPPED head={s.get('head')} mode={s.get('mode')} pids={s.get('pids')}")
 PY
+    python3 "$HERE/tf-profile-watch.py" settings-back 2>/dev/null   # a setting the run changed, put back now the app has quit
     exit 0 ;;
   adopt) boot_adopt "$@" ;;   # a head started by hand (tf-boot-launch.sh)
   start) ;;
@@ -483,7 +484,8 @@ PY
   stop_appium() { [[ -n "$APPIUM_PID" ]] && kill "$APPIUM_PID" 2>/dev/null; }
   RUNG="tf-build.sh build -f $TFM"; XNOTE=""; APP_PID=""
   if needs_refused; then   # TrStudio TF-013: never started without its arguments; a copy already running is attached to
-    APP="$(mac_running "$([[ -n "$PUB" ]] && plist_get CFBundleExecutable "$PUB" || echo "$ASM")")"
+    EXEN="$([[ -n "$PUB" ]] && plist_get CFBundleExecutable "$PUB" || echo "$ASM")"; APP="$(mac_ours "$EXEN")"; OTHER="$(mac_running "$EXEN")"
+    [[ -n "$APP" || -z "$OTHER" ]] || { stop_appium; launch_refuse maccatalyst "$PROJECT" "the copy running is $OTHER, not a build inside this project: it is the owner's own and was started without the test arguments, so it is not attached to"; }
     [[ -n "$APP" ]] || { stop_appium; launch_refuse maccatalyst "$PROJECT" "no running copy of the app was found to attach to"; }
     ATTACH=1; RUNG="attached to a running copy"
   else

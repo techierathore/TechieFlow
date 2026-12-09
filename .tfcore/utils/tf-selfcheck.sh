@@ -128,7 +128,7 @@ for app, phase, path in apps:
     if rc not in (0, 2):
         broken("tf-build-list", "%s: exited %d" % (label, rc), out.strip().splitlines()[0][:120] if out.strip() else "")
         continue
-    m = re.search(r"Mode: (\w+) — (\d+) row\(s\) to build; (\d+) terminal, (\d+) Blocked, (?:(\d+) roadmap, )?(\d+) total", out)
+    m = re.search(r"Mode: (\w+) — (\d+) row\(s\) to build; (\d+) terminal, (\d+) Blocked, (?:(\d+) roadmap, )?(?:(\d+) Owner-UAT, )?(\d+) total", out)  # AstroLyfe TF-064
     if not m:
         if "has no REQ rows" in out:
             skip("tf-build-list", "%s: checklist has no requirement rows yet" % label)
@@ -136,11 +136,11 @@ for app, phase, path in apps:
             broken("tf-build-list", "%s: no counts line to check" % label,
                    "the output shape changed; the arithmetic can no longer be verified")
         continue
-    mode, work, term, blocked, roadmap, total = m.group(1), *(int(x or 0) for x in m.groups()[1:])
-    if work + term + blocked + roadmap != total:
+    mode, work, term, blocked, roadmap, owner_uat, total = m.group(1), *(int(x or 0) for x in m.groups()[1:])
+    if work + term + blocked + roadmap + owner_uat != total:
         broken("tf-build-list",
-               "%s: %d rows are in no category (%d open + %d terminal + %d blocked + %d roadmap ≠ %d total)"
-               % (label, total - work - term - blocked - roadmap, work, term, blocked, roadmap, total),
+               "%s: %d rows are in no category (%d open + %d terminal + %d blocked + %d roadmap + %d Owner-UAT ≠ %d total)"
+               % (label, total - work - term - blocked - roadmap - owner_uat, work, term, blocked, roadmap, owner_uat, total),
                "a build pass trusting this list would leave those rows at 0%")
     else:
         ok("tf-build-list", "%s: %d rows, all accounted for (%s)" % (label, total, mode))

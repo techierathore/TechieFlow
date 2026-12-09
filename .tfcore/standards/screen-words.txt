@@ -1,0 +1,24 @@
+# Phrases that talk about the design or the program's working, which never belong in a screen's own text.
+# Read by .tfcore/utils/tf-mockup-check.py (rule screen-text): one regular expression per line, matched
+# without regard to case against each piece of visible text in a mockup (not table cells, not tooltips).
+# A requirement id is design talk only as a citation in brackets: Chatur and TfLens show ids as their data.
+# "Mockup" only as the design's own word ("this mockup", "mockups only"): Sevak's calendar may hold the word.
+# Add a phrase when the owner finds such text on a screen. From the owner's mockup reviews of 4 Dec 2026.
+\byou are signed in as (?:an? |the )?\w+\s*[:,.]
+\bbelongs? to the (?:owner|admin|administrator)\b
+\bonly the (?:owner|admin|administrator) (?:sees|can see|uses)\b
+\bevery role (?:has|sees)\b
+\bopened from (?:your|the) (?:name|menu|toolbar)\b
+\bcalculated once\b
+\bnot (?:re-?calculated|recalculated) on opening\b
+\bevery row on one page\b
+\bno search and no (?:paging|pager)\b
+\bread only\.\s
+\b(?:this|the|every|each) mockup\b
+\bmockups? only\b
+\bthe app has no such page\b
+\bshortcuts? to the menu\b
+\bthis (?:screen|page) (?:shows|lists|lets|is for|is where)\b
+\b(?:redrawn|changed|moved) (?:on )?\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w* \d{4}\b
+\((?:[^()]*\W)?(?:BRD|REQ-[A-Z]+)-\d+\b[^()]*\)
+\blorem ipsum\b

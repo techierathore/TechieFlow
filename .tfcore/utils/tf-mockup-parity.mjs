@@ -1,7 +1,7 @@
-// TechieFlow — mockup-parity gate. Feeds verify-phase §4b2. Driven by tf-mockup-parity.sh; run that, not this.
+// TechieFlow — mockup-parity gate (verify-phase §4b2). Run tf-mockup-parity.sh, not this.
 //
 // Asks "does the built screen carry the structure its mockup draws?" at the same viewports, by structural
-// classes, never pixels; every clause is a measurement compared by code. Reaching nothing is never a pass
+// classes, never pixels. Reaching nothing is never a pass
 // (TfLens TF-008/009/011/012). FINDINGS and a per-screen verdict; verify-phase §4b2 decides what they mean.
 
 import { chromium } from 'playwright';
@@ -11,6 +11,8 @@ import { pathToFileURL } from 'node:url';
 import { signIn, reach, reachCdp, waitLoaded } from './tf-login.mjs';
 import { parseThemes, useTheme, surface, differs, looksDark, gradedPhase, markLaterPhase, laterReached, READ_THEME, DECLARES_THEME, APPLY_THEME } from './tf-theme.mjs';
 import { mockupMenus, walkMenus, placeholdersOnPage, reachability } from './tf-menus.mjs';
+import { listedSeeds, runSeed, reachScreens } from './tf-mockup-seed.mjs';   // Chatur TF-057
+import { pairing, adornment, sibling, measured, siteNote } from './tf-parity-pair.mjs';   // project A TF-085, TF-087
 
 // ---------------------------------------------------------------- arguments
 const argv = process.argv.slice(2);
@@ -21,23 +23,19 @@ const arg = (name, dflt = null) => {
 const flag = (name) => argv.includes(name);
 
 const BASE = (arg('--base') || '').replace(/\/$/, '');
-// An embedded-browser desktop head, attached over its DevTools port as tf-verify-screens does; its
-// screens are opened the way its router does, by pushState.
+// A desktop head, attached over its DevTools port; screens opened by pushState.
 const CDP = arg('--cdp') || '';
 const MOCKUPS = arg('--mockups', 'docs/mockups');
 const WIDTHS = (arg('--widths', '1280,390') || '').split(',').map((w) => parseInt(w.trim(), 10)).filter(Boolean);
 const JSON_OUT = arg('--json-out');
 const COOKIE = arg('--cookie');
-// A sign-in the page keeps for itself sets no cookie, so --cookie cannot reach such screens. The same
-// --login-path, --user, --password and --storage-state tf-verify-screens takes (tf-login.mjs). One the
-// command line does not name comes from tests/verify/testsettings(.Local).json (Verify:Login:Path / User /
-// Password, or Verify:Login:TestUser naming a Test users number).
+// --login-path, --user, --password, --storage-state as tf-verify-screens (tf-login.mjs); else the test settings.
 const TS = await import('./tf-testsettings.mjs').catch(() => null);
 const fromSettings = (k) => (TS ? TS.setting(k) : '') || null;
 const LOGIN_PATH = arg('--login-path') || fromSettings('Verify:Login:Path');
 const USER = arg('--user') || fromSettings('Verify:Login:User'); const PASS = arg('--password') || (arg('--user') ? null : fromSettings('Verify:Login:Password'));
 const STORAGE = arg('--storage-state');
-// --render-wait <ms>: how long a screen may take to draw before it is read (default 5000), as tf-verify-screens takes it
+// --render-wait <ms>: how long a screen may take to draw (default 5000)
 const RENDER_WAIT = parseInt(arg('--render-wait', '5000'), 10) || 5000;
 const LOGIN_OPTS = { base: BASE, loginPath: LOGIN_PATH, user: USER, password: PASS, settle: 1500, renderWait: RENDER_WAIT };
 const HEADERS = [];
@@ -49,12 +47,12 @@ for (let i = 0; i < argv.length; i++) {
     SCREENS.push({ name: name.trim(), route: rest.join('=').trim() || '/' + name.trim() });
   }
 }
-// Where each screen's mockup is. --list names the list.json tf-verify-list.sh wrote, which holds the path
-// it resolved per screen (docs/mockups/admin/prompt-manager.html); a --screen is matched to a listed screen
-// by its mockup's stem or its name, and with no --screen every listed screen with a mockup and a route without
-// a {value} is driven. Without a list, a mockup missing at the top of --mockups is used from a subfolder when one file has that name.
+// Where each screen's mockup is: --list names tf-verify-list.sh's list.json, which holds it per screen; a --screen
+// is matched to a listed screen by its mockup's stem or its name, and with no --screen every listed screen with a
+// mockup and a route whose {values} the list gives is driven. Without a list, a mockup missing at the top of
+// --mockups is used from a subfolder when one file has that name.
 const MOCK_OF = {};
-const LIST = arg('--list');
+const LIST = arg('--list'), SEEDS = LIST ? listedSeeds(LIST) : {};
 const PHASE = gradedPhase(arg('--phase'), LIST);   // which data-tf-phase marks are still ahead
 if (LIST) {
   const slug = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -69,7 +67,8 @@ if (LIST) {
   }
   if (!SCREENS.length) {
     for (const ls of listed) {
-      if (ls.mockup && ls.route && !ls.route.includes('{')) SCREENS.push({ name: basename(ls.mockup).replace(/\.html$/, ''), route: ls.route });
+      const st = basename(ls.mockup || '').replace(/\.html$/, ''), r = SEEDS[st]?.route;
+      if (ls.mockup && r) SCREENS.push({ name: st, route: r });
     }
   }
   for (const s of SCREENS) {
@@ -126,7 +125,7 @@ const PROBE = (wanted = []) => {
   const MAX_DEPTH = 4;        // descend this far below an anchor
   const MAX_PER_ANCHOR = 60;  // and no further; a huge subtree is noise, not signal
 
-  // sr-only text counts as hidden: its 1px clipped box inflates an ancestor's scrollWidth, which the clip clause reads.
+  // sr-only text counts as hidden: its 1px clipped box inflates an ancestor's scrollWidth.
   const isHidden = (el) => {
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return true;
@@ -194,8 +193,9 @@ const PROBE = (wanted = []) => {
     return 'accent';
   };
 
-  // A border nobody draws carries no colour (`1px solid transparent` reserves space; a reset sets border-color everywhere).
-  const drawnBorder = (cs) => (parseFloat(cs.borderTopWidth) || 0) > 0 && !!RGB(cs.borderTopColor);
+  // A border nobody sees is none: transparent, or the colour of the element's own fill (project A TF-080).
+  const drawnBorder = (cs, c = RGB(cs.borderTopColor), f = RGB(cs.backgroundColor)) => (parseFloat(cs.borderTopWidth) || 0) > 0 && !!c
+    && !(f && f.a >= 0.99 && c.a >= 0.99 && Math.abs(c.r - f.r) + Math.abs(c.g - f.g) + Math.abs(c.b - f.b) < 12);
 
   const semanticColor = (el) => {
     if (el.matches(TOGGLE)) return null;   // the browser paints a native toggle's fill itself
@@ -210,11 +210,9 @@ const PROBE = (wanted = []) => {
       || pick(fg && fg.a < 0.99 ? over(fg, under) : fg);
   };
 
-  // The border STYLE says "provisional / inactive": quantised to none, dashed and solid.
-  // A checkbox, switch or radio is not compared by its border (a native one computes none, a library's
-  // draws one), nor by its fill, tick or pill shape: the browser paints a native one, a library draws it
-  // with CSS and an <svg>. What is drawn inside a toggle is no icon or badge of the boxes around it. The
-  // checked state follows the app's data. A toggle the app does not draw, or with no size, is the screen check's finding.
+  // Border style ("provisional / inactive"): none, dashed, solid. A checkbox, switch or radio is not compared by
+  // border, fill, tick or shape (native or library-drawn); nothing in it counts for the boxes around it; its
+  // checked state is data; one not drawn is the screen check's finding.
   const TOGGLE = 'input[type="checkbox"],input[type="radio"],[role="checkbox"],[role="switch"],[role="radio"]';
   // A picker (select, combobox, date box) is not compared by its arrow or calendar, which a browser
   // paints and a library draws as an <svg>: on neither side is it an icon of any box (TF-025, TF-027).
@@ -227,7 +225,7 @@ const PROBE = (wanted = []) => {
     const q = (s) => (s === 'none' || s === 'hidden' ? 'none'
       : s === 'dashed' || s === 'dotted' ? 'dashed' : 'solid');
     const sides = ['borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle'].map((k) => q(cs[k]));
-    const drawn = drawnBorder(cs);       // width AND a colour: transparent draws nothing
+    const drawn = drawnBorder(cs);       // width AND a colour
     const style = drawn ? sides[0] : 'none';
     return { style, uniform: new Set(sides).size === 1, visible: drawn };
   };
@@ -248,13 +246,13 @@ const PROBE = (wanted = []) => {
     for (const x of c.querySelectorAll(STATE)) x.remove();
     return c.textContent || '';
   };
+  // an arrow drawn by ::before or ::after (a mockup's sort arrow) may be the icon the app draws
+  const DRAWN = [...document.querySelectorAll('body *')].filter((x) => ['::before', '::after'].some((p) => /[\u2190-\u21ff\u25a0-\u27bf\u2b00-\u2bff]/.test(getComputedStyle(x, p).content)));
   const hasIcon = (el) => own(el, ICON).length > 0;
   const ctls = (el, sel = 'a,button,input,select,textarea') => own(el, sel).filter((x) => !x.closest('[aria-hidden="true"]'));
-  // how many icons the element carries at any depth: a component library that wraps an icon
-  // one element deeper than the mockup moves it to another path key without removing it
+  // how many icons the element carries at any depth: a wrapped icon moves to another path key, it is not removed
   const iconCount = (el) => own(el, ICON).filter((i) => !i.parentElement || !i.parentElement.closest('svg')).length;
-  // Every icon on the page by number, so the node side can tell that an anchor and the wrappers
-  // above it hold the same icon as the element it sits in: the icon clause asks "any icon inside?".
+  // Every icon on the page by number: an anchor and its wrappers hold the same icon.
   const iconNo = new Map([...document.querySelectorAll(ICON)].filter((i) => glyph(i) && !i.closest(PAINTED)).map((i, n) => [i, n]));
   const iconIds = (el) => own(el, ICON).map((i) => iconNo.get(i));
   const depthOf = (el) => { let n = 0; for (let p = el.parentElement; p; p = p.parentElement) n++; return n; };
@@ -263,7 +261,7 @@ const PROBE = (wanted = []) => {
   // A button or link is a pill only when fully rounded (radius at least half its height): every
   // button has a fill or a ring, and a 6 px corner on a 36 px button is a button (Lekhak TF-042).
   const CTL = 'a[href],button,[role="button"],[role="tab"],input,select,textarea,summary';
-  // a progress bar's fill is no badge: a box with no text in a progress bar, or as tall as a track that clips it (Sevak TF-041)
+  // a progress bar's fill is no badge: no text in a progress bar, or as tall as its track (Sevak TF-041)
   const barFill = (el, r, p = el.parentElement) => el instanceof HTMLElement && !el.children.length && !el.textContent.trim() && (!!el.closest('[role="progressbar"],progress,meter')
     || (!!p && getComputedStyle(p).overflow !== 'visible' && Math.abs(p.getBoundingClientRect().height - r.height) < 1));
   // A slider: a range input, a role="slider" handle or the textless box around it, or a textless box of class
@@ -276,7 +274,7 @@ const PROBE = (wanted = []) => {
     const cs = getComputedStyle(el);
     const radius = parseFloat(cs.borderTopLeftRadius) || 0;
     const fill = fillOf(cs, el), filled = !!fill;
-    const ringed = drawnBorder(cs);      // a transparent ring is not a ring
+    const ringed = drawnBorder(cs);
     // the box drawn around a text field is the field's own box, judged as the field is (Chatur TF-034)
     const ctl = el.matches(CTL) || !!el.querySelector('input:not([type="checkbox"],[type="radio"],[type="hidden"]),select,textarea');
     return { badge: (filled || ringed) && (ctl ? radius >= r.height / 2 - 1 : radius >= 6), ctl, pill: (filled || ringed) && radius >= r.height / 2 - 1, filled, ringed,
@@ -294,7 +292,7 @@ const PROBE = (wanted = []) => {
     const p = el.parentElement;
     if (p && p !== document.body && sameRow(p)
         && [...p.children].every((s) => s === el || isHidden(s) || !(s.textContent || '').trim())) out.push(p);
-    const kids = [...el.children].filter((c) => !isHidden(c));
+    const kids = [...el.children].filter((c) => !isHidden(c) && !c.matches(STATE));   // a list drawn open is another state
     if (kids.length === 1 && sameRow(kids[0])) out.push(kids[0]);
     return out;
   };
@@ -341,12 +339,9 @@ const PROBE = (wanted = []) => {
     return { fits: w <= avail + 1, token: longest.slice(0, 24) };
   };
 
-  // scrollWidth includes the phantom extent of an sr-only descendant, so the ancestor is measured from
-  // the right edge of its VISIBLE descendants whenever a hidden one is present.
-  // A descendant inside a scroller is painted only as far as that scroller's edge, so its box is cut by
-  // every ancestor that clips before it counts as the card overflowing: a table scrolling inside its
-  // wrapper is not a card cut off (the rectangle tf-verify-screens measures). The cut stops BELOW `stop`:
-  // the element measured must not cut its own content, or a card that really clips would read as whole.
+  // Measured from the right edge of VISIBLE descendants (an sr-only one adds phantom scrollWidth). A descendant
+  // in a scroller is cut by every clipping ancestor first: a table scrolling in its wrapper is no card cut off.
+  // The cut stops BELOW `stop`: the element must not cut its own content, or a clipping card reads as whole.
   const paintedRight = (c, stop) => {
     const r = c.getBoundingClientRect();
     let x1 = r.left, x2 = r.right;
@@ -412,9 +407,11 @@ const PROBE = (wanted = []) => {
       badge: chrome && !el.matches(TOGGLE) ? chrome.badge : null, ctl: !!chrome?.ctl, pill: !!chrome?.pill,
       full: ownText(el).trim().replace(/\s+/g, ' ').slice(0, 400),
       // a box the mockup marks as sample data, drawn only when the app has data there, and anything in one
-      sample: el.matches(SAMPLE),
+      // icons of unnamed sample rows: beside a named one of their kind (not a card's sample picture)
+      sample: el.matches(SAMPLE), sample_ids: el.closest(SAMPLE) ? [] : own(el, ICON).filter((i) => { const s = i.closest(SAMPLE);
+        return !!s && !s.hasAttribute('data-testid') && [...(s.parentElement?.children || [])].some((c) => c !== s && c.tagName === s.tagName && c.matches(SAMPLE) && c.hasAttribute('data-testid')); }).map((i) => iconNo.get(i)),
       sampled: !!el.closest(SAMPLE),
-      icon: hasIcon(el),
+      icon: hasIcon(el), drawn: DRAWN.some((x) => el.contains(x)),
       icons: iconCount(el),
       icon_ids: iconIds(el),   // which icons, so a finding repeated at a container can be told apart
       // the anchors inside and their icons, so a row graded on its own comes off
@@ -431,7 +428,7 @@ const PROBE = (wanted = []) => {
       toggle: el.matches(TOGGLE),   // its icon, colour and badge clauses are not applicable
       select: el.matches(SELECT),   // its icon clause is not applicable
       // a picker, or a box whose one control is one; a trigger, a button or a box with one (Chatur TF-027)
-      // the controls counted are the box's own: not those in another state (a mockup's open list, Chatur TF-030), nor aria-hidden ones
+      // the controls counted are the box's own: not another state's (Chatur TF-030), nor aria-hidden ones
       pick: el.matches(PICK) || (ctls(el).length === 1 && !!el.querySelector(PICK)),
       trig: el.matches(BTN) || ctls(el, BTN).length === 1,
       date: el.matches(DATE),       // nor here; and the app side's icons are no one's (diff)
@@ -469,7 +466,7 @@ const PROBE = (wanted = []) => {
   const want = new Set((wanted || []).map(norm).filter(Boolean));
   const pool = {};
 
-  const index = {};
+  const index = {}, placed = {};
   const anchors = [...document.querySelectorAll('[data-testid]')];
   const allTestIds = anchors.map((a) => a.getAttribute('data-testid'));
 
@@ -483,7 +480,8 @@ const PROBE = (wanted = []) => {
       if (depth > MAX_DEPTH || budget <= 0) return;
       for (const c of el.children) {
         if (budget <= 0) return;
-        if (c.hasAttribute('data-testid')) continue;   // it gets its own top-level entry
+        // its own entry; its place kept for an unnamed mockup element there (TF-087)
+        if (c.hasAttribute('data-testid')) { const k = keyOf(c, key); if (!(k in placed)) placed[k] = c.getAttribute('data-testid'); continue; }
         if (isHidden(c)) continue;
         if (stateOnly(c)) continue;                    // another state of the screen
         const k = keyOf(c, key);
@@ -530,6 +528,7 @@ const PROBE = (wanted = []) => {
   return {
     index,
     pool,
+    placed,
     anchors: anchors.length,
     testids: allTestIds,
     doc: {
@@ -547,20 +546,6 @@ const PROBE = (wanted = []) => {
 // The same folding the page-side probe uses: spacing and digits.
 const norm = (t) => (t || '').replace(/\d[\d,.]*/g, '#').replace(/\s+/g, ' ').trim();
 
-// What a shape or colour finding was read from, on both sides, in its line (Lekhak TF-042): a reader
-// compares numbers with the page's own computed style instead of guessing why the check disagrees.
-const lookOf = (l = {}, name) => (name === 'color' ? (l.color || 'no colour')
-  : `${l.radius ?? 0}px corner on ${l.h ?? '?'}px, ${l.fill ? 'fill ' + l.fill : 'no fill'}, ${l.ring ? 'a ring' : 'no ring'}`);
-const measured = (name, m, a) => (name === 'badge' || name === 'color' ? ` (measured: mockup ${lookOf(m.look, name)}; app ${lookOf(a.look, name)})` : '');
-// The app is drawn in the mockup's site theme (data-site-theme …), which may not be the one it shows:
-// every shape and colour finding says so, with both values.
-const siteNote = (findings, theme) => {
-  const site = theme ? Object.keys(theme.mockup).filter((k) => !k.endsWith('|class') && theme.mockup[k] !== theme.app_had[k] && !/^(light|dark)$/i.test(theme.mockup[k] || '')) : [];
-  if (!site.length) return;
-  const said = `the app was drawn in the mockup's ${site.map((k) => `${k.split('|')[1]}="${theme.mockup[k]}"`).join(', ')}, not the ${site.map((k) => `"${theme.app_had[k] ?? 'none'}"`).join(', ')} it showed`;
-  for (const f of findings) if (['badge', 'color', 'stroke'].includes(f.class)) { f.drawn_in = said; f.detail += ` — ${said}`; }
-};
-
 const CLAUSES = {
   badge: (m, a) => {
     if (m.badge === null || a.badge === null) return null;
@@ -577,13 +562,15 @@ const CLAUSES = {
     return `mockup renders this as a ${mb ? 'badge/pill' : 'plain element'}, app renders it as a ${ab ? 'badge/pill' : 'plain element'}`;
   },
   icon: (m, a) => (m.toggle || a.toggle || m.select || a.select || m.date ? null : m.icon === a.icon ? false
-    : m.icon && !a.icon ? 'mockup carries an icon here; the app does not'
-      : 'app carries an icon the mockup does not'),
+    : m.icon && !a.icon ? (m.held ? false : 'mockup carries an icon here; the app does not')
+      : m.in_sample || m.sampled || m.drawn ? false : 'app carries an icon the mockup does not'),   // in a sample box: its data's (Chatur TF-056)
   color: (m, a) => (m.color === null || a.color === null ? null
     : m.color !== a.color ? `semantic colour differs — mockup ${m.color}, app ${a.color}` : false),
   stroke: (m, a) => {
     if (!m.stroke || !a.stroke) return null;
     let ms = m.stroke, as = a.stroke;
+    // two badges: a ring is their look, the badge clause's (Chatur TF-045); only a dashed one speaks (project A, 9 Dec)
+    if (m.badge === true && a.badge === true && ms.style !== 'dashed' && as.style !== 'dashed') return null;
     // A side that draws no border of its own is read at the border one element away, and
     // only when the sides disagree — two plain elements inside a ringed box still agree.
     if (ms.style !== as.style || ms.visible !== as.visible) {
@@ -619,16 +606,13 @@ const CLAUSES = {
 // so its colour, its text and its badge are not graded
 const SAMPLE_SKIP = new Set(['color', 'badge', 'wrap', 'token']);
 
-// Which clauses require having reached INSIDE a container rather than merely
-// touching its outer box. Colour and stroke are computable on any box, so counting
-// them as coverage would let a screen the gate never really looked at read as clean.
+// Clauses that need a look INSIDE a container (colour and stroke are not coverage).
 const CONTENT_CLAUSES = new Set(['badge', 'icon', 'wrap', 'token']);
 
 function diff(mock, app, screen, width, skip = null) {
-  // --- Sample data the app is not showing. A mockup draws a list full of sample rows and a fresh app has
-  // none. A box the mockup marks data-tf-sample is compared when the app draws something at its place; when
-  // it draws nothing, the box and all in it are "not measured", and its icons and badges are taken off the
-  // boxes around it. A seed script (tests/verify/seed/) puts the app in the drawn state instead.
+  // --- Sample data the app is not showing. A box the mockup marks data-tf-sample is compared when the app
+  // draws something at its place; when it draws nothing, the box and all in it are "not measured", and its icons
+  // and badges are taken off the boxes around it. A seed script (tests/verify/seed/) puts the app in that state.
   const notMeasured = [];
   const mockAll = mock.index;   // before anything is dropped
   // the mockup's sample rows that carry their own anchor (commit-row-N), read before any is dropped
@@ -652,9 +636,8 @@ function diff(mock, app, screen, width, skip = null) {
     }
   }
   mock = { ...mock, index: idx };
-  // --- A sample row graded on its own is not the box's icon too. A row anchored as a mockup
-  // sample row, or as more of the same (commit-row-7 beside commit-row-1), is left out of every
-  // box around it on both sides; an icon of the box's own is still counted.
+  // --- A sample row graded on its own is not the box's icon too. A row anchored as a mockup sample row, or as
+  // more of the same (commit-row-7 beside commit-row-1), is left out of every box around it on both sides.
   const strip = (index, goneOf) => Object.fromEntries(Object.entries(index).map(([k, s]) => {
     const gone = goneOf(k, s);
     const ids = (s.icon_ids || []).filter((i) => !gone.has(i));
@@ -666,22 +649,21 @@ function diff(mock, app, screen, width, skip = null) {
   const dropRows = (index, isRow) => strip(index, (k, s) => new Set((s.nested || []).filter((n) => isRow(n.id)).flatMap((n) => n.ids)));
   if (sampleRows.size) {
     mock = { ...mock, index: dropRows(mock.index, (id) => sampleRows.has(id)) };
+    // where the app names every row as the mockup's one named sample row, its unnamed sample rows go too
+    mock = { ...mock, index: strip(mock.index, (k, s) => new Set((app.index[k]?.nested || []).some((n) => sampleRows.has(n.id)) ? s.sample_ids || [] : [])) };
     app = { ...app, index: dropRows(app.index, (id) => sampleRows.has(id) || (!(id in mock.index) && sampleShapes.has(fold(id)))) };
   }
   // --- The app's rows in the place of sample rows not measured: the children and anchors of the box holding
-  // the sample rows that the mockup does not have are left out of every box around them, as the sample rows
-  // are on the mockup's side, anchors around the list included.
-  // A row's icons come off the boxes AROUND it only: an element above it that holds all of them. A
-  // button inside the row keeps its own icon, or it reads as one the mockup does not carry.
+  // the sample rows that the mockup does not have are left out of every box around them, as the sample rows are.
+  // A row's icons come off the boxes AROUND it only; a button inside the row keeps its own icon.
   const appAll = app.index;
   const rowsGone = (rows, all) => (k, s) => {
     const had = new Set(all[k]?.icon_ids || s.icon_ids || []);
     return new Set(rows.filter((r) => (s.depth ?? 0) < r.depth && r.ids.every((i) => had.has(i))).flatMap((r) => r.ids));
   };
   const inPlace = [];
-  // The app's rows in that place are what the mockup does not have under the same box, of the same kind as
-  // the sample row (a tbody for a tbody, an <a> for an <a>), the outermost of them; only when there is none of
-  // that kind, every child of the box the mockup does not have. A heading or toolbar of the box's own is not a row.
+  // The app's rows in that place: what the mockup does not have under the same box, of the sample row's kind (a
+  // tbody for a tbody), the outermost; when there is none, every child of the box the mockup does not have.
   const takeRows = (box, tag) => {
     const a = appAll[box];
     if (!a) return;
@@ -720,12 +702,20 @@ function diff(mock, app, screen, width, skip = null) {
   // the icons of a trigger paired with a picker (a mockup's button.pick, a library's date button) are no box's
   const pickIcons = (x, y) => new Set(Object.keys(x.index).filter((k) => y.index[k]?.pick && !x.index[k].pick && x.index[k].trig).flatMap((k) => x.index[k].icon_ids || []));
   const pm = pickIcons(mock, app), pa = pickIcons(app, mock);
+  adornment(mock, app, pa);   // project A TF-085
   if (pm.size) mock = { ...mock, index: strip(mock.index, () => pm) };
   if (pa.size) app = { ...app, index: strip(app.index, () => pa) };
   const findings = [];
   const clauseCoverage = Object.fromEntries(Object.keys(CLAUSES).map((k) => [k, 0]));
   clauseCoverage.missing = 0;
   let compared = 0, contentGraded = 0, relocated = 0;
+  // an unnamed mockup box whose icons all sit in named boxes the app has too is not short of them (held)
+  mock = { ...mock, index: Object.fromEntries(Object.entries(mock.index).map(([k, s]) => {
+    const held = new Set((s.nested || []).filter((n) => app.index[n.id]).flatMap((n) => n.ids)), ids = s.icon_ids || [];
+    return [k, k.includes(' > ') && ids.length && ids.every((i) => held.has(i)) ? { ...s, held: true } : s];
+  })) };
+  const { together, apart } = pairing(norm);
+  let unpaired = 0;
   const iconsShort = {};   // parent key -> icons the app still owes under it
   const badgesShort = {}, tracks = {}, sldShort = {};  // parent key -> badges, sliders the app still owes; switches standing for one
   const usedApp = new Set();
@@ -754,6 +744,9 @@ function diff(mock, app, screen, width, skip = null) {
     const m = inSample ? { ...mock.index[key], in_sample: true } : mock.index[key];
     let a = app.index[key];
     let appKey = key;
+    // TF-087: an app element named where the mockup's is not (row-group-1) is the pair, never the box around it
+    const pk = app.placed?.[key];
+    if (!a && pk && app.index[pk] && !usedApp.has(pk) && together(m, app.index[pk])) { appKey = pk; a = app.index[pk]; usedApp.add(pk); }
 
     // --- A badge the app draws at another depth is the same badge. Found by its text under
     // the same anchor, it is compared like any paired element, so a badge whose colour or ring really
@@ -768,9 +761,13 @@ function diff(mock, app, screen, width, skip = null) {
       if (pick) { a = pick; appKey = pick.key; usedApp.add(pick.key); relocated++; }
     }
 
-    // --- the `missing` clause: an element that is NOT THERE has no signature to compare.
-    // Narrow: only a mockup badge/pill, slider or icon is reported absent, and only when its parent
-    // paired; "the DOM shapes differ" would fire on every incidental wrapper div.
+    if (a && appKey === key && key.includes(' > ') && apart(m, a)) {   // project A, 9 Dec: tf-parity-pair.mjs
+      const sib = sibling(app.index, key, usedApp, (x) => together(m, x));
+      if (!sib) { unpaired++; continue; }
+      a = app.index[sib]; appKey = sib; usedApp.add(sib);
+    }
+    // --- the `missing` clause: an element that is NOT THERE has no signature to compare. Narrow: only a mockup
+    // badge/pill, slider or icon is reported absent, and only when its parent paired.
     if (!a) {
       if (inSample && m.badge === true) continue;   // a sample badge reading otherwise in the app is its data
       const parentKey = key.includes(' > ') ? key.slice(0, key.lastIndexOf(' > ')) : null;
@@ -852,7 +849,7 @@ function diff(mock, app, screen, width, skip = null) {
       .flatMap((y) => y.side.icon_ids || []));
     if (ids.length && ids.every((i) => below.has(i))) repeat.add(x.f);
   }
-  return { findings: findings.filter((f) => !repeat.has(f)), compared, contentGraded, clauseCoverage, relocated, notMeasured };
+  return { findings: findings.filter((f) => !repeat.has(f)), compared, contentGraded, clauseCoverage, relocated, unpaired, notMeasured };
 }
 
 // ---------------------------------------------------------------------- main
@@ -907,16 +904,18 @@ if (loginResult && loginResult.attempted && !loginResult.ok) console.error(`tf-m
 
 for (const s of SCREENS) {
   const mockPath = findMockup(s.name);
-  // A screen with no mockup is reported, never silently passed — the
-  // same discipline `⚠ STATIC-ONLY` uses. Silence is not evidence.
+  // A screen with no mockup is reported.
   if (!existsSync(mockPath)) {
     results.push({ screen: s.name, route: s.route, verdict: 'NO-MOCKUP', mockup: mockPath,
       note: `no ${s.name}.html under ${MOCKUPS} (or several in its subfolders)${LIST ? ` and none named for it in ${LIST}` : '; pass --list tests/.artifacts/verify/list.json'} — this screen was NOT graded against a design. It must not license a Verified on design grounds.` });
     continue;
   }
 
-  const perWidth = [];
-  const notOffered = new Set();
+  const ls = SEEDS[s.name] || SEEDS[s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')], sd = ls?.seed;
+  if (ls?.role) { results.push({ screen: s.name, route: s.route, verdict: 'NOT-MEASURED', note: ls.role }); continue; }   // project A TF-077
+  const seedRun = sd ? await runSeed(sd, BASE || CDP) : null;
+  if (seedRun && !seedRun.ok) console.error(`tf-mockup-parity: seed ${sd} failed for ${s.name} (exit ${seedRun.exit ?? '?'}): ${seedRun.output}`);
+  const perWidth = [], notOffered = new Set();
   for (const width of WIDTHS) {
     const { app: page, mock: mockPage } = tabs[width];
     let mock, app, docFindings = [], reached = '', theme = null, own = 'light', ownSurface = null, mockSurface = null, mockTheme = null, wanted = [];
@@ -928,9 +927,8 @@ for (const s of SCREENS) {
       await mockPage.goto(pathToFileURL(mockPath).href, { waitUntil: 'load' });
       await markLaterPhase(mockPage, PHASE);   // a later phase's control is another state until its phase
       mock = await mockPage.evaluate(PROBE);
-      // The document may answer 401 and still draw the screen signed in:
-      // reach() judges by what the page draws, signs in again from inside the page when it must, and
-      // returns 200 only when the screen was really drawn signed in.
+      // A document may answer 401 and still draw the screen signed in: reach() judges by what the page draws,
+      // signing in again from inside the page when it must; 200 only when the screen was drawn signed in.
       if (CDP) await page.setViewportSize({ width, height: width < 700 ? 844 : 800 }).catch(() => {});
       const nav = CDP ? await reachCdp(page, s.route, mock.testids || [], LOGIN_OPTS, CDP) : await reach(page, LOGIN_OPTS, s.route);
       if (nav.status === 0 || nav.status >= 400 || nav.signedOut) {
@@ -967,7 +965,7 @@ for (const s of SCREENS) {
       finally { if (putBack) await putBack(); }
 
       // Document height: a document taller than its viewport has escaped the shell's scroll container.
-      // Only when the shell has one: an app whose document is its only scroller (a long report page) has escaped nothing.
+      // Only when the shell has one: an app whose document is its only scroller has escaped nothing.
       if (app.doc.scroller && app.doc.scrollHeight > app.doc.clientHeight + 2) {
         docFindings.push({
           screen: s.name, width, class: 'document-scroll', key: 'document',
@@ -1046,19 +1044,19 @@ for (const s of SCREENS) {
   else if (ungradeable) verdict = 'UNGRADEABLE';
   else verdict = 'PASS';
 
-  // --- Report the anchor deficit as an ACTIONABLE list, so closing the
-  // gap is mechanical rather than a research task.
+  // --- The anchor deficit as an actionable list: closing the gap is a mechanical edit to the mockup.
   const mockSet = new Set(ok.flatMap((w) => w.mockTestIds || []));
   const unanchored = [...new Set(ok.flatMap((w) => w.appTestIds || []))].filter((t) => !mockSet.has(t));
 
   if (verdict === 'FAIL' || verdict === 'ERROR') hardFail = true;
 
   results.push({
-    screen: s.name, route: s.route, verdict,
+    screen: s.name, route: s.route, verdict, ...(seedRun ? { seed: seedRun } : {}),
     coverage: {
       compared, content_graded: contentGraded, ungradeable,
       // badges found by their text at another depth than the mockup's
       relocated: ok.reduce((n, w) => n + (w.relocated || 0), 0),
+      unpaired: ok.reduce((n, w) => n + (w.unpaired || 0), 0),   // boxes with no pair, not compared
       // sample boxes the app drew nothing at, so not compared
       not_measured: [...new Set(ok.flatMap((w) => w.notMeasured || []))],
       app_controls: appAnchors, mockup_anchors: mockAnchors,
@@ -1073,7 +1071,6 @@ for (const s of SCREENS) {
     findings,
     anchor_deficit: {
       n: unanchored.length,
-      // Named so the fix is a mechanical edit to the mockup, not a research task.
       add_data_testid_to_mockup: unanchored.slice(0, 30),
     },
     // the themes it was compared in, and one the app showed no sign of having
@@ -1133,7 +1130,7 @@ if (WALK_MENUS && results.length) {
     } catch (e) { menuWalk.error = String(e.message || e).split('\n')[0]; }
   }
   // what each screen owes: its menus' findings, placeholder text on the page, and a way in that works
-  const ways = reachability(results.filter((r) => r.screen in byScreen).map((r) => ({ name: r.screen, route: r.route, mockup: findMockup(r.screen), anchors: mockIds[r.screen] || [] })), allClicks);
+  const ways = reachability(reachScreens(LIST, results.filter((r) => r.screen in byScreen).map((r) => ({ name: r.screen, route: r.route, mockup: findMockup(r.screen), anchors: mockIds[r.screen] || [] }))), allClicks);
   menuWalk.reach = ways;
   for (const r of results) {
     if (!(r.screen in byScreen)) continue;
@@ -1168,8 +1165,7 @@ const summary = {
   pass: results.filter((r) => r.verdict === 'PASS').length,
   fail: results.filter((r) => r.verdict === 'FAIL').length,
   ungradeable: results.filter((r) => r.verdict === 'UNGRADEABLE').length,
-  // Counted separately from the verdict so a FAIL cannot hide the fact that the
-  // rest of the screen was never graded.
+  // counted apart from the verdict: a FAIL must not hide that the rest was never graded
   screens_with_no_coverage: results.filter((r) => r.coverage && r.coverage.ungradeable).length,
   no_mockup: results.filter((r) => r.verdict === 'NO-MOCKUP').length,
   error: results.filter((r) => r.verdict === 'ERROR').length,
@@ -1185,9 +1181,7 @@ if (JSON_OUT) {
   writeFileSync(resolve(JSON_OUT), text);
 }
 
-// 5 = at least one screen FAILed or errored. UNGRADEABLE and NO-MOCKUP are NOT
-// failures — they are absences of evidence, and verify-phase §4b2 must treat them
-// as NOT-OBSERVABLE rather than as either a pass or a defect. Exit 6 says at least
-// one screen could not be graded, so a caller cannot read exit 0 as coverage.
+// 5 = at least one screen FAILed or errored. UNGRADEABLE and NO-MOCKUP are absences of evidence
+// (verify-phase §4b2 reads them as NOT-OBSERVABLE); exit 6 says one was not graded.
 process.exit(hardFail ? 5
   : (summary.ungradeable + summary.no_mockup + summary.screens_with_no_coverage > 0 ? 6 : 0));

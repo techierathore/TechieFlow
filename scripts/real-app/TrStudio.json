@@ -1,0 +1,9 @@
+{
+ "app": "TrStudio",
+ "boot": ["--project", "tests/TrStudio.TestHost/TrStudio.TestHost.csproj",
+          "--args", "--library test-owner-run --library-root tests/.artifacts/test-libraries --episodes-to-movies"],
+ "prepare": "curl -sf -X POST {base}/test/sign-in-mode?mode=fake -o /dev/null",
+ "route_values": ["provider=venice"],
+ "run_material": ["tests/.artifacts/test-libraries"],
+ "leave_out": ["data/"]
+}

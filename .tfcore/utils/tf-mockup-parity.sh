@@ -14,6 +14,9 @@
 #   it drives every listed screen. Without a list, a mockup in a subfolder is used when it is the only one.
 #   A desktop head (Lekhak TF-006): --cdp http://<host>:9223 in place of --base attaches to the
 #   running app, as tf-verify-screens.sh --cdp does, and opens each route by pushState.
+#   A Mac Catalyst head (AstroLyfe TF-072): --appium <url> compares the screen the window shows now (the
+#   first --screen) with its mockup, from the accessibility tree: texts, buttons, fields and their heights
+#   (tf-mockup-parity-native.mjs). Any other --screen is NOT-MEASURED, never a pass.
 #   The app is compared in the mockup's theme: the mockup's data-*theme/mode/scheme attributes on
 #   <html> and <body>, and a light/dark mode class there (class="dark", Lekhak TF-013), are set on the
 #   app page for the comparison and put back after (Lekhak TF-010);
@@ -85,4 +88,6 @@ node -e "import('playwright').then(()=>process.exit(0)).catch(()=>process.exit(1
 }
 
 source "$HERE/tf-lock.sh"; tf_take_lock mockup-parity   # one browser check at a time (TF-048)
+# A Mac Catalyst head (AstroLyfe TF-072): the window on view, read through mac2, against its mockup
+case " $* " in *" --appium "*) node "$HERE/tf-mockup-parity-native.mjs" "$@"; exit $? ;; esac
 node "$HERE/tf-mockup-parity.mjs" "$@"

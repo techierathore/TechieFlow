@@ -3,6 +3,8 @@ doc: uidesign
 file: docs/{App}-P{n}-UIDesign.md
 header: App, Kind, Size
 section: Screens | required
+section: Left out, and why | optional
+section: Mockup rules | optional
 section: Where the rest lives | required
 entries: Screens | Screen:
 per-entry: 250 400

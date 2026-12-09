@@ -1,43 +1,42 @@
 // tf-verify-native.mjs — the render and visual checks on a MAUI Mac Catalyst head, over Appium mac2.
-// Run through tf-verify-screens.sh --appium <url>, not directly.
+// Run through tf-verify-screens.sh --appium <url>.
 //
 // The native twin of tf-verify-screens.mjs: the same list.json in, the same screens.json out (mode
-// "appium"), so tf-verify-verdict.sh grades a Mac screen exactly as a web one. The mockup's
+// "appium"), graded by the verdict as a web one. The mockup's
 // data-testid anchors are looked for as AutomationId (the accessibility identifier the Mac shows).
 //   render  every anchored control is present and shows something (text, a value, or content
 //           inside it); an anchored list has rows; the window is not blank; no error bar.
 //   visual  no two visible controls overlap; no anchored control has zero size or sits outside
 //           the window. (A native window has no stylesheet and no sideways page scroll to check.)
-// A web view head (Blazor Hybrid; boot.json webview, or --no-names): on a Mac neither data-testid
-// nor an HTML id reaches mac2, so controls are not matched by name. Everything else runs: blank
-// window, error bar (--error-text, repeatable; the defaults are the stock Blazor messages), overlap,
-// and the screenshot. Each screen records anchors_not_measured, and the verdict says the name check
-// was not measured (owner decision A, 2026-10-07).
-// A screen is reached by clicking, inside the app, the control whose AutomationId is
-// nav-<screen name> or, failing that, the tab, button, link or list item labelled with the screen's
-// name, or by clicking in turn the labels the list read from the code for it (list.json `nav`, from
-// tf-verify-list.sh: "Images", or "Users" then "+ Add New User"). Only a screen whose route is "/" may be
-// the one the app opens on; any other screen nothing reached is UNREACHABLE and is never graded on
-// whatever was on view (Lekhak TF-027: Search results passed on BlogAdmin's Dashboard). A screen the
-// list says another project serves (a website page, when the Mac head is the desktop app) is skipped
-// as another head's. The session opens the app by its .app path (boot.json app_path, or --app-path)
-// when known, else by bundle id. Each screen is measured at every --widths (default 1280,390): the
-// window is resized through macOS, the width it really took is recorded (an app's minimum size holds),
-// and the screenshot is that window alone, taken by macOS by its window number.
+// A web view head (Blazor Hybrid; boot.json webview, or --no-names): no data-testid reaches mac2, so controls are not
+// matched by name; blank window, error bar (--error-text), overlap and the shot are checked, and each screen records
+// anchors_not_measured (owner decision A, 2026-10-07).
+// A screen is reached by clicking the control whose AutomationId is nav-<screen name>, else the tab, button, link or
+// list item labelled with its name, else the labels the list read from the code (list.json `nav`; --nav "<screen>=<a>><b>"
+// gives them by hand); a tab of another screen opens its parent, then its tab (project A TF-088). Only a "/" screen
+// may be the one the app opens on; any other nothing reached is UNREACHABLE, with a shot of where it stopped (Lekhak
+// TF-027). Another project's screen is skipped. Each screen is measured at every --widths (default 1280,390), the
+// window resized through macOS and shot alone by its window number.
 // --from-source a.xml,b.xml grades saved page sources instead of a running app (one screen per
-// file, no screenshot): how the self-tests check the grading where there is no Mac.
-// An opaque web view (Chatur TF-016, Sevak TF-014): mac2 can show a BlazorWebView's content as one
-// empty element, or as controls with no label, so nothing inside it can be found or clicked and the
-// head cannot sign in. Typing by screen position would be global input, which is not allowed. A screen
-// nothing reached there is NOT-MEASURED, never UNREACHABLE: the verdict grades its rows as not driven.
-// Sign in: with --user and --password, the first screen's user and password fields are found inside the
-// app's window and typed into (s.type, the way a Blazor Hybrid form takes text, Lekhak TF-026), then its
-// "Sign in" or "Log in" button is clicked. screens.json `login` says whether that worked and why not.
-// When it did not, every screen nothing reached is NOT-MEASURED with that reason.
+// file, no screenshot), for the self-tests.
+// An opaque web view (Chatur TF-016, Sevak TF-014): mac2 may show a BlazorWebView as one empty element or unlabelled
+// controls, so nothing inside can be clicked (typing by screen position is not allowed): a screen nothing reached there
+// is NOT-MEASURED, never UNREACHABLE.
+// Sign in: with --user and --password, or the test settings' Verify:Login:User / Password / TestUser, the first
+// screen's user and password fields are found inside the app's window and typed into (s.type, the way a Blazor
+// Hybrid form takes text, Lekhak TF-026), then its "Sign in" or "Log in" button is clicked. A first screen with no
+// password field and no such button is a window already signed in (project A TF-074). screens.json `login` says
+// whether that worked and why not. When it did not, every screen nothing reached is NOT-MEASURED with that reason.
+// Project A TF-074 also: a screen the code's labels do not reach is reached by the toolbar, tab or menu control
+// named for it (label or title, which is where a web view puts a tooltip; "Home" for "Home (Grower)"), on view or
+// inside a menu on view, opened in turn.
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, normalize, resolve } from 'node:path';
 import { openSession, bootEnv, bootRecord, launchArgs, parseSource, descendants, appPid, resizeWindow, windowShot, macWindow } from './tf-appium.mjs';
+import { grade as gradeWindow } from './tf-native-grade.mjs';
+const { setting } = await import('./tf-testsettings.mjs').catch(() => ({ setting: () => '' }));
 
 const argv = process.argv.slice(2);
 const arg = (n, d = null) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
@@ -65,7 +64,10 @@ if (!FROM_SOURCE.length && (!APPIUM || !(BUNDLE || APP_PATH))) { console.error('
 let screens = [], LINKS = [];
 if (LIST && !existsSync(LIST)) { console.error(`tf-verify-native: ${LIST} does not exist; make it first with bash .tfcore/utils/tf-verify-list.sh <App> ui`); process.exit(3); }
 if (LIST) screens = (JSON.parse(readFileSync(LIST, 'utf8')).screens || []).map((s) => ({ name: s.name, route: s.route, mockup: s.mockup || '', rows: s.rows || [],
-  nav: s.nav || null, project: s.project || '', key: s.key ?? keyOf(s.route) }));
+  nav: s.nav || null, project: s.project || '', key: s.key ?? keyOf(s.route), role: s.role || '', variant_of: s.variant_of || '', tab: s.tab || '', tab_of: s.tab_of || '' }));
+// clicks to a screen (or a tab's parent) the code gives none for: --nav "<screen>=<a>><b>", Verify:Nav:<screen>
+const navs = Object.fromEntries(args('--nav').map((n) => n.split('=')).filter((x) => x.length > 1).map(([k, ...v]) => [k.trim(), v.join('=')]));
+for (const sc of screens) { const v = navs[sc.name] || setting(`Verify:Nav:${sc.name}`) || (sc.tab_of && setting(`Verify:Nav:${sc.tab_of}`)); if (v) { sc.nav = String(v).split('>').map((x) => x.trim()).filter(Boolean); sc.nav_given = true; } }
 if (LIST) LINKS = JSON.parse(readFileSync(LIST, 'utf8')).links || [];
 for (const s of args('--screen')) {
   const m = s.match(/^([^=]+)=(.*)$/);
@@ -120,74 +122,20 @@ function hasContent(nodes) {
   return !!win && descendants(nodes, win.i).some((n) => !inChrome(nodes, n) && ((n.type === 'StaticText' && shows(n)) || (LEAF.has(n.type) && n.type !== 'StaticText')));
 }
 
-function grade(nodes, anchors) {
-  const findings = [];
-  const win = windowOf(nodes);
-  const inside = win ? descendants(nodes, win.i) : [];
-  const content = inside.filter((n) => !inChrome(nodes, n));
-  const out = { anchors: [] };
-  for (const id of NO_NAMES ? [] : anchors || []) {
-    const n = inside.find((x) => x.id === id);
-    if (!n) { out.anchors.push({ id, present: false }); findings.push({ check: 'render', class: 'blank-data', detail: `anchored control "${id}" is not on the screen (no AutomationId="${id}")` }); continue; }
-    const sub = descendants(nodes, n.i);
-    const lists = [n, ...sub].filter((x) => LISTS.has(x.type));
-    const cells = sub.filter((x) => x.type === 'Cell').length;
-    const filled = shows(n) || sub.some((x) => shows(x) || x.type === 'Cell' || x.type === 'Image' || x.type === 'TextField');
-    out.anchors.push({ id, present: true, type: n.type, filled, x: n.x, y: n.y, w: n.w, h: n.h, rows: lists.length ? cells : undefined });
-    if (lists.length && cells === 0) findings.push({ check: 'render', class: 'zero-rows', detail: `list "${id}" (${lists[0].type}) has no rows` });
-    else if (!filled) findings.push({ check: 'render', class: 'blank-data', detail: `anchored control "${id}" (${n.type}) is empty` });
-    if (n.w === 0 || n.h === 0) findings.push({ check: 'visual', class: 'clipped', detail: `anchored control "${id}" has zero ${n.w === 0 ? 'width' : 'height'}` });
-    else if (win && (n.x < win.x - 2 || n.y < win.y - 2 || n.x + n.w > win.x + win.w + 2 || n.y + n.h > win.y + win.h + 2)) findings.push({ check: 'visual', class: 'offscreen', detail: `anchored control "${id}" sits outside the window` });
-  }
-  // the error bar: shown text naming the app's own crash (a hidden bar is not in the tree at all)
-  const bar = content.find((n) => n.w > 0 && n.h > 0 && ERROR_TEXTS.some((t) => [n.label, n.value].some((v) => (v || '').toLowerCase().includes(t))));
-  if (bar) findings.push({ check: 'render', class: 'exception', detail: `the application's error bar is showing ("${(bar.label || bar.value).slice(0, 80)}")` });
-  if (!win) findings.push({ check: 'render', class: 'blank-data', detail: 'the app has no window open' });
-  else if (!content.some((n) => (n.type === 'StaticText' && shows(n)) || (LEAF.has(n.type) && n.type !== 'StaticText'))) findings.push({ check: 'render', class: 'blank-data', detail: 'the window is blank (no text, no control)' });
-  // overlap: visible leaf controls, never a control and one inside it; the same thresholds as the web
-  // check, on the rectangle each one PAINTS in. The tree gives a text its full size even where its box
-  // cuts it off: a table cell's comment, drawn as "Seeded approved…" in a 50 pt row, reported 170 pt
-  // and "overlapped" the button under the table (Lekhak Comments, 2026-10-07). So each rectangle is
-  // cut to every container's; the tree says nothing of overflow, so text that truly spills out of its
-  // box is not seen here.
-  const clip = (n) => {
-    let x1 = n.x, y1 = n.y, x2 = n.x + n.w, y2 = n.y + n.h;
-    for (let p = n.parent; p >= 0 && nodes[p].type !== 'Window'; p = nodes[p].parent) {
-      const a = nodes[p]; if (a.w <= 0 || a.h <= 0) continue;
-      x1 = Math.max(x1, a.x); y1 = Math.max(y1, a.y); x2 = Math.min(x2, a.x + a.w); y2 = Math.min(y2, a.y + a.h);
-    }
-    return { ...n, x: x1, y: y1, w: Math.max(0, x2 - x1), h: Math.max(0, y2 - y1) };
-  };
-  // In a web view plain text is not compared, as the web check compares controls only (links,
-  // buttons, fields, headings): the tree does not say a box scrolls, so the lines of a scrolled log
-  // report places under the next card (Lekhak AI Story Studio, 2026-10-07).
-  const kinds = NO_NAMES ? WEB_CONTROLS : LEAF;
-  const boxes = content.filter((n) => kinds.has(n.type) && n.w > 0 && n.h > 0).map(clip).filter((n) => n.w > 0 && n.h > 0);
-  const anc = (a, b) => { for (let p = b.parent; p >= 0; p = nodes[p].parent) if (p === a.i) return true; return false; };
-  let overlaps = 0;
-  for (let i = 0; i < boxes.length && overlaps < 5; i++) for (let j = i + 1; j < boxes.length && overlaps < 5; j++) {
-    const a = boxes[i], b = boxes[j];
-    if (anc(a, b) || anc(b, a)) continue;
-    const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-    if (ix <= 4 || iy <= 4) continue;
-    const r = (ix * iy) / Math.min(a.w * a.h, b.w * b.h);
-    if (r > 0.9 || r < 0.25) continue;
-    overlaps++;
-    const nm = (e) => e.id || `${e.type} "${(e.label || e.value || '').slice(0, 40)}"`;
-    findings.push({ check: 'visual', class: 'overlap', detail: `${nm(a)} overlaps ${nm(b)}` });
-  }
-  const render = findings.some((f) => f.class === 'exception') ? 'ERROR' : findings.some((f) => f.check === 'render') ? 'EMPTY' : 'OK';
-  const visual = findings.some((f) => f.check === 'visual') ? 'FAIL' : 'OK';
-  return { render, visual, findings, anchors_present: out.anchors.filter((a) => a.present).length, window: win ? { w: win.w, h: win.h } : null };
-}
+const grade = (nodes, anchors) => gradeWindow(nodes, anchors, { windowOf, inChrome, shows, LISTS, LEAF, ERROR_TEXTS, WEB_CONTROLS, NO_NAMES });
 
 // no labelled control inside the window's content: a web view mac2 cannot see into
 function opaque(nodes) {
   const win = windowOf(nodes);
   return !!win && !descendants(nodes, win.i).some((n) => !inChrome(nodes, n) && WEB_CONTROLS.has(n.type) && shows(n));
 }
-const LOGIN_ASKED = ['--user', '--password', '--login-path'].some((f) => argv.includes(f));
-const USER = arg('--user', ''), PASSWORD = arg('--password', '');
+const USER = arg('--user', '') || setting('Verify:Login:User'), PASSWORD = arg('--password', '') || (arg('--user') ? '' : setting('Verify:Login:Password'));
+const LOGIN_PATH = arg('--login-path', '') || setting('Verify:Login:Path');
+const SIGN_OUT = String(arg('--sign-out') || setting('Verify:SignOut') || '').split('>').map((x) => x.trim()).filter(Boolean);
+let SIGNIN_SEEN = null, OPENING = '';
+const ctlSig = (nodes) => nodes.filter((n) => CLICKABLE.has(n.type) || /TextField/.test(n.type)).map((n) => `${n.type}|${n.label}|${n.title}`).join('\n');
+const isLogin = (sc) => !sc.role && (/^(sign in|log in|login)$/i.test(sc.name || '') || (!!LOGIN_PATH && keyOf(sc.route) === keyOf(LOGIN_PATH)));
+const LOGIN_ASKED = ['--user', '--password', '--login-path'].some((f) => argv.includes(f)) || !!(USER && PASSWORD);
 const OPAQUE_WHY = 'Appium sees the web view as one empty element, so no field, link or button inside it can be found';
 let login = LOGIN_ASKED ? { driven: false, reason: 'not tried' } : null;
 let blockedWhy = '';   // set once the head is known unable to go past the first screen
@@ -219,7 +167,10 @@ if (!FROM_SOURCE.length) {
   try { s = await openSession(APPIUM, { bundleId: BUNDLE, appPath: APP_PATH, environment: bootEnv(BOOT), launch: launchArgs(bootRecord(BOOT)) }); }   // Sevak TF-013, TrStudio TF-013
   catch (e) {
     console.log(`UNREACHABLE appium ${APPIUM} (${APP_PATH || BUNDLE}): ${e.message}`);
-    console.log('  a mac2 session that cannot start is usually a permission: System Settings > Privacy & Security > Accessibility (the terminal, and WebDriverAgentRunner-Runner)');
+    // the fix the runner's own output calls for, never a guessed permission (TF-073, owner, 5 Dec 2026)
+    const alog = `${dirname(BOOT)}/appium-${(APPIUM.match(/:(\d+)/) || [])[1] || ''}.log`;
+    const fix = spawnSync('bash', [new URL('./tf-mac-host-check.sh', import.meta.url).pathname, '--session', e.message, 'session', alog], { encoding: 'utf8' }).stdout.trim();
+    if (fix) console.log(`  ${fix.replace(/^;\s*/, '')}`);
     writeOut(screens.map((x) => ({ ...x, anchors: anchorsOf(x.mockup), render: 'UNREACHABLE', visual: 'n/a', widths: [{ width: 0, render: 'UNREACHABLE', visual: 'n/a', findings: [{ check: 'render', class: 'other', detail: `no Appium session: ${e.message}` }] }] })), { unreachable: true, error: e.message });
     process.exit(2);
   }
@@ -232,9 +183,10 @@ const q = (t) => t.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 // code's "Images", a link "Forgot password?"). Never one that holds the text as a word of a longer label:
 // "Account" is not "Create an account" (TrStudio, 16 Nov: the Register screen was graded as Account).
 const bare = (t) => String(t || '').toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/\s+/g, ' ');
-const CLICKABLE = new Set(['Button', 'RadioButton', 'Link', 'Cell']);
+// and MenuButton 16, ToolbarButton 17, MenuItem 54, MenuBarItem 56, Tab 74: a toolbar or menu control (project A TF-074)
+const CLICKABLE = new Set(['Button', 'RadioButton', 'Link', 'Cell', 'MenuButton', 'PopUpButton', 'ToolbarButton', 'MenuItem', 'MenuBarItem', 'Tab']);
 async function control(win, text) {
-  const by = (t) => s.find('-ios predicate string', `elementType IN {9, 10, 42, 75} AND (label ==[c] '${q(t)}' OR title ==[c] '${q(t)}')`, win).catch(() => null);
+  const by = (t) => s.find('-ios predicate string', `elementType IN {9, 10, 14, 16, 17, 42, 54, 56, 74, 75, 80} AND (label ==[c] '${q(t)}' OR title ==[c] '${q(t)}')`, win).catch(() => null);
   const el = await by(text);
   if (el) return el;
   const n = parseSource(await s.source()).find((x) => CLICKABLE.has(x.type) && [x.label, x.title].some((t) => t && bare(t) === bare(text)));
@@ -244,11 +196,16 @@ async function control(win, text) {
 async function signIn() {
   const nodes = parseSource(await s.source());
   if (NO_NAMES && opaque(nodes)) return { driven: false, reason: `the Mac head cannot sign in: ${OPAQUE_WHY}` };
-  if (!USER || !PASSWORD) return { driven: false, reason: 'the Mac head signs in only with both --user and --password' };
+  // no password field and no Sign in button, looked at twice: the window is past Sign in already
+  const form = (ns) => ns.some((n) => n.type === 'SecureTextField' || (CLICKABLE.has(n.type) && /^(sign in|log in|login)$/.test(bare(n.label || n.title))));
+  if (!form(nodes) && hasContent(nodes) && (await sleep(SETTLE), !form(parseSource(await s.source()))))
+    return { driven: true, already: true, reason: 'the app was already signed in (its first screen has no sign-in form)' };
+  if (!USER || !PASSWORD) return { driven: false, reason: 'the Mac head signs in only with a user and a password: --user and --password, or Verify:Login:TestUser in the test settings' };
   const win = await s.find('-ios predicate string', 'elementType == 4').catch(() => null);
   const user = await s.find('-ios predicate string', 'elementType == 49', win).catch(() => null);   // TextField
   const pw = await s.find('-ios predicate string', 'elementType == 50', win).catch(() => null);     // SecureTextField
   if (!user || !pw) return { driven: false, reason: `the first screen has no ${user ? 'password' : 'user'} field the Mac head can see` };
+  SIGNIN_SEEN = { nodes: parseSource(await s.source()), png: await s.shot(win).catch(() => '') };   // graded as the sign-in screen (9 Dec)
   await s.type(user, USER); await s.type(pw, PASSWORD);
   const btn = await control(win, 'Sign in') || await control(win, 'Log in');
   if (!btn) return { driven: false, reason: 'no "Sign in" or "Log in" button on the first screen' };
@@ -337,6 +294,39 @@ async function press(win, label) {   // -> { ok, via, why }
   for (const t0 = Date.now(); after === before && Date.now() - t0 < 3000; after = onView(parseSource(await s.source()))) await sleep(300);
   return after === before ? { ok: false, via, same: true, why: `the click on "${label}" changed nothing in the window` } : { ok: true, via };
 }
+// The control named for the screen: AutomationId nav-<name>, else its name on a button, link, tab, toolbar or menu
+// control ("Home" for "Home (Grower)", "Harvest log" for "Harvest log form"), on view or inside a menu on view:
+// each menu is opened in turn, and one that does not hold the name is clicked shut. A menu item that ends the
+// session or deletes is never opened. -> a reach() answer, or null when there is no such control.
+const NO_OPEN = /^(exit|quit|sign out|log out|logout|close|delete|remove|uninstall)\b/;
+const namesOf = (n) => { const a = n.replace(/\s*\([^)]*\)\s*$/, ''); return [...new Set([n, a, a.replace(/\s+(form|screen|page)$/i, '')].filter(Boolean))]; };
+async function byName(win, sc, there, target) {
+  const name = sc.name, el = await s.find('accessibility id', `nav-${slug(name)}`, win).catch(() => null);
+  if (el) {
+    const b = onView(parseSource(await s.source())); await s.click((await intoView(win, el)) || el); await sleep(SETTLE);
+    return onView(parseSource(await s.source())) !== b || there ? { how: `clicked the control for "${name}"`, win, at: target } : { how: '', win, why: `the click on "nav-${slug(name)}" changed nothing in the window` };
+  }
+  for (const n of namesOf(name)) if (await control(win, n)) {
+    const p = await press(win, n);
+    return p.ok ? { how: `clicked the control for "${n}"`, win, at: target } : p.same && there ? { how: `already on view (its control "${n}" keeps it there)`, win, at: target } : { how: '', win, why: p.why };
+  }
+  const nodes = parseSource(await s.source());
+  const inBar = (x) => { for (let p = x.parent; p >= 0; p = nodes[p].parent) if (nodes[p].type === 'MenuBar') return true; return false; };
+  const menus = [...new Set(nodes.filter((x) => x.type === 'MenuBarItem' || x.type === 'MenuButton' || (x.type === 'MenuItem' && inBar(x))).map((x) => x.label || x.title).filter((t) => t && !NO_OPEN.test(bare(t))))];
+  for (const m of menus.slice(0, 12)) {
+    if (!(await press(win, m)).ok) continue;
+    for (const n of namesOf(name)) if (await control(win, n)) { const p = await press(win, n); if (p.ok) return { how: `clicked "${m}" > "${n}"`, win, at: target }; }
+    await press(win, m);
+  }
+  return null;
+}
+// project A TF-088: a tab screen's tab, clicked once its parent draws it
+async function openTabMac(win, tab) {
+  for (const t0 = Date.now(); Date.now() - t0 < Math.max(RENDER_WAIT, 10000); await sleep(500)) {
+    if (await control(win, tab)) return press(win, tab);
+  }
+  return { ok: false, why: `no "${tab}" tab was drawn in time` };
+}
 let here = null;   // the screen the checker last reached, when the window does not say
 async function reach(sc, first) {
   const name = sc.name;
@@ -346,28 +336,32 @@ async function reach(sc, first) {
   // a click that changes nothing is no step, unless the window already shows the screen: the first one
   // looked at (its own tab or link, clicked on the screen the app opens on), or the one last reached
   // when it has the same route
-  const there = first || (here !== null && sameKey(here, target));
+  // or the screen the app showed once signed in, while the window still shows just that (OPENING): its own control,
+  // clicked there, changes nothing (project A's Home, 9 Dec)
+  const there = first || (here !== null && sameKey(here, target)) || (!!OPENING && ctlSig(parseSource(await s.source())) === OPENING);
   const path = LINKS.length ? plan(at, target) : null;
   if (path && !path.length) return { how: `already on view (its own links show)`, win, at: target };
-  const steps = path || (sc.nav && sc.nav.length ? sc.nav : null);   // the path the code gives (Lekhak TF-027)
+  // the clicks the owner gave (--nav, Verify:Nav) first, else the path the code gives (Lekhak TF-027)
+  const steps = sc.nav_given ? sc.nav : path || (sc.nav && sc.nav.length ? sc.nav : null);
   if (steps) {
     const done = [];
     for (const [i, label] of steps.entries()) {
       const p = await press(win, label);
       if (p.via) done.push(p.via);
       if (!p.ok && p.same && there && i === steps.length - 1) { done.push(label); break; }
-      if (!p.ok) return { how: '', win, why: `the code links "${label}" to it${i ? ` (after ${done.map((x) => `"${x}"`).join(', ')})` : ''}${at ? ` from /${at}` : ''}, and ${p.why}` };
+      if (!p.ok) {   // the code's label is not on view: the control named for the screen, when there is one
+        const alt = await byName(win, sc, there, target).catch(() => null);
+        if (alt && alt.how) return alt;
+        return { how: '', win, why: `the code links "${label}" to it${i ? ` (after ${done.map((x) => `"${x}"`).join(', ')})` : ''}${at ? ` from /${at}` : ''}, and ${p.why}; no control named "${name}" reached it either` };
+      }
       done.push(label);
     }
     const now = whereAmI(parseSource(await s.source()));
     if (now && !sameKey(now, target)) return { how: '', win, why: `clicked ${done.map((x) => `"${x}"`).join(' > ')}, and the window shows /${now}, not ${sc.route}` };
     return { how: `clicked ${done.map((x) => `"${x}"`).join(' > ')}`, win, at: target };
   }
-  const el = await s.find('accessibility id', `nav-${slug(name)}`, win).catch(() => null);
-  if (el || await control(win, name)) {
-    const p = el ? await (async () => { const b = onView(parseSource(await s.source())); await s.click((await intoView(win, el)) || el); await sleep(SETTLE); const ok = onView(parseSource(await s.source())) !== b; return { ok, same: !ok, why: `the click on "nav-${slug(name)}" changed nothing in the window` }; })() : await press(win, name);
-    return p.ok || (p.same && there) ? { how: `clicked the control for "${name}"`, win, at: target } : { how: '', win, why: p.why };
-  }
+  const alt = await byName(win, sc, there, target);
+  if (alt) return alt;
   // only the start screen may be the one on view without a click; any other was never shown
   if (first && ['', '/'].includes(String(sc.route || '').trim())) return { how: 'the screen the app opens on', win, at: target };
   return { how: '', win };
@@ -385,11 +379,16 @@ for (const [i, sc] of screens.entries()) {
     console.log(`SKIP ${sc.name} (${sc.route}) — another head's screen: served by ${sc.project}`);
     continue;
   }
-  if (/\{/.test(sc.route || '') && !(sc.nav && sc.nav.length)) {
-    skipped.push({ name: sc.name, route: sc.route, rows: sc.rows, reason: `its route ${sc.route} takes a value and no link in the code reaches it` });
-    console.log(`SKIP ${sc.name} (${sc.route}) — its route takes a value and no link in the code reaches it`);
+  // project A TF-077: a role's variant of a screen (Home (Grower)) is drawn for that role's user, and this window is
+  // signed in as one user: not measured here, never graded against another role's mockup
+  if (sc.role) {
+    const detail = `not measured: ${sc.name} is the ${sc.role} role's variant of ${sc.variant_of || 'its screen'}, and the Mac window is signed in as one user; grade it on the web head`;
+    results.push({ name: sc.name, route: sc.route, mockup: sc.mockup, rows: sc.rows, anchors: anchorsOf(sc.mockup), render: 'NOT-MEASURED', visual: 'n/a',
+      widths: [{ width, url: '', status: 0, screenshot: '', render: 'NOT-MEASURED', visual: 'n/a', findings: [{ check: 'render', class: 'not-measured', detail }] }] });
+    console.log(`NOT  ${sc.name} (${sc.route}) — render NOT-MEASURED, visual n/a — ${detail}`);
     continue;
   }
+  const valued = /\{/.test(sc.route || '') && !(sc.nav && sc.nav.length);   // skipped below, unless a control named for it reaches it
   const r = { name: sc.name, route: sc.route, mockup: sc.mockup, rows: sc.rows, anchors: anchorsOf(sc.mockup), widths: [] };
   if (NO_NAMES) r.anchors_not_measured = true;
   results.push(r);
@@ -402,13 +401,38 @@ for (const [i, sc] of screens.entries()) {
       const t1 = Date.now(); while (Date.now() - t1 < Math.max(RENDER_WAIT, 20000) && !hasContent(parseSource(await s.source()))) await sleep(300); firstDrawn = true;
       if (LOGIN_ASKED) {
         login = await signIn().catch((e) => ({ driven: false, reason: `the sign-in step failed: Appium: ${e.message}` }));
+        // a test profile that remembers its sign-in opens past Sign in: with --sign-out (Verify:SignOut) the window
+        // is signed out first, so the sign-in screen is graded as drawn (owner, 9 Dec 2026)
+        if (login.already && SIGN_OUT.length && screens.some(isLogin)) {
+          const win = await s.find('-ios predicate string', 'elementType == 4').catch(() => null); const done = [];
+          for (const l of SIGN_OUT) { const p = await press(win, l); if (!p.ok) break; done.push(l); }
+          if (done.length === SIGN_OUT.length) { await sleep(SETTLE); login = await signIn().catch((e) => ({ driven: false, reason: `the sign-in step failed: Appium: ${e.message}` })); login.reason = `signed out (clicked ${done.map((x) => `"${x}"`).join(' > ')}), then ${login.reason}`; }
+        }
+        // the screen the app shows once signed in, by its controls, once they stop changing (a page still drawing
+        // never matched again: project A's Home, 9 Dec)
+        for (const t2 = Date.now(); Date.now() - t2 < Math.max(RENDER_WAIT, 10000);) {
+          const a = ctlSig(parseSource(await s.source())); await sleep(SETTLE); OPENING = ctlSig(parseSource(await s.source()));
+          if (a === OPENING && OPENING) break;
+        }
         console.log(login.driven ? `LOGIN ${login.reason}` : `LOGIN not driven — ${login.reason}; every screen behind Sign in is not measured (grade it on the web or Windows head)`);
         if (!login.driven) blockedWhy = login.reason;
       }
     }
-    nav = FROM_SOURCE.length ? { how: `saved source ${FROM_SOURCE[i]}` } : await reach(sc, results.length === 1);
+    if (PID && WIDTHS.length && !FROM_SOURCE.length) { resizeWindow(PID, WIDTHS[0], WIDTHS[0] < 700 ? 844 : 800); await sleep(SETTLE); }   // reached at the first width (9 Dec)
+    nav = FROM_SOURCE.length ? { how: `saved source ${FROM_SOURCE[i]}` } : isLogin(sc) && SIGNIN_SEEN ? { how: 'graded as drawn, before the sign-in it took', signin: SIGNIN_SEEN }
+      : await reach(sc, results.length === 1);
+    if (sc.tab && nav.how && !FROM_SOURCE.length) {
+      const t = await openTabMac(nav.win, sc.tab);
+      nav = t.ok ? { ...nav, how: `${nav.how} > tab "${sc.tab}"` } : { how: '', win: nav.win, why: `${sc.tab_of} was opened (${nav.how}), and ${t.why}` };
+    }
     here = nav.how ? nav.at ?? null : null;   // not reached: where the window is, is not known
   } catch (e) { nav = { how: '', why: `Appium: ${e.message}` }; here = null; }
+  if (valued && !nav.how) {
+    results.pop();
+    skipped.push({ name: sc.name, route: sc.route, rows: sc.rows, reason: `its route ${sc.route} takes a value and no link in the code reaches it` });
+    console.log(`SKIP ${sc.name} (${sc.route}) — its route takes a value and no link in the code reaches it`);
+    continue;
+  }
   if (!nav.how && !blockedWhy && NO_NAMES && s) {
     try { if (opaque(parseSource(await s.source()))) blockedWhy = `the Mac head cannot go past the first screen: ${OPAQUE_WHY}`; } catch { /* left as unreachable */ }
   }
@@ -418,9 +442,11 @@ for (const [i, sc] of screens.entries()) {
   } else if (!nav.how) {
     const detail = nav.why ? `${sc.name} was not reached: ${nav.why}`
       : `no control reaches ${sc.name}: no link to ${sc.route} was found in the code${NO_NAMES ? '' : `; give its tab, flyout item, link or button AutomationId="nav-${slug(sc.name)}"`}, or the label "${sc.name}"`;
-    r.widths.push({ width, url: '', status: 0, screenshot: '', render: 'UNREACHABLE', visual: 'n/a', findings: [{ check: 'render', class: 'other', detail }] });
+    let shot = '';   // TF-088: where it stopped
+    if (s && nav.win) { shot = `${SHOTS}/${slug(sc.name)}-unreached-mac.png`; if (!(PID && windowShot(PID, shot))) try { writeFileSync(shot, Buffer.from(await s.shot(nav.win), 'base64')); } catch { shot = ''; } }
+    r.widths.push({ width, url: '', status: 0, screenshot: shot, render: 'UNREACHABLE', visual: 'n/a', findings: [{ check: 'render', class: 'other', detail }] });
   } else {
-    for (const w of PID ? WIDTHS : [0]) {
+    for (const w of PID && !nav.signin ? WIDTHS : [0]) {
       const shot = `${SHOTS}/${slug(sc.name)}${w ? `-${w}` : ''}-mac.png`;
       let entry;
       try {
@@ -428,8 +454,8 @@ for (const [i, sc] of screens.entries()) {
         if (w) await sleep(SETTLE);
         const t0 = Date.now();
         const src = async () => parseSource(FROM_SOURCE.length ? readFileSync(FROM_SOURCE[i], 'utf8') : await s.source());
-        let nodes = await src();
-        while (!FROM_SOURCE.length && Date.now() - t0 < RENDER_WAIT && !(want.length ? nodes.some((n) => want.includes(n.id)) : hasContent(nodes))) {
+        let nodes = nav.signin ? nav.signin.nodes : await src();
+        while (!FROM_SOURCE.length && !nav.signin && Date.now() - t0 < RENDER_WAIT && !(want.length ? nodes.some((n) => want.includes(n.id)) : hasContent(nodes))) {
           await sleep(300); nodes = await src();
         }
         const g = grade(nodes, want);
@@ -438,7 +464,8 @@ for (const [i, sc] of screens.entries()) {
           screenshot: FROM_SOURCE.length ? '' : shot, render: g.render, visual: g.visual, findings: g.findings, anchors_present: g.anchors_present, console_errors: [] };
         if (w) { entry.requested_width = w; if (!size || Math.abs(size.w - w) > 8) entry.width_note = size ? `the window stayed ${size.w} px wide (the app's minimum)` : 'macOS did not resize the window (Accessibility for the terminal)'; }
         if (NO_NAMES) entry.anchors_not_measured = true;
-        if (s) {
+        if (nav.signin) { if (nav.signin.png) writeFileSync(shot, Buffer.from(nav.signin.png, 'base64')); else entry.screenshot = ''; entry.width_note = 'as drawn before signing in'; }
+        else if (s) {
           if (!(PID && windowShot(PID, shot))) {
             try { writeFileSync(shot, Buffer.from(await s.shot(nav.win), 'base64')); } catch (e) { entry.screenshot = ''; }
           }
