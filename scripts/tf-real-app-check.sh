@@ -11,7 +11,7 @@
 #
 # <App> defaults to TrStudio; its settings are scripts/real-app/<App>.json, or scripts/real-app/private/<App>.json
 # (git-ignored) for a project that is not public: how its test host is booted, the one call that prepares it, route
-# values, the phases, run material the host needs, and the label it is recorded under. The app's own folder is only
+# values, the phases, run material the host needs, git-ignored files its tests read (copy_files), and its label. The app's own folder is only
 # READ: nothing is written to it; the copy is tests/.artifacts/real-app/<App>. The result is recorded against the
 # framework's fingerprint in scripts/real-app/last-check.json, which update-framework.sh reads before it puts the
 # framework into a project. --only-new runs the new framework alone, after a fix to the checker, and compares it with the
@@ -59,6 +59,9 @@ import sys; p, a, b = sys.argv[1:4]; s = open(p, encoding="utf-8-sig").read()
 if a in s: open(p, "w", encoding="utf-8").write(s.replace(a, b)); print("real-app check: copy changed:", p.rsplit("/", 1)[-1][:12], "...")
 PY
   done; done < <(cfg copy_replace)
+# copy_files: git-ignored files the app's tests read, copied as they are (Chatur keeps its test users' passwords in
+# tests/verify/test-settings.json, which its usage guide names; never read here, only copied)
+while IFS= read -r x; do [ -n "$x" ] && [ -f "$FROM/$x" ] && { mkdir -p "$(dirname "$COPY/$x")"; cp -p "$FROM/$x" "$COPY/$x"; }; done < <(cfg copy_files)
 [ -d "$FROM/node_modules" ] && ln -sfn "$FROM/node_modules" "$COPY/node_modules"
 [ -f "$FROM/docs/.last-verify.json" ] && cp "$FROM/docs/.last-verify.json" "$OUT/ledger-before.json"
 BOOT=(); while IFS= read -r x; do BOOT+=("$x"); done < <(cfg boot)
@@ -79,7 +82,7 @@ mac_side() {   # <old|new> <phase>
   rm -f $V/boot.json $V/screens.json $V/parity.json $V/verdicts.json $V/assets.json
   [ -f "$OUT/ledger-before.json" ] && cp "$OUT/ledger-before.json" docs/.last-verify.json
   MP="$(cfg mac_prepare)"; [ -z "$MP" ] || step "$S-mac-p$P-prepare" bash -c "$MP"
-  local B=(); while IFS= read -r x; do B+=("$x"); done < <(cfg mac_boot)
+  local B=(); while IFS= read -r x; do B+=("${x//\{copy\}/$COPY}"); done < <(cfg mac_boot)   # {copy}: the copy's folder
   step "$S-mac-p$P-boot" bash $U/tf-verify-boot.sh start --head maccatalyst "${B[@]}"
   URL="$(sed -n 's/.*BOOTED .*url=\([^ ]*\).*/\1/p' "$OUT/$S-mac-p$P-boot.log" | tail -1)"
   if [ -z "$URL" ]; then
@@ -162,8 +165,9 @@ for f in "$OUT"/new-p*-verdicts.json "$OUT"/new-mac-p*-verdicts.json; do [ -f "$
 [ ${#OLD[@]} -gt 0 ] || { echo "real-app check: no run of the old framework on record to compare with; run without --only-new first"; exit 2; }
 PRIV=""; [ "$(cfg private)" = "True" ] && PRIV="--private"
 COV=(); for f in "$OUT"/new-*coverage.json; do [ -f "$f" ] && COV+=("$f"); done
+MLOG=(); for f in "$OUT"/new-mac-p*-screens.json; do [ -f "$f" ] && MLOG+=("$f"); done   # signed in on the Mac? (stamp-ok asks)
 ACC=(); [ -f "$(dirname "$CFG")/$APP-accepted.json" ] && ACC=(--accept "$(dirname "$CFG")/$APP-accepted.json")   # rows only the new checker fails, measured as the app's
-python3 scripts/tf-real-app.py compare "$LABEL" --old "${OLD[@]}" --new "${NEW[@]}" ${COV[@]+--coverage "${COV[@]}"} ${ACC[@]+"${ACC[@]}"} --secs "$(( $(date +%s) - T0 ))" --write $PRIV | tee "$OUT/result.md"
+python3 scripts/tf-real-app.py compare "$LABEL" --old "${OLD[@]}" --new "${NEW[@]}" ${COV[@]+--coverage "${COV[@]}"} ${MLOG[@]+--mac-login "${MLOG[@]}"} ${ACC[@]+"${ACC[@]}"} --secs "$(( $(date +%s) - T0 ))" --write $PRIV | tee "$OUT/result.md"
 RC=${PIPESTATUS[0]}
 [ $KEEP -eq 1 ] || rm -rf "$COPY/tests/.artifacts/build" 2>/dev/null
 exit "$RC"

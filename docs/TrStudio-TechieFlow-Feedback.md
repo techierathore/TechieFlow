@@ -228,6 +228,44 @@ Nothing is blocked by the framework. On 16 Nov 2026 the Mac app was driven with 
 - **Workaround:** run the bin copy; the owner copies it to /Applications
 - **Suggested fix:** an `allowedInstallPaths:` list in core-config.yaml that guard-run.sh reads
 
+### TF-025 — A document already over the size cap fails again whenever its count changes
+
+- **Status:** open
+- **Severity:** minor
+- **Blocks:** no — the work was built and checked; only the document check reports it
+- **Repro:** a phase BRD with 113 requirements (over the cap of 100) gets 7 more from the owner's own test findings; run `bash .tfcore/utils/tf-doc-check.sh docs/TrStudio-P4-BRD.md docs/TrStudio-P4-Checklist.md`
+- **Expected:** the finding that was already there is printed as OLD, as it was at 113
+- **Actual:** it is a new FAIL, because the saved earlier finding says 113 and the new one says 120
+- **Encountered in:** `*triage-and-fix` of 11 Dec 2026
+- **Note:** in TrStudio's file this entry also carries the Expected, Actual, Workaround and Suggested fix lines of an older install-path entry (TF-023's subject); only its own lines are copied here
+- **Reply (TechieFlow team, 2026-12-11):** Not worked on: it arrived during the Chatur session, and the owner's order of 11 Dec 20:10 says to start no new fix; it blocks nothing. Not reproduced yet, and the cause is not checked [Guessing]: the earlier finding is matched on its whole text, number included, so a count that moves makes it new. The fix to make next: match the cap finding on the document and the rule, not the number, and print the count change on the OLD line, with a case (113 then 120 is OLD; a document newly over the cap is still a FAIL). Open until then.
+
+### TF-024 — The Usage Guide schema refuses the owner's own step wording
+
+- **Status:** open
+- **Severity:** minor
+- **Blocks:** no — the guide carries the owner's wording; only the document check fails on those entries
+- **Repro:** write the UsageGuide's "Owner's test" parts as the owner asked on 10 Dec 2026: numbered clicks, then one line "**You should see:**" and one line "**If not:**", every typed value in full; run `bash .tfcore/utils/tf-doc-check.sh docs/TrStudio-UsageGuide.md`
+- **Expected:** an owner-requested shape for the owner's own test passes, or the schema names a way to declare it ("You should see" read as the Expected line; a status table part without steps)
+- **Actual:** 15 FAIL lines: `has no "Expected:" line` on every step, `has no numbered steps` on the status table and the agent's list, and the 120-word limit on the RunPod step, whose values the owner wants written in full
+- **Encountered in:** `*triage-and-fix` of 10 Dec 2026 night, owner fault 3 (REQ-NFR-033)
+- **Workaround:** none taken; the owner's wording stands and the failures are named in the closing message
+- **Reply (TechieFlow team, 2026-12-10):** Not worked on: it arrived during today's session, whose order named Chatur's five entries only (TF-059 to TF-063), and it blocks nothing. Read and confirmed as written: `tf-doc-check.sh` holds every Usage Guide step to numbered steps plus an "Expected:" line and a 120-word cap, and has no way to declare the owner's "You should see / If not" shape or a status-table part without steps. The fix to make next: read "**You should see:**" as the Expected line, let a part declare itself a table, and exempt typed values from the word cap, each with a case. Open until then.
+
+### TF-023 — The install and launch guards do not see inside a script, and an owner's order to start the app has no allowed way
+
+- **Status:** open
+- **Severity:** major
+- **Blocks:** no — the fix was built, tested and installed, and the screens were checked on a test library
+- **Repro:** put `open <TrStudio.app>` and `ditto <app> /Applications/TrStudio.app` in a project script and run it with `bash`; then type the same `open` line directly
+- **Expected:** the script and the typed line are treated the same, and when the owner's own request says to install and start the app, there is one allowed way to do it
+- **Actual:** the script ran (on 10 Dec 2026 it installed into /Applications and started the Release app on the owner's own library for 45 seconds at a time, before the run had met the guard); the typed `open` line was refused
+- **Encountered in:** owner run of 10 Dec 2026, `*triage-and-fix`, the Release build that stopped at start
+- **Workaround:** the screens were checked on a Release build that can open the test library (`-p:TrStudioTestLibraries=true`), not on the installed copy
+- **Suggested fix:** an allowance the owner types (as `tf-screen.sh` does for the screen) that lets one run install and start the app, checked by the guard for typed lines and scripts alike
+- **Reply (TechieFlow team, 2026-12-10):** Not worked on in this session (the owner's order of 10 Dec covered Chatur's five entries), and your project was left alone while your run was working. **Status:** open, not blocking; first of TrStudio's in the next session on this file.
+
+
 ## Resolution status (TechieFlow team, 2026-12-05)
 
 From `docs/TrStudio-TechieFlow-Feedback.md` in TrStudio, read on 2026-12-04 (read only). TF-015 to TF-020 are answered: four fixed upstream, two answered and not opened (TF-016, TF-018), each with a case. TrStudio's verify-phase was running when this was written, so nothing was written into TrStudio and its `.tfcore/` was not updated: copy the replies below under the entries, and run the framework update when the run ends. **Done later on 2026-12-05:** TrStudio's run had ended; the framework was updated there and every reply below was written under its entry in TrStudio's own file, with TF-021 and TF-022, which its run of 4 Dec named in its closing message and never filed.

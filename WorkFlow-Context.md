@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-12-09, Mac mini (project A's seven entries, disputed checks, `*owner-findings`, release check grades every screen and the Mac head). |
+| Last updated | 2026-12-11, Mac mini (Chatur TF-059 to TF-063; Chatur not updated: release check stopped; Mac Start open). |
 | Branch | Work since Session 3 is on `dev`. The owner commits. |
 
 ---
@@ -114,26 +114,28 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 |---|---|
 | **Distribution**: an npm package with a validation workflow; publishing it remains (FR-48 to FR-52). | Owner action |
 | Three requirements name a **script that has not been written**: FR-58, FR-60, FR-61. The idea-stage commands still emit no run record (FR-34, FR-60). | Maintainer |
-| **Model routing is enabled in three repositories.** Turn one on with `bash .tfcore/utils/tf-routing.sh on` (Routing-Guide §2b). | Owner decision, per project |
+| **Model routing is on in three repositories**; `tf-routing.sh on` turns it on (Routing-Guide §2b). | Owner decision |
 | **Open misses**: `docs/TechieFlow-Misses.md`. | Maintainer |
-| **The real-app check** grades web and Mac heads; a screen left ungraded or a row only the new checker fails stops a release (9 Dec). TrStudio has not been run on it. | Maintainer, owner |
+| **The real-app check** stops a release on an ungraded screen, a row only the new checker fails, or no Mac app signed in through its form (Chatur). Chatur's seeds are patched on the copy (`copy_replace`) until Chatur takes the change. | Maintainer, Chatur |
+| **Open entries**: Chatur TF-061; project A TF-091, TF-092; TrStudio TF-023, TF-024. Project A's TF-093/094 fixed, not yet delivered. | Maintainer |
+| **Committed secrets**: TrStudio `tests/verify/testsettings.json` (login password), TechieRag `livetests.settings.example.json` (database password). | Owner action |
 | **Not proved on real machines**: window restore, Mac `--env`, NAT fallback, launch guards. | Maintainer |
 | **Chatur and TrStudio cannot verify until their tests change** (feedback replies, 1 Dec). | Those projects |
 | **TfLens** must read the miss stream before its figures are quotable. | Separate repo |
 | **v1.3.2 is the last tag; the owner names the next** (never in a file). 9 Dec's framework is in all seven scaffolded projects. | Owner (tag, deploy) |
-| `tf-test-guard.sh` does not cover the Windows-side dotnet rungs. | Maintainer |
-| Linux CI has no Playwright, so browser cases are skipped there. | Owner decision |
+| `tf-test-guard.sh` misses Windows dotnet rungs. | Maintainer |
+| Linux CI skips browser cases (no Playwright). | Owner decision |
 | `tests/requirements` grades FR lines naming one regression case by the whole suite. | Maintainer |
 | Drop `BASE_URL`/`CDP_URL` from `tf-verify-tests.sh` next minor release. | Maintainer |
 | **TrBlazeUI TR-004**: disabled menu items lack `aria-disabled`; the menu bar ignores Escape. `tf-menus.mjs` works around both. | TrBlazeUI |
-| **Mockup parity pairs live rows with sample rows by position** (MISS-TechieFlow-20261003-02), so data in another order gives row-level icon findings; Chatur's Repository rows are blocked on it. | Maintainer |
+| **Mockup parity pairs live and sample rows by position** (MISS-TechieFlow-20261003-02): data in another order gives icon findings. | Maintainer |
 | **Blazor Hybrid heads owe OS zoom** (standards §9b): TrSetup lacks it and the macOS 27 scene rule; TrStudio's is unbuilt (GitHub Packages 401); one private project unchecked. | Those projects |
-| **TrSetup tracks thousands of build-output files**; `bash .tfcore/utils/tf-gitignore-audit.sh <repo>` prints the fix. | Owner action |
+| **TrSetup tracks build output**; `tf-gitignore-audit.sh <repo>` prints the fix. | Owner action |
 | **Both library packages need republishing** so the persona fixes reach consumers (TR-002, TR-RAG-002). | Owner action |
 | **TechieRag holds two products in one repository**: split it, or teach telemetry about it. | Owner decision |
 | **Mockup parity needs anchored mockups.** A project whose mockups carry no `data-testid` is reported ungradeable. | Per project |
-| **The scripts are not technology-neutral, though the personas and tasks are**: `tf-build.sh` is .NET's and the browser layer Playwright's, so another stack gets only the documents and telemetry (MISS-TechieFlow-20260912-06). | Owner decision |
-| Two owner-owned HTML documents name the pre-2026 layout. | Owner action |
+| **The scripts are .NET and Playwright only**; another stack gets the documents and telemetry (MISS-TechieFlow-20260912-06). | Owner decision |
+| Two owner HTML documents show the old layout. | Owner action |
 
 
 ---

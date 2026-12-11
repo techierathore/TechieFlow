@@ -22,7 +22,9 @@ one copy of an app, first with the framework the app has today (old), then with 
   * fails on the old, passes on the new: counted.
   * held: the new run graded it "Verified, framework check disputed (TF-n)": listed apart and never counted as a pass;
     one the old run passed outright stops the release (the new checker fails it);
-  * ungraded: a listed screen the screen check, or (web) the mockup check, did not grade on a head: stops the release;
+  * ungraded: a listed screen the screen check, or (web) the mockup check, did not grade on a head (on the Mac, one it
+    never reached too): stops the release; and stamp-ok refuses a framework whose check graded no Mac app behind its own
+    sign-in page (--mac-login, the new run's Mac screens.json files; owner, 10 Dec 2026);
   * accepted: a row only the new framework fails whose finding was measured and is the app's (--accept <json>,
     {"<row>": "<what was measured>"}, kept beside the app's settings): listed with the measurement, recorded in the
     stamp, and does not stop the release. A row named there that the new framework passes is said to be stale.
@@ -72,7 +74,8 @@ def coverage(list_file, screens_file, parity_file, head):
             continue                        # a role's variant is graded with its screen
         name = s.get("name", "")
         r = next((x for x in scr if x.get("name") == name), None)
-        if not r or r.get("render") in (None, "", "NOT-MEASURED", "SKIPPED"):
+        # on the Mac a screen the check never reached was not graded either (Chatur TF-063: 10 of 12 "unreachable")
+        if not r or r.get("render") in (None, "", "NOT-MEASURED", "SKIPPED") or (head == "mac" and r.get("render") == "UNREACHABLE"):
             out.append({"screen": name, "check": "screen", "why": (r or {}).get("render") or "not in the screen check's result"})
         if head == "web" and s.get("mockup"):
             stem = os.path.splitext(os.path.basename(s["mockup"]))[0]
@@ -152,6 +155,11 @@ def main(argv):
             print(f"the real-app check of {r.get('date')} on {a} found {len(r['stops'])} row(s) that pass on the framework the app has "
                   "and fail on this one: " + ", ".join(r["stops"][:8]) + (" …" if len(r["stops"]) > 8 else ""))
             return 1
+        # a Mac app behind its own sign-in page must have been graded (owner, 10 Dec 2026, Chatur TF-063)
+        if not any(r.get("mac_signed_in") and not r.get("ungraded") for r in s["apps"].values()):
+            print("the real-app check of this framework graded no Mac app behind its sign-in page; run it on a Mac app that opens on "
+                  "Sign in (bash scripts/tf-real-app-check.sh Chatur) and grade every screen there")
+            return 1
         print("real-app check clean: " + "; ".join(f"{a}, {r.get('date')}, {r.get('rows')} row(s)" for a, r in s["apps"].items()) + f"; framework {now}")
         return 0
     if argv[0] == "coverage" and len(argv) >= 3 and "--out" in argv:
@@ -178,6 +186,10 @@ def main(argv):
             ph = os.path.basename(f).split("-p")[-1].split("-")[0]
             gaps += [dict(g, head=c.get("head"), phase=ph, side=os.path.basename(f).split("-")[0]) for g in c.get("ungraded", [])]
         gaps = [g for g in gaps if g["side"] == "new"]
+        # --mac-login <new-mac screens.json…>: the Mac window was signed in through its own form in every phase
+        logs = [json.load(open(f, encoding="utf-8")).get("login") or {} for f in (take("--mac-login") if "--mac-login" in rest else []) if os.path.isfile(f)]
+        # every phase signed in, and at least one through the form (the app keeps its session for the next phase)
+        mac_in = bool(logs) and all(l.get("driven") for l in logs) and any(not l.get("already") for l in logs)
         count = lambda rows: "; ".join(f"{h}: " + ", ".join(f"{v} {k}" for k, v in sorted(
             {x['verdict']: sum(1 for y in rows.values() if y['verdict'] == x['verdict'] and y['head'] == h) for x in rows.values() if x['head'] == h}.items()))
             for h in sorted({x['head'] for x in rows.values()}))
@@ -224,7 +236,7 @@ def main(argv):
             s["apps"][app] = {"date": s["date"], "rows": len(new), "passed_old": sum(1 for x in old.values() if x["verdict"] == "PASS"),
                               "passed_new": sum(1 for x in new.values() if x["verdict"] == "PASS" and not held_by(x)), "stops": [f["id"] for f in stops],
                               "fails_on_both": len(both) if "--private" in rest else [f["id"] for f in both], "not_sorted": len(unsorted) if "--private" in rest else [f["id"] for f in unsorted],
-                              "held": len(held), "ungraded": len(gaps), "accepted": len(accepted) if "--private" in rest else [f["id"] for f in accepted], "secs": secs}
+                              "held": len(held), "ungraded": len(gaps), "mac_signed_in": mac_in, "accepted": len(accepted) if "--private" in rest else [f["id"] for f in accepted], "secs": secs}
             os.makedirs(os.path.dirname(STAMP), exist_ok=True)
             with open(STAMP, "w", encoding="utf-8") as fh:
                 json.dump(s, fh, indent=1)

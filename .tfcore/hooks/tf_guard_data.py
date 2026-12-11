@@ -36,6 +36,70 @@ ENV_OK = re.compile(r"^(TF_[A-Z0-9_]*|TZ|CI|LANG|LC_[A-Z]+|PATH|HOME|TMPDIR|TMP|
 USER_SECRETS = re.compile(r"(?i)microsoft[\\/]+usersecrets|\.microsoft/usersecrets")
 SECRET_FILE = re.compile(r"(?i)(^|[\\/])(testsettings\.local\.json|secrets\.json|\.env(\.(?!example|sample|template)[\w.-]+)?|"
                          r"[\w.-]+\.(pfx|p12)|id_rsa|id_ed25519)$")
+# Chatur TF-059 (10 Dec 2026): `head -60 tests/verify/test-settings.json` printed three passwords and a model key, because
+# only the framework's own file names were matched. A data file under a tests/ folder is a secrets file by what it holds:
+# a password, key, token or secret key with a real value (an empty one, or a <placeholder>, is the committed shape).
+DATA_FILE = re.compile(r"(?i)\.(json|jsonc|ya?ml|ini|toml|env|config|properties|xml|runsettings)$")
+# a key that ENDS in one of these words ("tokens_out" is a count); a bare "key" only with a value shaped like one (16+
+# letters and digits mixed: a ComfyUI option's "key" is "h264", a screen list's "settings/measurements"); a connection string only with a Password= in it
+SECRET_KEY = re.compile(r"(?i)(pass(word|wd)?|pwd|secret|api[_-]?key|token|private[_-]?key|credentials?|access[_-]?key)$")
+KEY_LIKE = re.compile(r"^(?=.*\d)(?=.*[A-Za-z])[A-Za-z0-9_.+=-]{16,}$")   # not a route ("settings/measurements") or a name
+CONN_KEY = re.compile(r"(?i)conn(ection)?[_-]?str(ing)?$")
+CONN_PW = re.compile(r"(?i)(password|pwd)\s*=\s*([^;<\s][^;]*)")
+
+
+def _secret_pair(k, v):
+    k = str(k).split(".")[-1].strip()
+    if PLACEHOLDER.match(v):
+        return False
+    if CONN_KEY.search(k):
+        return bool(CONN_PW.search(v))
+    return bool(SECRET_KEY.search(k)) or (k.lower() == "key" and bool(KEY_LIKE.match(v.strip())))
+PLACEHOLDER = re.compile(r"(?i)^\s*$|^<[^>]*>$|^\$\{[^}]*\}$|^\{\{[^}]*\}\}$|^(x+|\*+|changeme|change-me|todo|tbd|none|null|your[ _-].*|example.*|placeholder.*)$")
+
+
+def _secret_values(obj):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(v, (dict, list)):
+                if _secret_values(v):
+                    return True
+            elif isinstance(v, str) and _secret_pair(k, v):
+                return True
+    elif isinstance(obj, list):
+        return any(_secret_values(v) for v in obj)
+    return False
+
+
+def holds_secrets(path, cwd="."):
+    """a data file under tests/ that holds a real secret value: refused whatever its name (Chatur TF-059)"""
+    p = os.path.normpath(os.path.join(cwd, os.path.expanduser(path.strip("\"'"))))
+    parts = p.replace("\\", "/").split("/")
+    if "tests" not in parts:
+        return False
+    # the files a person keeps under tests/: not run material (tests/.artifacts: a parity result's "token" is a word it
+    # measured) and not a lock file
+    below = parts[len(parts) - parts[::-1].index("tests"):]
+    if any(x.startswith(".") for x in below[:-1]) or below[-1:] == ["package-lock.json"] or not DATA_FILE.search(p) or not os.path.isfile(p):
+        return False
+    try:
+        if os.path.getsize(p) > 2_000_000:
+            return False
+        text = open(p, encoding="utf-8", errors="replace").read()
+    except OSError:
+        return False
+    if p.lower().endswith((".json", ".jsonc")):
+        try:
+            import json
+            return _secret_values(json.loads(re.sub(r"(?m)^\s*//.*$", "", text.lstrip("\ufeff"))))
+        except ValueError:
+            pass
+    for m in re.finditer(r"""(?m)["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\n,#]*)""", text):
+        if _secret_pair(m.group(1), m.group(2).strip()):
+            return True
+    return False
+
+
 CONTENT_FREE = {"ls", "stat", "test", "[", "[[", "wc", "file", "realpath", "dirname", "basename"}
 FLAG_SECRET = re.compile(r"(?i)^--?(password|passwd|pwd|secret|token|api-?key|apikey|access-?key|client-?secret|"
                          r"connection-?string|conn-?str)(=(.*))?$")
@@ -143,7 +207,7 @@ def check(ctx, head, args, words, cwd, raw_head):
         f["secret"].append("this reads or changes the user-secrets folder; it is the owner's, never an agent's")
     if h not in CONTENT_FREE and not h.startswith(("tf-testsettings", "-")):   # `[[ -f x ]]` tests a file, it reads nothing
         for a in _files_of(h, args):
-            if SECRET_FILE.search(a.strip("\"'")):
+            if SECRET_FILE.search(a.strip("\"'")) or (not a.startswith("-") and holds_secrets(a, cwd)):
                 f["secret"].append(f"`{head}` reads {os.path.basename(a.strip(chr(34) + chr(39)))}, a file that holds secrets")
                 break
     if h.startswith("python") and args and os.path.basename(args[0]) == "tf-testsettings.py" or h == "tf-testsettings.py":
@@ -264,7 +328,7 @@ def check_code(ctx, code):
         if USER_SECRETS.search(line):
             ctx.found["secret"].append("a program that reads the user-secrets folder")
             break
-        m = next((m for m in re.finditer(r"""["'`]([^"'`\n]*)["'`]""", line) if SECRET_FILE.search(m.group(1))), None)
+        m = next((m for m in re.finditer(r"""["'`]([^"'`\n]*)["'`]""", line) if SECRET_FILE.search(m.group(1)) or holds_secrets(m.group(1), ctx.cwd)), None)
         if m:
             ctx.found["secret"].append(f"a program that opens {os.path.basename(m.group(1))}, a file that holds secrets")
             break
@@ -281,7 +345,7 @@ def check_tool(ctx, tool, ti):
     pat = str(ti.get("pattern") or "") if tool in ("Glob",) else ""
     glob = str(ti.get("glob") or "")
     for x in (p, pat, glob):
-        if x and (USER_SECRETS.search(x) or SECRET_FILE.search(x.rstrip("/"))):
+        if x and (USER_SECRETS.search(x) or SECRET_FILE.search(x.rstrip("/")) or holds_secrets(x, ctx.cwd)):
             return f"the {tool} tool opens {x}: the user-secrets folder and files that hold secrets (testsettings.Local.json, " \
                    "secrets.json, .env) are never read, listed or written by an agent; a value reaches a program through tf-secret.sh"
     return None

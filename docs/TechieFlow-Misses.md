@@ -3,16 +3,19 @@
 | | |
 |---|---|
 | App | TechieFlow |
-| Count | 491 logged: 64 open, 424 fixed, 1 will not fix, 2 withdrawn |
+| Count | 501 logged: 67 open, 431 fixed, 1 will not fix, 2 withdrawn |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-12-08 |
+| Updated | 2026-12-11 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (64)
+## Open (67)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
+| MISS-TechieFlow-20261211-04 | 2026-12-11 by owner | the check was too weak | A small fix to the checker is proved only by re-testing a whole app for 2.5 to 4 hours, with no way to rerun just the part that failed and no time limit |
+| MISS-TechieFlow-20261211-03 | 2026-12-11 by owner | the check was too weak | The Mac screen check graded Chatur's Start OK as already on view while the window showed the Workbench |
+| MISS-TechieFlow-20261208-18 | 2026-12-08 by production | the check was too weak | Fault case suite_01b races under load: the fixture's sleeping process can outlive its kill for a moment, and the guard still sees the run going (failed once in UTC under parallel load, passes alone) |
 | MISS-TechieFlow-20261208-04 | 2026-12-08 by owner | the check was too weak | The Mac check once judged a click on a menu item as changing nothing (the hybrid fixture's Broken screen, Asia/Kolkata, 8 Dec), so the screen was UNREACHABLE instead of render ERROR; the same suite passed in UTC before and in Asia/Kolkata after. Cause not reproduced; the guess is that the error bar |
 | MISS-TechieFlow-20261207-08 | 2026-12-07 by owner | the check was too weak | 7 Dec: the command guard does not treat a line break as the end of a command, so a git command on the second line of a command, or below the first line of a run-material script, is not refused; found while fixing TrBlazeUI TF-008, not fixed. |
 | MISS-TechieFlow-20261207-07 | 2026-12-07 by owner | the check was too weak | 7 Dec: the run guard reads a framework script copied under tests/.artifacts as a shell command line and refuses to run it (a redirect writes /,), so the copy of an app the real-app check makes cannot be driven by hand from its own .tfcore; found while building that check. |
@@ -78,11 +81,18 @@
 | MISS-TechieFlow-20260904-01 | 2026-09-04 by owner | not sorted | no sentence recorded (wrong-behaviour, other, why: instruction-ignored) |
 | (no id, record 55) | 2026-09-05 by owner | not sorted | The first Session 4a task table put the owner questions inside table cells and the rows were too wide to read in a terminal, against the plain-words rule. |
 
-## Fixed (424)
+## Fixed (431)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
-| MISS-TechieFlow-20261208-18 | 2026-12-08 by production | 2026-12-08 by log-miss | the check was too weak | Fault case suite_01b races under load: the fixture's sleeping process can outlive its kill for a moment, and the guard still sees the run going (failed once in UTC under parallel load, passes alone) |
+| MISS-TechieFlow-20261211-05 | 2026-12-11 by owner | 2026-12-11 by log-miss | the check was too weak | The restart added to the Mac reach left the sign-out using the window from before the restart, so Register and Start went unreached |
+| MISS-TechieFlow-20261211-02 | 2026-12-11 by production | 2026-12-11 by log-miss | the check was too weak | The Mac screen check's search left the window on a settings page with no menu bar, so Register and Start, reached the day before, read unreachable |
+| MISS-TechieFlow-20261211-01 | 2026-12-11 by production | 2026-12-11 by log-miss | the check was too weak | The Mac screen check graded Settings / measurements on Project > Measurements, a page with the same label, and reported it reached |
+| MISS-TechieFlow-20261210-05 | 2026-12-10 by production | 2026-12-10 by log-miss | the check was too weak | Chatur TF-062: a sample row was graded on its icon when the app's row holds other data (another step kind) |
+| MISS-TechieFlow-20261210-04 | 2026-12-10 by production | 2026-12-10 by log-miss | the check was too weak | Chatur TF-061: a picker's adornment rule took the icon of another control in the box around the picker, so a Reset button read as having no icon |
+| MISS-TechieFlow-20261210-03 | 2026-12-10 by production | 2026-12-10 by log-miss | the check was too weak | Chatur TF-060: the standards scan refused NUGET_PACKAGES, the toolchain's own folder, as a test setting read from the environment |
+| MISS-TechieFlow-20261210-02 | 2026-12-10 by production | 2026-12-10 by log-miss | the check was too weak | Chatur TF-059: the secrets guard let an agent print tests/verify/test-settings.json, a test settings file holding passwords and a model key, because only the framework's own file names were refused |
+| MISS-TechieFlow-20261210-01 | 2026-12-10 by production | 2026-12-10 by log-miss | the check was too weak | Chatur TF-063: the Mac app screen check never signed in when the project keeps its test users where its usage guide says, so 10 of 12 phase 1 screens and every later phase read unreachable |
 | MISS-TechieFlow-20261208-17 | 2026-12-08 by production | 2026-12-08 by log-miss | the check was too weak | Maintainer: tf-parity-pair.mjs was split out of the mockup check without adding it to the fixture copy lists; 42 fault and 2 regression cases failed until the suites ran |
 | MISS-TechieFlow-20261208-16 | 2026-12-08 by production | 2026-12-08 by log-miss | the check was too weak | Mac screen check: Sign in could not be graded once a test profile remembered its sign-in, and the screen the app opens on (Home) read UNREACHABLE when its own control changed nothing |
 | MISS-TechieFlow-20261208-15 | 2026-12-08 by production | 2026-12-08 by log-miss | the check was too weak | Verdict: a Mac comparison that did not have a screen on view (NOT-MEASURED, one screen at a time) failed that screen's rows as not driven, though a screen not given is only a note |

@@ -60,6 +60,59 @@ Defects found in the **TechieFlow framework itself** (`.tfcore/`) while building
   **Fixed in AstroLyfe's `.tfcore`:** deployed with `update-framework.sh` on 2026-11-19 (evening). The run is not resumed.
   **Check it here:** `*develop-status AstroLyfe` reads "stopped: build-p1 blocked" with the blocker. After the AppManager sign-in fix, `*develop-end-to-end AstroLyfe --resume --model claude-opus-5-5`; the window then follows it to its end.
 
+### TF-094 — The database-reach check flags a test file that calls the shared guard, because the guard file opens no connection itself
+
+- **Blocks:** yes — `tf-verify-list.sh` refuses to start the verify until it passes; worked around in the test file (below).
+- **Status:** fixed upstream 2026-12-11; not in this project's `.tfcore/` until the next framework update.
+- **Severity:** major (a verify cannot start on a correct test)
+- **Repro:** `bash .tfcore/utils/tf-verify-list.sh AstroLyfe <ids> --phase 2`. `tests/unit/AstroAPI.Tests/ScriptFile.cs` calls `AstroLyfe.TestSupport.TestDb.Guard(...)` before `new NpgsqlConnection`. `tests/unit/TestDb.cs` refuses the owner's databases but builds only connection strings, so `tf-db-reach.py` check 4 never counts it as a guard (guards are taken from `openers` only, line 224), and the `TestDb` stem is not in `stems`.
+- **Expected:** a file that refuses the owner's databases counts as a guard whether or not it opens a connection itself.
+- **Actual:** `FAIL 4 … ScriptFile.cs opens a database without going through something that refuses the owner's databases`.
+- **Encountered in:** `*verify` phase 2, 11 Dec 2026.
+- **Workaround:** `ScriptFile.RunAsync` also refuses `TestDb.OwnerDatabases` directly before it opens the connection (test code only).
+- **Suggested fix:** in check 4, take guards from every scanned file, not only from openers.
+- **Reply (TechieFlow team, 2026-12-11):** Fixed upstream as suggested: check 4 of `tf-db-reach.py` takes its guards from every scanned file, so `TestDb.cs`, which refuses the owner's databases and only builds connection strings, now counts, and a test calling `TestDb.Guard(...)` passes. Case `as_094` (a: the guard file that opens nothing counts, fails on 9 Dec's framework; b: control, a file that opens a database and calls no guard still fails). Not yet in this project's `.tfcore/`: today's update went into Chatur only, by the owner's order; your workaround in `ScriptFile.RunAsync` can stay or go after the next update.
+
+### TF-093 — The build's test-users check spins for 40 minutes at full processor on changed test files
+
+- **Blocks:** no — the stuck check was stopped and the builds went on.
+- **Status:** fixed upstream 2026-12-11; not in this project's `.tfcore/` until the next framework update.
+- **Severity:** major (every build of a pass hangs until someone looks)
+- **Repro:** AstroLyfe on the Mac mini, two builders at once, each running `bash .tfcore/utils/tf-build.sh build` after adding test files (a Playwright spec, xUnit files, a stand-in model under `tests/verify/model-standin/`). `tf-test-users-check.py --changed --emit build-phase` ran 43 minutes in state R and never ended.
+- **Expected:** the check ends in seconds, or after a time limit says it could not finish.
+- **Actual:** no output, 100 % of one core, until stopped by hand.
+- **Encountered in:** `*triage-and-fix AstroLyfe`, 11 Dec 2026.
+- **Workaround:** stop the Python process; `tf-build.sh` then carries on.
+- **Suggested fix:** a time limit on the check, and a look at the `QUOTED` pattern in `addresses()` for runaway backtracking on a long line.
+- **Reply (TechieFlow team, 2026-12-11):** Fixed upstream; your guess was right. In `QUOTED` a backslash could match either branch of `(?:\\.|(?!q).)`, so an unclosed string with a long run of escaped backslashes backtracked without end: each two more multiplied the time by about 7 (18 took 5.8 s, a few dozen never end). The branches no longer overlap; the same addresses are found. Case `as_093` (a: a line with 60 escaped backslashes is read at once, fails on 9 Dec's framework; b: control, quoted, escaped and interpolated addresses are still found). No time limit was added: the pattern was the cause. Not yet in this project's `.tfcore/` (Chatur only today, by the owner's order).
+
+### TF-092 — The mockup comparison says a button has no icon when the app's button carries one
+
+- **Blocks:** yes — REQ-UI-137, REQ-UI-138, REQ-UI-140 and REQ-NFR-030 fail the mockup check on Notebook pages for this one finding.
+- **Status:** open, filed 2026-12-10
+- **Severity:** major (a false failure holds four rows)
+- **Repro:** AstroLyfe test web host, `/ReferenceData/NotebookPages` with `tests/verify/seed/notebook-pages.sh` run. `tf-mockup-parity.sh --base http://localhost:9323 --screen notebook-pages=/ReferenceData/NotebookPages --list tests/.artifacts/verify/list.json`.
+- **Expected:** `btn-load-pages` agrees: the mockup's button and the app's both hold one 16 px `<svg>` before the words "Load notebook pages".
+- **Actual:** "mockup carries an icon here; the app does not" for `btn-load-pages` at 1280 and 390, light and dark. Measured in the same page: the app's button holds an `<svg>` 16 × 16 with one client rect, not inside any `[data-tf-state]`. Calculation rules' `btn-add-rule`, with the same markup from the same component, passes.
+- **Encountered in:** `*triage-and-fix AstroLyfe`, 9–10 Dec 2026, verify of REQ-UI-131 .. REQ-UI-140.
+- **Workaround:** none in the app; nothing in the app is wrong.
+- **Suggested fix:** check the sample-row icon stripping (the cards under `pages-grid` are sample rows with their own button icons): it seems to take icon ids from a box that does not hold them.
+- **Reply (TechieFlow team, 2026-12-10):** Not fixed in this session, and not reproduced: the owner's order of 10 Dec named Chatur's five entries only, and no other project was run. What reaches it: Chatur TF-061 had the same symptom (a button that holds its icon read as having none) and one cause of it is fixed. A picker's adornment was taken from the nearest box, so a button with its own icon in that box could be counted as the picker's (case `ch_061a`). Your `pages-grid` cards are sample rows with their own button icons beside `btn-load-pages`, which is the shape your suggested fix names. An icon finding now also carries `app_html` (the app element's outerHTML, first 300 characters). **Status:** open, blocking, first in line for the next session on this file. **Check it here** after your next framework update: rerun your repro; if the finding stays, send its `app_html` line.
+
+### TF-091 — The Mac screen check cannot open a screen reached only from the user menu
+
+- **Blocks:** no — REQ-FN-057 stays Verified on the web head; the Mac window shows "not measured".
+- **Status:** open, filed 2026-12-09. Re-run 9 Dec 2026, 22:45, Mac app on AstroLyfeVerify: `tf-verify-screens.sh --appium … --nav "User profile=Signed in through AppManager>User profile"` still UNREACHABLE ("no \"Signed in through AppManager\" control was on view"). Holds no row: REQ-FN-057 stays Verified on the web head.
+- **Severity:** minor
+- **Repro:** Mac head with `--profile Verify`, signed in; `tf-verify-screens.sh --appium http://localhost:4723 --route-value id=4 --list …` with `--nav "User profile=Signed in through AppManager>User profile"` (the user menu button's tooltip) or `Admin AstroLyfe>User profile`.
+- **Expected:** the check opens the user menu and clicks User profile, as a person does.
+- **Actual:** "User profile was not reached … no control was on view"; the other 11 screens reach.
+- **Encountered in:** `*triage-and-fix AstroLyfe`, 9 Dec 2026.
+- **Workaround:** none; User profile is graded on the web head.
+- **Suggested fix:** match a menu button by its tooltip and by its visible name in a web view, and report the labels the window does list when a click fails.
+- **Reply (TechieFlow team, 2026-12-10):** Not fixed for your `--nav` line; changed without it, not proved on your app. The Mac check now opens pop-up buttons and the code's own menu triggers (`MenubarTrigger`, `DropdownMenuTrigger`) when it looks for a control. With no `--nav`, a screen whose control sits inside a user menu is found there: on Chatur's Mac app, Settings is reached by "CO Chatur Owner" > "Settings" (case `ch_063f`). A `--nav` step is still matched by its visible label, not by a tooltip, so `Signed in through AppManager>User profile` still fails. **Status:** open. **Check it here:** drop the `--nav` for User profile and run the Mac screen check; the line says which menu it opened.
+
+
 ## Replies from TechieFlow
 
 ### Resolution status (TechieFlow team, 2026-12-09)

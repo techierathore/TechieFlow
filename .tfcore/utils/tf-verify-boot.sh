@@ -63,7 +63,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/tf-portable.sh"   # bash-4 and GNU-only spellings go through the shim (stock Mac)
 source "$HERE/tf-boot-launch.sh"   # published builds, launch arguments, attaching, adopt
-# an app booted for a verify runs `git` by name under the guard: never a write to the project's repository (Chatur TF-037)
+# an app booted for a verify runs `git` under the guard: it never writes to the project's repository (Chatur TF-037)
 [[ "${1:-}" == start ]] && { source "$HERE/tf-test-guard.sh"; tf_test_guard "$PWD"; }
 DIR="tests/.artifacts/verify"; STATE="$DIR/boot.json"; LOG="$DIR/app.log"; KEYED=""
 mkdir -p "$DIR"
@@ -100,7 +100,7 @@ for p in os.environ["TF_BOOT_FILES"].split():
     s=json.load(open(p)); s[sys.argv[1]]=json.loads(sys.argv[2]); json.dump(s,open(p,"w"),indent=1)' "$1" "$2"
 }
 
-# The Windows heads this folder's boot records say are up, checked against the running processes (tf-boot-heads.py).
+# The Windows heads this folder's boot records say are up, checked against running processes (tf-boot-heads.py).
 # Prints "<count>|<what was counted>"; $1 the folder, $2 this boot's own port (left out).
 other_heads() { python3 "$HERE/tf-boot-heads.py" "$1" "${2:-}"; }
 
@@ -412,7 +412,7 @@ if [[ "$HEAD" == windows && -n "$PROJECT" ]] && ! is_hybrid "$PROJECT"; then
   echo "NONE head=windows kind=no-webview reason=$PROJECT is a MAUI app with no BlazorWebView (no AddMauiBlazorWebView, no <BlazorWebView>): it has no web view, so it is not drivable over CDP; its rows are graded by their tests"; exit 2
 fi
 if [[ $DRYRUN -eq 1 ]]; then echo "PICK head=${HEAD:-none} project=${PROJECT:-none}"; exit 0; fi
-# the app's own data places, before a desktop head starts; `stop` says what the app wrote there (owner, 30 Nov 2026, rule c)
+# the app.s data places before a desktop head starts; `stop` says what the app wrote there (owner 30 Nov, rule c)
 case "$HEAD" in windows|maccatalyst) python3 "$HERE/tf-profile-watch.py" snapshot "${PROJECT:-}" >/dev/null 2>&1 ;; esac
 case "$HEAD" in
   android|ios)
@@ -427,7 +427,7 @@ case "$HEAD" in
   *) echo "NONE reason=unknown head $HEAD"; exit 3 ;;
 esac
 [[ -n "$PROJECT" ]] || { write_state "$HEAD" none "" "" "" "" "no project for head $HEAD" host "$PLATFORM"; echo "NONE head=$HEAD reason=no project found for that head; name one with --project"; exit 2; }
-# the owner's screen switch (tf-screen.sh): a desktop head opens a window, so it is not started; its screens are listed as skipped
+# tf-screen.sh on (the owner uses the screen): no desktop head starts; its screens read skipped
 if [[ "$HEAD" == maccatalyst || "$HEAD" == windows ]] && bash "$HERE/tf-screen.sh" status >/dev/null 2>&1; then
   write_state "$HEAD" none "" "" "" "$PROJECT" "skipped: the owner is using this screen (tf-screen.sh)" owner-screen "$PLATFORM"
   echo "NONE head=$HEAD kind=owner-screen reason=skipped: the owner is using this screen (bash .tfcore/utils/tf-screen.sh status); its screens are not checked and are listed as skipped, never passed"; exit 2
@@ -502,6 +502,7 @@ PY
   [[ $crc -eq 1 ]] && grep -E '^FAIL' <<<"$chk" | sed 's/^FAIL/WARN (fatal from macOS 27)/' >&2
   if [[ -n "$PUB" ]]; then APP="$PUB"; RUNG="published build $PUB"; else   # AstroLyfe TF-067: adopted, never built
   BARGS=(-f "$TFM" -c "${CONFIG:-Debug}")
+  while read -r a; do BARGS+=("$a"); done < <(bash "$HERE/tf-mac-buildargs.sh" "$PROJECT" 2> >(tee -a "$LOG" >&2))
   echo "### build $PROJECT -f $TFM" >> "$LOG"
   out="$(bash "$HERE/tf-build.sh" build "$PROJECT" -- "${BARGS[@]}" 2>&1)"; brc=$?
   # A Mac Catalyst SDK names the one Xcode it was made for and refuses a newer one; tf-build.sh builds

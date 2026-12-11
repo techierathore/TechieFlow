@@ -123,7 +123,8 @@ PY
   [ $rc = 3 ] && grep -q 'was of another framework version' <<<"$out" \
     && ok real_app_08c "it also refuses when no check is on record, and when the check on record was of another framework version" \
     || bad real_app_08c "rc=$rc $(head -1 <<<"$out" | cut -c1-220)"
-  TF_REAL_APP_STAMP="$d/stamp.json" python3 "$py" compare Fx --old "$d/old.json" --new "$d/good.json" --write > "$d/good.out" 2>&1; rc=$?
+  printf '%s' '{"login":{"driven":true,"reason":"signed in as owner in the app'"'"'s window"}}' > "$d/mac-p1.json"   # a Mac app signed in through its form (TF-063)
+  TF_REAL_APP_STAMP="$d/stamp.json" python3 "$py" compare Fx --old "$d/old.json" --new "$d/good.json" --write --mac-login "$d/mac-p1.json" > "$d/good.out" 2>&1; rc=$?
   out="$(TF_REAL_APP_CHECK=on TF_REAL_APP_STAMP="$d/stamp.json" bash "$up" "$d/app" 2>&1)"
   [ $rc = 0 ] && grep -q '^CLEAN: ' "$d/good.out" && grep -q 'Fails on both .*: 4\.' "$d/good.out" && grep -q 'real-app check clean: Fx' <<<"$out" && ! grep -q 'Refusing to put' <<<"$out" \
     && ok real_app_08d "control: rows that fail on both stop nothing: the update goes through and says which app it was checked on" \

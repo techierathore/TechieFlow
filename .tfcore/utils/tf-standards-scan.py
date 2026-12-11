@@ -23,7 +23,9 @@ import sys
 
 SKIP = {"node_modules", "bin", "obj", ".artifacts", ".git", ".tfcore", ".claude", ".opencode", "dist", "build", ".verify", "playwright-report", "test-results"}
 CODE = (".ts", ".tsx", ".js", ".mjs", ".cjs", ".cs", ".py", ".ps1", ".java", ".kt")
-ALLOWED = re.compile(r"^(TF_[A-Z0-9_]*|APPIUM_URL|CI|PATH|HOME|TMPDIR|TEMP|TMP|TZ|PWD|USERPROFILE|LOCALAPPDATA|APPDATA|PROGRAMDATA|PROGRAMFILES)$")
+# NUGET_PACKAGES and DOTNET_ROOT are the toolchain's own folders, set by the machine for dotnet as PATH is: a test that
+# builds a fixture project must find the same packages dotnet uses (Chatur TF-060).
+ALLOWED = re.compile(r"^(TF_[A-Z0-9_]*|APPIUM_URL|CI|PATH|HOME|TMPDIR|TEMP|TMP|TZ|PWD|USERPROFILE|LOCALAPPDATA|APPDATA|PROGRAMDATA|PROGRAMFILES|NUGET_PACKAGES|DOTNET_ROOT)$")
 READS = [
     re.compile(r"process\.env\.([A-Za-z_][A-Za-z0-9_]*)"),
     re.compile(r"process\.env\[\s*['\"`]([^'\"`]+)['\"`]\s*\]"),

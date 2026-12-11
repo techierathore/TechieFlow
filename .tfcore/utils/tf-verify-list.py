@@ -25,7 +25,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tf_nav import navigation  # noqa: E402
+from tf_nav import after_sign_in, menu_triggers, navigation  # noqa: E402
 
 NA = {"n/a"}
 
@@ -554,7 +554,8 @@ def main(argv):
         # "phases": every phase with a checklist, so the test run can tell a project with several
         json.dump({"app": app, "scope": scope, "phase": phase, "phases": have, "kind": cfg("appKind", "app"), "checklist": cl,
                    "rows": work, "screens": screen_list, "screens_source": source, "unresolved": unresolved, "test_users": users,
-                   "skipped_na": skipped, "total": len(rows), "boot_parts": parts, "links": graph}, f, indent=1)
+                   "skipped_na": skipped, "total": len(rows), "boot_parts": parts, "links": graph,
+                   "after_sign_in": after_sign_in(), "menu_triggers": menu_triggers()}, f, indent=1)
     print()
     print(f"JSON: {out_path}")
     return 0

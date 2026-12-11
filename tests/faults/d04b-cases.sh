@@ -88,7 +88,8 @@ N30_CASES+=(ch_054)
 # --- Chatur TF-056: a sample row was graded on the icon of the app's own, different row --------------------------------
 # Chatur's mockup draws step 2 of verify-phase as "step · check" with no icon, marked data-tf-sample; the app opens on
 # another process whose step 2 is "owner stops" with an icon, and 15 rows read "app carries an icon the mockup does
-# not". Inside a sample box an icon the app adds is now its data's, not a finding. Controls: a sample row drawn
+# not". Inside a sample box an icon the app adds is now its data's, not a finding. Controls: a sample row drawn (with the same
+# text: a row of other text is other data, Chatur TF-062, 10 Dec)
 # without the mockup's icon still fails (as ch_005), and an extra icon outside any sample box still fails.
 ch_056() {
   [[ -n "$(_pw_dir)" ]] || { printf 'skipped: ch_056 — needs playwright\n'; return; }
@@ -103,7 +104,7 @@ ch_056() {
 HTML
   cat > "$d/site/p/index.html" <<HTML
 <!doctype html><html><head><meta charset="utf-8">$css</head><body><div data-testid="window"><h1 data-testid="title">Steps</h1>
-<table><tbody><tr data-testid="step-1"><td data-testid="kind-1">owner stops</td></tr>
+<table><tbody><tr data-testid="step-1"><td data-testid="kind-1">step · build</td></tr>
 <tr data-testid="step-2"><td data-testid="kind-2">$I owner stops</td></tr></tbody></table>
 <p data-testid="legend">$I Legend</p></div></body></html>
 HTML

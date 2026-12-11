@@ -27,11 +27,14 @@
 // Hybrid form takes text, Lekhak TF-026), then its "Sign in" or "Log in" button is clicked. A first screen with no
 // password field and no such button is a window already signed in (project A TF-074). screens.json `login` says
 // whether that worked and why not. When it did not, every screen nothing reached is NOT-MEASURED with that reason.
+// Chatur TF-063: else the usage guide's owner-role test user (tf-testsettings.mjs); the ways to a screen beyond the
+// code's path, signing out and in, seeds and a restart are in tf-native-reach.mjs.
 // Project A TF-074 also: a screen the code's labels do not reach is reached by the toolbar, tab or menu control
 // named for it (label or title, which is where a web view puts a tooltip; "Home" for "Home (Grower)"), on view or
 // inside a menu on view, opened in turn.
 
 import { spawnSync } from 'node:child_process';
+import { nativeReach } from './tf-native-reach.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, normalize, resolve } from 'node:path';
 import { openSession, bootEnv, bootRecord, launchArgs, parseSource, descendants, appPid, resizeWindow, windowShot, macWindow } from './tf-appium.mjs';
@@ -64,11 +67,13 @@ if (!FROM_SOURCE.length && (!APPIUM || !(BUNDLE || APP_PATH))) { console.error('
 let screens = [], LINKS = [];
 if (LIST && !existsSync(LIST)) { console.error(`tf-verify-native: ${LIST} does not exist; make it first with bash .tfcore/utils/tf-verify-list.sh <App> ui`); process.exit(3); }
 if (LIST) screens = (JSON.parse(readFileSync(LIST, 'utf8')).screens || []).map((s) => ({ name: s.name, route: s.route, mockup: s.mockup || '', rows: s.rows || [],
-  nav: s.nav || null, project: s.project || '', key: s.key ?? keyOf(s.route), role: s.role || '', variant_of: s.variant_of || '', tab: s.tab || '', tab_of: s.tab_of || '' }));
+  nav: s.nav || null, project: s.project || '', key: s.key ?? keyOf(s.route), role: s.role || '', variant_of: s.variant_of || '', tab: s.tab || '', tab_of: s.tab_of || '', seed: s.seed || '' }));
 // clicks to a screen (or a tab's parent) the code gives none for: --nav "<screen>=<a>><b>", Verify:Nav:<screen>
 const navs = Object.fromEntries(args('--nav').map((n) => n.split('=')).filter((x) => x.length > 1).map(([k, ...v]) => [k.trim(), v.join('=')]));
 for (const sc of screens) { const v = navs[sc.name] || setting(`Verify:Nav:${sc.name}`) || (sc.tab_of && setting(`Verify:Nav:${sc.tab_of}`)); if (v) { sc.nav = String(v).split('>').map((x) => x.trim()).filter(Boolean); sc.nav_given = true; } }
 if (LIST) LINKS = JSON.parse(readFileSync(LIST, 'utf8')).links || [];
+const AFTER_SIGNIN = LIST ? JSON.parse(readFileSync(LIST, 'utf8')).after_sign_in || '' : '';
+const TRIGGERS = LIST ? JSON.parse(readFileSync(LIST, 'utf8')).menu_triggers || [] : [];
 for (const s of args('--screen')) {
   const m = s.match(/^([^=]+)=(.*)$/);
   if (m) screens.push({ name: m[1], route: m[2], key: keyOf(m[2]), mockup: `${MOCKUPS}/${m[1].toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`, rows: [] });
@@ -200,7 +205,7 @@ async function signIn() {
   const form = (ns) => ns.some((n) => n.type === 'SecureTextField' || (CLICKABLE.has(n.type) && /^(sign in|log in|login)$/.test(bare(n.label || n.title))));
   if (!form(nodes) && hasContent(nodes) && (await sleep(SETTLE), !form(parseSource(await s.source()))))
     return { driven: true, already: true, reason: 'the app was already signed in (its first screen has no sign-in form)' };
-  if (!USER || !PASSWORD) return { driven: false, reason: 'the Mac head signs in only with a user and a password: --user and --password, or Verify:Login:TestUser in the test settings' };
+  if (!USER || !PASSWORD) return { driven: false, reason: 'no test user: give --user and --password, Verify:Login:TestUser, or a Test users table in the usage guide' };
   const win = await s.find('-ios predicate string', 'elementType == 4').catch(() => null);
   const user = await s.find('-ios predicate string', 'elementType == 49', win).catch(() => null);   // TextField
   const pw = await s.find('-ios predicate string', 'elementType == 50', win).catch(() => null);     // SecureTextField
@@ -238,7 +243,7 @@ function whereAmI(nodes) {
 }
 function plan(from, to) {
   if (from !== null && sameKey(from, to)) return [];
-  const usable = LINKS.filter(scopeOk), seen = new Map([[from ?? '', []]]), todo = [from ?? ''];
+  const usable = LINKS.filter((l) => scopeOk(l) && !NO_OPEN.test(bare(l.label))), seen = new Map([[from ?? '', []]]), todo = [from ?? ''];
   while (todo.length) {
     const cur = todo.shift();
     for (const l of usable) {
@@ -312,7 +317,7 @@ async function byName(win, sc, there, target) {
   }
   const nodes = parseSource(await s.source());
   const inBar = (x) => { for (let p = x.parent; p >= 0; p = nodes[p].parent) if (nodes[p].type === 'MenuBar') return true; return false; };
-  const menus = [...new Set(nodes.filter((x) => x.type === 'MenuBarItem' || x.type === 'MenuButton' || (x.type === 'MenuItem' && inBar(x))).map((x) => x.label || x.title).filter((t) => t && !NO_OPEN.test(bare(t))))];
+  const menus = [...new Set(nodes.filter((x) => x.type === 'MenuBarItem' || R.isMenu(x) || (x.type === 'MenuItem' && inBar(x))).map((x) => x.label || x.title).filter((t) => t && !NO_OPEN.test(bare(t))))];
   for (const m of menus.slice(0, 12)) {
     if (!(await press(win, m)).ok) continue;
     for (const n of namesOf(name)) if (await control(win, n)) { const p = await press(win, n); if (p.ok) return { how: `clicked "${m}" > "${n}"`, win, at: target }; }
@@ -328,7 +333,7 @@ async function openTabMac(win, tab) {
   return { ok: false, why: `no "${tab}" tab was drawn in time` };
 }
 let here = null;   // the screen the checker last reached, when the window does not say
-async function reach(sc, first) {
+async function reach1(sc, first) {
   const name = sc.name;
   const win = await s.find('-ios predicate string', 'elementType == 4').catch(() => null);
   const at = LINKS.length ? whereAmI(parseSource(await s.source())) ?? here : null;
@@ -349,6 +354,10 @@ async function reach(sc, first) {
       const p = await press(win, label);
       if (p.via) done.push(p.via);
       if (!p.ok && p.same && there && i === steps.length - 1) { done.push(label); break; }
+      if (!p.ok && !p.same && !R.ambiguous(label)) {   // inside a menu on view (TF-063)
+        const m = await R.inMenu(win, label);
+        if (m) { done.push(m, label); continue; }
+      }
       if (!p.ok) {   // the code's label is not on view: the control named for the screen, when there is one
         const alt = await byName(win, sc, there, target).catch(() => null);
         if (alt && alt.how) return alt;
@@ -369,9 +378,11 @@ async function reach(sc, first) {
 
 mkdirSync(SHOTS, { recursive: true });
 const results = []; let width = 0;
-const PID = !FROM_SOURCE.length && APP_PATH ? appPid(APP_PATH) : 0;
+let PID = !FROM_SOURCE.length && APP_PATH ? appPid(APP_PATH) : 0;
 const before = PID ? macWindow(PID) : null;            // put back at the end
 let firstDrawn = false;
+const R = nativeReach({ s: () => s, keyOf, TRIGGERS, pid: () => PID, setPid: (v) => { PID = v; }, setHere: (v) => { here = v; }, ctlSig, resizeWindow, WIDTHS, press, control, parseSource, bare, NO_OPEN, CLICKABLE, sleep, LINKS, scopeOk, sameKey, reach1, signIn, hasContent, SETTLE, RENDER_WAIT, BUNDLE, APP_PATH, APPIUM, BOOT, bootEnv, launchArgs, bootRecord, appPid });
+const LOGIN_KEY = LOGIN_PATH ? keyOf(LOGIN_PATH) : ((screens.find(isLogin) || {}).key ?? keyOf((screens.find(isLogin) || {}).route || '')) || '';
 for (const [i, sc] of screens.entries()) {
   // another head's screen: the list says a project the booted one does not include serves it
   if (sc.project && heads.size && !heads.has(normalize(sc.project))) {
@@ -399,14 +410,15 @@ for (const [i, sc] of screens.entries()) {
     // seconds to draw its first page, menu included (2026-10-07). Wait for it before looking for the menu.
     if (s && !firstDrawn) {
       const t1 = Date.now(); while (Date.now() - t1 < Math.max(RENDER_WAIT, 20000) && !hasContent(parseSource(await s.source()))) await sleep(300); firstDrawn = true;
+      await R.closeExtraWindows();
+      if (!LOGIN_ASKED && s) { const l = await R.formWithoutUser(); if (l) { login = l; blockedWhy = l.reason; } }
       if (LOGIN_ASKED) {
         login = await signIn().catch((e) => ({ driven: false, reason: `the sign-in step failed: Appium: ${e.message}` }));
         // a test profile that remembers its sign-in opens past Sign in: with --sign-out (Verify:SignOut) the window
         // is signed out first, so the sign-in screen is graded as drawn (owner, 9 Dec 2026)
-        if (login.already && SIGN_OUT.length && screens.some(isLogin)) {
-          const win = await s.find('-ios predicate string', 'elementType == 4').catch(() => null); const done = [];
-          for (const l of SIGN_OUT) { const p = await press(win, l); if (!p.ok) break; done.push(l); }
-          if (done.length === SIGN_OUT.length) { await sleep(SETTLE); login = await signIn().catch((e) => ({ driven: false, reason: `the sign-in step failed: Appium: ${e.message}` })); login.reason = `signed out (clicked ${done.map((x) => `"${x}"`).join(' > ')}), then ${login.reason}`; }
+        if (login.already && screens.some(isLogin)) {
+          const done = await R.signOutFirst(SIGN_OUT);
+          if (done.length && (!SIGN_OUT.length || done.length === SIGN_OUT.length)) { await sleep(SETTLE); login = await signIn().catch((e) => ({ driven: false, reason: `the sign-in step failed: Appium: ${e.message}` })); login.reason = `signed out (clicked ${done.map((x) => `"${x}"`).join(' > ')}), then ${login.reason}`; }
         }
         // the screen the app shows once signed in, by its controls, once they stop changing (a page still drawing
         // never matched again: project A's Home, 9 Dec)
@@ -416,11 +428,16 @@ for (const [i, sc] of screens.entries()) {
         }
         console.log(login.driven ? `LOGIN ${login.reason}` : `LOGIN not driven — ${login.reason}; every screen behind Sign in is not measured (grade it on the web or Windows head)`);
         if (!login.driven) blockedWhy = login.reason;
+        else if (!login.already && AFTER_SIGNIN && !FROM_SOURCE.length) here = keyOf(AFTER_SIGNIN);
       }
     }
     if (PID && WIDTHS.length && !FROM_SOURCE.length) { resizeWindow(PID, WIDTHS[0], WIDTHS[0] < 700 ? 844 : 800); await sleep(SETTLE); }   // reached at the first width (9 Dec)
+    if (!FROM_SOURCE.length) { const b = await R.signInAgain(here, LOGIN_KEY); if (b && !b.driven) blockedWhy = b.why; else if (b && AFTER_SIGNIN) here = keyOf(AFTER_SIGNIN); }
+    if (sc.seed && !FROM_SOURCE.length && !blockedWhy) await R.seedFor(sc);
     nav = FROM_SOURCE.length ? { how: `saved source ${FROM_SOURCE[i]}` } : isLogin(sc) && SIGNIN_SEEN ? { how: 'graded as drawn, before the sign-in it took', signin: SIGNIN_SEEN }
-      : await reach(sc, results.length === 1);
+      : await R.reach(sc, results.length === 1);
+    if (!nav.how && !FROM_SOURCE.length && sc.seed) { const a = await R.afterSeed(sc, nav); nav = a.nav; if (a.blocked) blockedWhy = a.blocked; }
+    if (!nav.how && !FROM_SOURCE.length && login && login.driven && !isLogin(sc) && LOGIN_KEY) nav = await R.viaSignOut(sc, nav, LOGIN_KEY, (k) => { here = k; });
     if (sc.tab && nav.how && !FROM_SOURCE.length) {
       const t = await openTabMac(nav.win, sc.tab);
       nav = t.ok ? { ...nav, how: `${nav.how} > tab "${sc.tab}"` } : { how: '', win: nav.win, why: `${sc.tab_of} was opened (${nav.how}), and ${t.why}` };

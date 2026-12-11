@@ -12,7 +12,7 @@ import { signIn, reach, reachCdp, waitLoaded } from './tf-login.mjs';
 import { parseThemes, useTheme, surface, differs, looksDark, gradedPhase, markLaterPhase, laterReached, READ_THEME, DECLARES_THEME, APPLY_THEME } from './tf-theme.mjs';
 import { mockupMenus, walkMenus, placeholdersOnPage, reachability } from './tf-menus.mjs';
 import { listedSeeds, runSeed, reachScreens } from './tf-mockup-seed.mjs';   // Chatur TF-057
-import { pairing, adornment, sibling, measured, siteNote } from './tf-parity-pair.mjs';   // project A TF-085, TF-087
+import { pairing, adornment, sibling, measured, siteNote, movedIcon, pickIcons } from './tf-parity-pair.mjs';   // project A TF-085, TF-087
 
 // ---------------------------------------------------------------- arguments
 const argv = process.argv.slice(2);
@@ -255,6 +255,8 @@ const PROBE = (wanted = []) => {
   // Every icon on the page by number: an anchor and its wrappers hold the same icon.
   const iconNo = new Map([...document.querySelectorAll(ICON)].filter((i) => glyph(i) && !i.closest(PAINTED)).map((i, n) => [i, n]));
   const iconIds = (el) => own(el, ICON).map((i) => iconNo.get(i));
+  const adornOf = (el) => { let top = null; for (let p = el.parentElement; p && p !== document.body && !ctls(p).some((c) => c !== el && !el.contains(c) && !c.contains(el)); p = p.parentElement) top = p;
+    return top ? own(top, ICON).filter((i) => !el.contains(i)).map((i) => iconNo.get(i)) : []; };
   const depthOf = (el) => { let n = 0; for (let p = el.parentElement; p; p = p.parentElement) n++; return n; };
 
   // "Chrome" = a badge / pill / chip: a small element with its own fill or ring and a rounded edge.
@@ -412,6 +414,7 @@ const PROBE = (wanted = []) => {
         return !!s && !s.hasAttribute('data-testid') && [...(s.parentElement?.children || [])].some((c) => c !== s && c.tagName === s.tagName && c.matches(SAMPLE) && c.hasAttribute('data-testid')); }).map((i) => iconNo.get(i)),
       sampled: !!el.closest(SAMPLE),
       icon: hasIcon(el), drawn: DRAWN.some((x) => el.contains(x)),
+      html: el.matches(BTN) || el.querySelector(ICON) ? el.outerHTML.replace(/\s+/g, ' ').slice(0, 300) : '',
       icons: iconCount(el),
       icon_ids: iconIds(el),   // which icons, so a finding repeated at a container can be told apart
       // the anchors inside and their icons, so a row graded on its own comes off
@@ -430,6 +433,8 @@ const PROBE = (wanted = []) => {
       // a picker, or a box whose one control is one; a trigger, a button or a box with one (Chatur TF-027)
       // the controls counted are the box's own: not another state's (Chatur TF-030), nor aria-hidden ones
       pick: el.matches(PICK) || (ctls(el).length === 1 && !!el.querySelector(PICK)),
+      // its adornment: icons beside it, no other control between (TF-085, TF-061)
+      adorn_ids: !(el.matches(PICK) || (ctls(el).length === 1 && !!el.querySelector(PICK))) ? [] : adornOf(el),
       trig: el.matches(BTN) || ctls(el, BTN).length === 1,
       date: el.matches(DATE),       // nor here; and the app side's icons are no one's (diff)
       color: col ? col.b : null,
@@ -562,8 +567,9 @@ const CLAUSES = {
     return `mockup renders this as a ${mb ? 'badge/pill' : 'plain element'}, app renders it as a ${ab ? 'badge/pill' : 'plain element'}`;
   },
   icon: (m, a) => (m.toggle || a.toggle || m.select || a.select || m.date ? null : m.icon === a.icon ? false
+    : (m.in_sample || m.sampled) && norm(m.full) !== norm(a.full) ? null
     : m.icon && !a.icon ? (m.held ? false : 'mockup carries an icon here; the app does not')
-      : m.in_sample || m.sampled || m.drawn ? false : 'app carries an icon the mockup does not'),   // in a sample box: its data's (Chatur TF-056)
+      : m.in_sample || m.sampled || m.drawn ? false : 'app carries an icon the mockup does not'),   // a sample box: its data's (TF-056); other text: other data (TF-062)
   color: (m, a) => (m.color === null || a.color === null ? null
     : m.color !== a.color ? `semantic colour differs — mockup ${m.color}, app ${a.color}` : false),
   stroke: (m, a) => {
@@ -699,8 +705,6 @@ function diff(mock, app, screen, width, skip = null) {
   const some = (rows) => rows.filter((r) => r.ids.length);
   if (some(sampleGone).length) mock = { ...mock, index: strip(mock.index, rowsGone(some(sampleGone), mockAll)) };
   if (some(inPlace).length) app = { ...app, index: strip(app.index, rowsGone(some(inPlace), appAll)) };
-  // the icons of a trigger paired with a picker (a mockup's button.pick, a library's date button) are no box's
-  const pickIcons = (x, y) => new Set(Object.keys(x.index).filter((k) => y.index[k]?.pick && !x.index[k].pick && x.index[k].trig).flatMap((k) => x.index[k].icon_ids || []));
   const pm = pickIcons(mock, app), pa = pickIcons(app, mock);
   adornment(mock, app, pa);   // project A TF-085
   if (pm.size) mock = { ...mock, index: strip(mock.index, () => pm) };
@@ -721,22 +725,7 @@ function diff(mock, app, screen, width, skip = null) {
   const usedApp = new Set();
   const iconSeen = [];     // icon findings with the side that holds the icons
 
-  // --- The same icon in another child. Pairing is by position, so a card header a library wraps in one
-  // more <div> pairs the mockup's description with the app's toolbar, while the header holds one icon on
-  // both sides. An icon finding is dropped when the parent or the grandparent is paired and carries the same
-  // number of icons on both sides: at most 4, so a coincidence across a page (one lost, one added) is reported.
-  const iconMoved = (key) => {
-    let k = key;
-    for (let up = 0; up < 2; up++) {
-      if (!k.includes(' > ')) return false;
-      k = k.slice(0, k.lastIndexOf(' > '));
-      const pm = mock.index[k], pa = app.index[k];
-      if (!pm || !pa) return false;
-      const n = pm.icons ?? 0;
-      if (n > 0 && n <= 4 && n === (pa.icons ?? 0)) return true;
-    }
-    return false;
-  };
+  const iconMoved = (key) => movedIcon(mock, app, key);   // the same icon in another child (tf-parity-pair.mjs)
 
   const sampleKeys = Object.keys(mock.index).filter((k) => mock.index[k].sample);
   for (const key of Object.keys(mock.index)) {
@@ -830,7 +819,7 @@ function diff(mock, app, screen, width, skip = null) {
       if (CONTENT_CLAUSES.has(name)) contentGraded++;
       if (r) {
         if (name === 'icon' && iconMoved(key)) continue;   // the same icon, another child
-        const f = { screen, width, class: name, key, ...(appKey !== key ? { app_key: appKey } : {}), detail: r + measured(name, m, a) + (name === 'icon' && key.includes(' > ') && m.text ? ` (the box holding "${m.text.slice(0, 40)}")` : ''), mockup_text: m.text, app_text: a.text };
+        const f = { screen, width, class: name, key, ...(appKey !== key ? { app_key: appKey } : {}), detail: r + measured(name, m, a) + (name === 'icon' && key.includes(' > ') && m.text ? ` (the box holding "${m.text.slice(0, 40)}")` : ''), mockup_text: m.text, app_text: a.text, ...(name === 'icon' ? { app_html: a.html || '' } : {}) };
         if (name === 'badge' || name === 'color') f.measured = { mockup: m.look, app: a.look };
         findings.push(f);
         if (name === 'icon') iconSeen.push({ f, r, side: m.icon ? m : a });

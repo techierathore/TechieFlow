@@ -10,6 +10,25 @@
 
 ## Not yet tagged (since v1.3.2)
 
+- **2026-12-11 — The Mac sign-out finds its window again after a restart; Chatur not updated (owner's order of 20:10).** The reach's restart left the sign-out using the window from before it, so Register and Start went unreached in the third release check (`tf-native-reach.mjs` finds the window again; `fake-mac2.mjs` gives a new window id per launch, so `ch_063f` covers it). Rechecked on the copy, Mac phase 1, four screens: Sign in, Register and Workbench reached; Start's OK is false (its screenshot is the Workbench), open. The release check stopped all three rounds; no stamp, so Chatur keeps its framework. TrStudio TF-025 answered, not worked on.
+- **2026-12-10 — The Mac screen check signs in and reaches the screens behind it; Chatur's five entries; a Mac app behind sign-in is in the release check (owner).**
+  (1) **TF-063** the Mac screen check signs in through the app's own form as the usage guide's test user (or
+  `Verify:Login:TestUser`), its password never printed; signs out from the account menu to grade Sign in and Register;
+  builds the Mac head signed when the app keeps its session in the Keychain (`tf-mac-buildargs.sh`, new); reaches a link
+  inside a menu, one submenu down, in a second window, from the side bar, or by restarting the app after a screen's seed
+  (`tf-native-reach.mjs`, new); reads tab links a method opens for a route, an icon button's AriaLabel, and the menu bar's
+  triggers from the code (`tf_nav.py`); a label two screens share is never picked out of a menu, but clicked on a
+  sibling screen's page; a page with no way to the screen starts the app again once. Cases `ch_063`, `ch_063_sign`,
+  `ch_063_nav`, `ch_063_links`, `ch_063_sub`, `ch_063_back`. **TF-062** a sample row's icon is not a finding when the live
+  row draws its own (`ch_062`). **TF-061** one cause fixed (adornments by test id) and `app_html` kept for the next
+  report; not reproduced (`ch_061`). **TF-060** `NUGET_PACKAGES` and `DOTNET_ROOT` are allowed reads (`ch_060`).
+  **TF-059** the guard refuses to print any file holding a key or password, by content, not name (`ch_059`).
+  Project A's entries filed the same night: **TF-094** check 4 of `tf-db-reach.py` takes guards from every scanned file,
+  so a guard file that refuses the owner's databases and opens none itself counts (`as_094`). **TF-093** the
+  test-users check's `QUOTED` pattern no longer backtracks without end on a run of escaped backslashes (`as_093`).
+  (2) **Release check**: Chatur (a Mac app that opens on Sign in) is in it; `stamp-ok` refuses a version whose check graded
+  no Mac app signed in through its own form (`realapp_12`); the copy's seeds get a Mac data folder (`copy_replace`).
+
 - **2026-12-09 — Project A's seven entries fixed; a framework check never holds a phase; `*owner-findings`; the release check grades every screen on every head (owner).**
   (1) **TF-084** a tab screen with no mockup of its own is noted "mockup not compared", never MOCKUP-FAIL (`tab_of` in
   `tf-verify-verdict.py`). **TF-085** an icon counts the same inside a picker's button or beside its combobox (`adornment`).

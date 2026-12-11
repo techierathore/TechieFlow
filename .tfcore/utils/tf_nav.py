@@ -22,6 +22,28 @@ CODE_DIRS = ("src", "source")
 SKIP_DIRS = {"bin", "obj", "node_modules", ".git", ".tfbuild", "tests", "wwwroot"}
 LINK = re.compile(r"<([A-Za-z][\w.]*)\b([^>]*?)\b[Hh]ref\s*=\s*\"([^\"]+)\"([^>]*)>(.*?)</\1\s*>", re.S)
 DATA_LINK = re.compile(r"\(\s*\"([^\"\\]{1,60})\"\s*,\s*\"(/[A-Za-z0-9_/{}:@.-]*)\"")
+# the same, route first: `new SecondaryNavItem("/prerequisites", "Prerequisites", ...)` (Chatur TF-063)
+DATA_LINK_RF = re.compile(r"\(\s*\"(/[A-Za-z0-9_/{}:@.-]+)\"\s*,\s*\"([^\"\\/]{1,60})\"")
+# a control whose click handler opens a route (Chatur TF-063): `OnClick="@(() => SecondaryWindow.Open("/licence"))"`,
+# or `OnClick="ShowProjectList"` with `ShowProjectList() => Nav.NavigateTo("/start?all=1")` in the page's code
+CLICK = re.compile(r"<([A-Za-z][\w.]*)\b([^<]*?\b(?:On[Cc]lick|@onclick)\s*=\s*\"(.*?)\"(?=\s|/?>)[^<]*?)>(.*?)</\1\s*>", re.S)
+# an icon-only control is named by its AriaLabel, aria-label or title (Chatur's Start "Close the project list")
+NAMED = re.compile(r"\b(?:AriaLabel|aria-label|title)\s*=\s*\"([^\"@]{1,60})\"")
+GO = re.compile(r"\b(?:NavigateTo|Open\w*|Navigate\w*)\(\s*\"(/[^\"]*)\"")
+METHOD = re.compile(r"(?m)^\s*(?:(?:private|public|protected|internal|static|async|override|virtual)\s+)+[\w<>?,\s]+?\b(\w+)\s*\([^)]*\)\s*(?:=>|\{)")
+
+
+def routes_of_methods(text):
+    """-> {method: [routes]}: the routes a C# method of this file opens, from its line to the next method"""
+    found, ms = {}, list(METHOD.finditer(text))
+    for i, m in enumerate(ms):
+        body = text[m.start():ms[i + 1].start() if i + 1 < len(ms) else len(text)]
+        rs = GO.findall(body)
+        # only a method that does nothing but open the route: one that awaits or decides first submits a form or
+        # changes data (Register's "Create account" creates an account, then opens /start)
+        if rs and not re.search(r"\b(await|if|try|foreach|while)\b", body[m.end() - m.start():]):
+            found.setdefault(m.group(1), []).extend(rs)
+    return found
 
 
 def read(p):
@@ -77,7 +99,41 @@ def code_map():
             # a route wholly computed ("@url") names no screen: it would match any route of its length
             if lab and not m.group(3).startswith(("http:", "https:", "mailto:", "#")) and any(g != "*" for g in route_key(m.group(3))):
                 links.append((f, own, project_of(f), route_key(m.group(3)), lab))
+    # a route tested, then a method called: `if (vPath == "/auto/report") WorkbenchTabs.OpenRunReport();` (Chatur's
+    # ToolTabLink opens a tab for a route): a control whose handler calls that method opens the route
+    by_call = {}
+    for f in files + data:
+        for r, n in re.findall(r'==\s*"(/[^"]*)"[^;{}]{0,40}\)\s*\{?\s*(?:[\w.]+\.)?([A-Z]\w*)\(', read(f)):
+            by_call.setdefault(n, set()).add(r)
+    for f in files:
+        t = read(f)
+        own = [route_key(r) for r in re.findall(r'(?m)^\s*@page\s+"([^"]+)"', t)]
+        code = t + (read(f + ".cs") if os.path.exists(f + ".cs") else "")
+        meth, local = routes_of_methods(code), {m.group(1) for m in METHOD.finditer(code)}
+        for m in CLICK.finditer(t):
+            h = m.group(3)
+            lab = label_of(m.group(4)) or label_of((NAMED.findall(m.group(2).replace(h, "")) or [""])[0])
+            rs = GO.findall(h) or [r for n in re.findall(r"\b([A-Z]\w*)\b", h) for r in meth.get(n, [])]
+            # no route in the handler: `OpenRunReport` opens the page of Pages/RunReport.razor (Chatur's Project > Run record)
+            for n in ([] if rs else re.findall(r"\b([A-Z]\w*)\b", h)):
+                if len(by_call.get(n, ())) == 1:
+                    rs = list(by_call[n])
+            for n in ([] if rs else re.findall(r"\b(?:Open|Show|GoTo)([A-Z]\w*?)(?:Async)?\b", h)):
+                hit = {k for k, (pf, _) in pages.items() if os.path.basename(pf) == n + ".razor" and "*" not in k}
+                if len(hit) == 1:
+                    rs = ["/" + "/".join(next(iter(hit)))]
+            # else (it opens a tab: Chatur's Project > Board): the one page whose route is the label
+            if not rs and lab and not local & set(re.findall(r"\b([A-Z]\w*)\b", h)):   # a method of this file was judged above
+                w = re.sub(r"\s+", "-", lab.lower())
+                hit = [k for k in pages if k and k[-1] == w and "*" not in k]
+                rs = ["/" + "/".join(hit[0])] if len(hit) == 1 else []
+            # "/" is the root screen (Workbench), a key of no segments
+            if lab and len({route_key(r) for r in rs}) == 1 and (route_key(rs[0]) == () or any(g != "*" for g in route_key(rs[0]))):
+                links.append((f, own, project_of(f), route_key(rs[0]), lab))
     for f in data:
+        for to, lab in DATA_LINK_RF.findall(read(f)):
+            if label_of(lab) and route_key(to)[0] != "api":
+                links.append((f, [], project_of(f), route_key(to), label_of(lab)))
         for lab, to in DATA_LINK.findall(read(f)):
             lab = label_of(lab)
             if lab and route_key(to) and route_key(to)[0] != "api":
@@ -112,6 +168,43 @@ def _paths(mine, seeds):
             if any(matches(o, cur) for o in own) and to not in paths:
                 paths[to] = paths[cur] + [lab]; todo.append(to)
     return paths
+
+
+TRIGGER = re.compile(r"<(\w*Menu\w*Trigger|Menubar\w*Trigger)\b[^>]*>(.*?)</\1\s*>", re.S)   # MenubarSubTrigger too
+
+
+def menu_triggers():
+    """-> the labels of the code's menu triggers (MenubarTrigger, DropdownMenuTrigger): a web view shows them on a Mac
+    as plain buttons, and the Mac check opens them to look inside (Chatur TF-063: Project > Processes)"""
+    found = set()
+    for top in CODE_DIRS:
+        for d, subs, names in os.walk(top):
+            subs[:] = [x for x in subs if x not in SKIP_DIRS and not x.startswith(".")]
+            for n in names:
+                if n.endswith(".razor"):
+                    found.update(x for x in (label_of(m.group(2)) for m in TRIGGER.finditer(read(os.path.join(d, n)))) if x)
+    return sorted(found)
+
+
+def after_sign_in():
+    """-> the route a sign-in page opens once its form succeeds (Chatur TF-063: SignIn opens /start), or '': the one
+    route the code of a page holding a password field sends the window to, other than itself and Register"""
+    for top in CODE_DIRS:
+        for d, subs, names in os.walk(top):
+            subs[:] = [x for x in subs if x not in SKIP_DIRS and not x.startswith(".")]
+            for n in names:
+                p = os.path.join(d, n)
+                if not n.endswith(".razor"):
+                    continue
+                t = read(p)
+                own = [route_key(r) for r in re.findall(r'(?m)^\s*@page\s+"([^"]+)"', t)]
+                if not own or not re.search(r'type\s*=\s*"password"|InputType\.Password|InputType="password"', t, re.I):
+                    continue
+                code = t + (read(p + ".cs") if os.path.exists(p + ".cs") else "")
+                to = {route_key(r) for r in GO.findall(code)} - set(own)
+                if len(to) == 1 and "register" not in "/".join(next(iter(to))):
+                    return "/" + "/".join(next(iter(to)))
+    return ""
 
 
 def navigation(screens):

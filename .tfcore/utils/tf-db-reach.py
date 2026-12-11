@@ -221,7 +221,8 @@ def main(argv):
     texts = {p: strip_comments(C.text(p), p) for p in files}
     openers = [p for p, t in texts.items() if opens_db(t)]
     owner_rx = re.compile(r"(?i)\b(?:" + "|".join(re.escape(o) for o in sorted(proj.owners)) + r")\b|OwnerDatabases")
-    guards = [p for p in openers if owner_rx.search(texts[p]) and REFUSES.search(texts[p])]
+    # a file that refuses the owner's databases is a guard whether or not it opens one itself (project A TF-094)
+    guards = [p for p in files if owner_rx.search(texts[p]) and REFUSES.search(texts[p])]
     stems = {os.path.splitext(os.path.basename(g))[0] for g in guards}
     stems = {s for s in stems if len(s) >= 4}
     h4 = []

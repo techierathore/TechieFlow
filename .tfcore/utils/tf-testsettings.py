@@ -21,7 +21,8 @@ on stderr which key in testsettings.Local.json to move it to. The framework's ke
   Verify:WindowsAppData   the Windows %APPDATA% seen from WSL, for user-secrets          (was TF_WIN_APPDATA)
   Verify:AppEnv           {"NAME": "value"} handed to the app at boot, as --env NAME=VALUE
   Verify:Login:Path / User / Password   the screen and mockup checks' sign-in (--login-path/--user/--password)
-  Verify:Login:TestUser   the Test users number to sign in as, when User is empty (its Email and Password)
+  Verify:Login:TestUser   the Test users number to sign in as, when User is empty (its Email and Password); unset: the
+                          usage guide's owner-role user, its password where the guide's Test users table says (TF-063)
   Verify:Screens:Sizes    more windows for the screen check, "WIDTHxHEIGHT@RATIO,…" ("950x546@1.5"; Sevak TF-046)
   Verify:Db:Engine        postgres | sqlserver | mysql | sqlite; empty = no database (tf-db-reach.py, tf-resources.py)
   Verify:Db:Server        the TEST server's maintenance-database connection; Local file only (else Db:ConnectionString)
@@ -102,15 +103,75 @@ def text(v):
     return str(v)
 
 
+_GUIDE = None
+
+
+def guide_users():
+    """the usage guide's Test users table (Chatur TF-063, as tf-testsettings.mjs): n, email, role, and the
+    `<key>` in `<file>` its Password source names"""
+    global _GUIDE
+    if _GUIDE is not None:
+        return _GUIDE
+    _GUIDE = []
+    root = os.environ.get("TF_PROJECT_DIR") or "."
+    try:
+        docs = sorted(f for f in os.listdir(os.path.join(root, "docs")) if re.match(r"^[^-]+-(P\d+-)?Usage-?Guide\.md$", f, re.I))
+    except OSError:
+        return _GUIDE
+    for f in docs:
+        body = open(os.path.join(root, "docs", f), encoding="utf-8", errors="replace").read()
+        h = re.search(r"(?im)^(#{2,3})\s+(?:\d+[.)]\s*)?Test users?\b[^\n]*\n", body)
+        if not h:
+            continue
+        sec = re.split(rf"(?m)^#{{1,{len(h.group(1))}}} ", body[h.end():])[0]
+        rows = [[c.strip() for c in ln.strip().strip("|").split("|")] for ln in sec.split("\n") if ln.strip().startswith("|")]
+        if len(rows) < 3:
+            continue
+        head = [c.lower() for c in rows[0]]
+        col = lambda rx: next((i for i, c in enumerate(head) if re.search(rx, c)), -1)
+        cn, cu, cp, cr = col(r"^#|^no\.?$|number"), col(r"user|email|address|login"), col(r"password"), col(r"role")
+        for r in rows[2:]:
+            cell = lambda i: r[i] if 0 <= i < len(r) else ""
+            em = re.search(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", cell(cu))
+            src = re.search(r"`([^`]+)`\s+in\s+`([^`]+)`", cell(cp))
+            num = re.search(r"\d+", cell(cn))
+            _GUIDE.append({"n": num.group(0) if num else str(len(_GUIDE) + 1), "email": em.group(0) if em else "", "role": cell(cr),
+                           "key": src.group(1) if src else "", "file": src.group(2) if src else ""})
+        if _GUIDE:
+            break
+    return _GUIDE
+
+
+def _guide_value(n, field):
+    u = next((x for x in guide_users() if x["n"] == str(n)), None)
+    if not u:
+        return ""
+    if field == "email":
+        return u["email"]
+    if not (u["key"] and u["file"]):
+        return ""
+    return text(lookup(_read(os.path.join(os.environ.get("TF_PROJECT_DIR") or ".", u["file"])), u["key"]))
+
+
+def login_user(s):
+    n = text(lookup(s, "Verify:Login:TestUser"))
+    if n:
+        return n
+    g = [u for u in guide_users() if u["email"]]
+    return (next((u for u in g if re.search(r"owner|admin", u["role"], re.I)), None) or (g[0] if g else {})).get("n", "")
+
+
 def get(key, env_name=None):
     s = settings()
     v = text(lookup(s, key))
-    if key.lower().replace(".", ":") == "verify:login:user" and not v:
-        n = text(lookup(s, "Verify:Login:TestUser"))
-        v = text(lookup(s, f"TestUsers:{n}:Email")) if n else ""
-    if key.lower().replace(".", ":") == "verify:login:password" and not v:
-        n = text(lookup(s, "Verify:Login:TestUser"))
-        v = text(lookup(s, f"TestUsers:{n}:Password")) if n else ""
+    k = key.lower().replace(".", ":")
+    tu = re.match(r"^testusers:([^:]+):(email|password)$", k)
+    if not v and tu:
+        v = _guide_value(tu.group(1), tu.group(2))
+    if k in ("verify:login:user", "verify:login:password") and not v:
+        n = login_user(s)
+        f = "Email" if k.endswith("user") else "Password"
+        v = (text(lookup(s, f"TestUsers:{n}:{f}")) or _guide_value(n, f.lower())) if n else ""
     if not v and env_name and os.environ.get(env_name):
         sys.stderr.write(f"tf-testsettings: {env_name} is read for one more release only; move it to "
                          f"{LOCAL} as \"{key}\" (no environment variable is a setting, stack rule Q11.2)\n")

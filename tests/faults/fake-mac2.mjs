@@ -15,7 +15,9 @@ const LOG = `${process.argv[2]}.log`;
 const W3C = 'element-6066-11e4-a52e-4f735466cecf';
 const CODE = { Button: 9, RadioButton: 10, PopUpButton: 14, MenuButton: 16, ToolbarButton: 17, Link: 42, MenuItem: 54, MenuBarItem: 56, Cell: 75, Tab: 80 };
 const H = model.h || 800;
-let page = model.start, surface = model.surface || '', scroll = 0, ver = 0, focus = null;
+let page = model.start, surface = model.surface || '', scroll = 0, ver = 0, focus = null, launches = 0;
+// the window's id changes when the app is started again; a lookup inside the window of before fails, as on mac2
+const WIN = () => (launches ? `w${launches}` : 'w');
 const val = {};   // field label -> text
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const shown = () => (model.pages[page] || []).filter((c) => !c.surface || c.surface === surface);
@@ -27,7 +29,7 @@ const source = () => `<?xml version="1.0"?><XCUIElementTypeApplication><XCUIElem
   + '</XCUIElementTypeWebView></XCUIElementTypeWindow></XCUIElementTypeApplication>';
 function find(using, value) {
   if (using !== '-ios predicate string') return [];
-  if (/^elementType == 4$/.test(value)) return ['w'];
+  if (/^elementType == 4$/.test(value)) return [WIN()];
   const fld = value.match(/^elementType == (49|50)$/);
   if (fld) return shown().map((c, i) => [c, i]).filter(([c]) => c.type === (fld[1] === '49' ? 'TextField' : 'SecureTextField')).map(([, i]) => `${ver}-${i}`);
   const m = value.match(/(==\[c\]|CONTAINS\[c\]|BEGINSWITH\[c\]) '((?:[^'\\]|\\.)*)'/);
@@ -53,12 +55,13 @@ createServer((req, res) => {
     if (p === '/source') return send(res, 200, source());
     let m = p.match(/^(?:\/element\/([^/]+))?\/element(s?)$/);
     if (m && req.method === 'POST') {
+      if (m[1] && /^w\d*$/.test(m[1]) && m[1] !== WIN()) return send(res, 404, { error: 'stale element reference', message: 'The window is no longer on view' });
       const ids = find(b.using, b.value);
       if (m[2]) return send(res, 200, ids.map((id) => ({ [W3C]: id })));
       return ids.length ? send(res, 200, { [W3C]: ids[0] }) : none(res);
     }
     if ((m = p.match(/^\/element\/([^/]+)\/rect$/))) {
-      if (m[1] === 'w') return send(res, 200, { x: 0, y: 0, width: 1280, height: H });
+      if (m[1] === WIN()) return send(res, 200, { x: 0, y: 0, width: 1280, height: H });
       const c = ctl(m[1]); return c ? send(res, 200, rect(c)) : none(res);
     }
     if ((m = p.match(/^\/element\/([^/]+)\/attribute\/(\w+)$/))) {
@@ -76,6 +79,9 @@ createServer((req, res) => {
       if (lands && (c.to || c.sw)) { if (c.to) { page = c.to; scroll = 0; } if (c.sw) surface = c.sw; ver++; }
       return send(res, 200, null);
     }
+    // the app started again: it opens on the model's relaunch page (a kept session) or its start page
+    if (p === '/execute/sync' && /terminateApp/.test(b.script || '')) return send(res, 200, null);
+    if (p === '/execute/sync' && /launchApp/.test(b.script || '')) { launches++; page = model.relaunch || model.start; surface = model.surface || ''; scroll = 0; ver++; appendFileSync(LOG, 'launch\n'); return send(res, 200, null); }
     if (p === '/execute/sync' && /scroll/.test(b.script || '')) {
       const d = (b.args && b.args[0] && b.args[0].deltaY) || 0;
       scroll = Math.max(0, Math.min(model.max_scroll || 0, scroll - d * 4));

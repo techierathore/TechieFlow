@@ -76,7 +76,8 @@ SUBMIT_WHAT = re.compile(r"(?i)submit|register|sign[- ]?up|create (?:an |your |m
 
 # --- (b) addresses -----------------------------------------------------------------------------------
 # a quoted string holding an @: the local part may carry ${…} (JS), {…} (C# $"…", Python f"…"), %s / {}
-QUOTED = re.compile(r"""(?P<pre>\$@?|@\$|[fFbBrR]{0,2})(?P<q>["'`])(?P<s>(?:\\.|(?!(?P=q)).)*?@(?:\\.|(?!(?P=q)).)*?)(?P=q)""")
+# a backslash matches one branch only: when both took it, a long run of them backtracked for ever (project A TF-093)
+QUOTED = re.compile(r"""(?P<pre>\$@?|@\$|[fFbBrR]{0,2})(?P<q>["'`])(?P<s>(?:\\.|(?!(?P=q)|\\).)*?@(?:\\.|(?!(?P=q)|\\).)*?)(?P=q)""")
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
 RUNTIME = re.compile(r"(?i)Date\.now|new Date|getTime|performance\.now|Guid\.NewGuid|NewGuid|randomUUID|uuid|Math\.random|random"
                      r"|DateTime(?:Offset)?\.(?:Utc)?Now|Ticks|time\.time|datetime\.now|Stopwatch|nanoid|faker|Random\(")
