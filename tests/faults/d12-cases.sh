@@ -257,16 +257,18 @@ import json, sys
 d = sys.argv[1]
 v = {"phase": 1, "rows": [{"id": "REQ-UI-001", "verdict": "PASS", "gate": None, "prior_verdict": "Implemented", "remark": "x"}]}
 for n in ("old", "new"): json.dump(v, open(f"{d}/{n}-v.json", "w"))
-json.dump({"login": {"driven": True, "reason": "signed in as u"}, "screens": []}, open(f"{d}/p1.json", "w"))
-json.dump({"login": {"driven": True, "already": True}, "screens": []}, open(f"{d}/p2.json", "w"))
+screens = [{"name": "Home", "render": "OK"}]
+json.dump({"login": {"driven": True, "reason": "signed in as u"}, "screens": screens}, open(f"{d}/p1.json", "w"))
+json.dump({"login": {"driven": True, "already": True}, "screens": screens}, open(f"{d}/p2.json", "w"))
 json.dump({"screens": [{"name": "Home", "route": "/", "mockup": ""}]}, open(f"{d}/list.json", "w"))
 json.dump({"screens": [{"name": "Home", "render": "UNREACHABLE"}]}, open(f"{d}/mac.json", "w"))
 PY
   out="$(python3 "$py" coverage "$d/list.json" "$d/mac.json" --head mac --out "$d/cov.json" 2>&1)"
   grep -q 'UNGRADED mac' <<<"$out" && ok realapp_12a "on the Mac head a screen the check could not reach is ungraded, so the release stops" || bad realapp_12a "$out"
-  TF_REAL_APP_STAMP="$d/s1.json" python3 "$py" compare Fx --old "$d/old-v.json" --new "$d/new-v.json" --mac-login "$d/p1.json" "$d/p2.json" --write >/dev/null 2>&1
+  realapp_test_proof "$py"
+  TF_REAL_APP_STAMP="$d/s1.json" python3 "$py" compare Fx --old "$d/old-v.json" --new "$d/new-v.json" --mac-login "$d/p1.json" "$d/p2.json" --write "${TEST_PROOF[@]}" >/dev/null 2>&1
   out="$(TF_REAL_APP_STAMP="$d/s1.json" python3 "$py" stamp-ok 2>&1)"; rc=$?
-  TF_REAL_APP_STAMP="$d/s2.json" python3 "$py" compare Fx --old "$d/old-v.json" --new "$d/new-v.json" --mac-login "$d/p2.json" --write >/dev/null 2>&1
+  TF_REAL_APP_STAMP="$d/s2.json" python3 "$py" compare Fx --old "$d/old-v.json" --new "$d/new-v.json" --mac-login "$d/p2.json" --write "${TEST_PROOF[@]}" >/dev/null 2>&1
   local out2 rc2; out2="$(TF_REAL_APP_STAMP="$d/s2.json" python3 "$py" stamp-ok 2>&1)"; rc2=$?
   [ $rc = 0 ] && [ $rc2 = 1 ] && grep -q 'graded no Mac app behind its sign-in page' <<<"$out2" \
     && ok realapp_12b "stamp-ok passes a check whose Mac window signed in through the form (phase 1) and stayed signed in (phase 2); one never signed in through the form is refused" \

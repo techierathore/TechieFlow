@@ -404,6 +404,10 @@ def main(argv):
     out_path = os.path.join("tests", ".artifacts", "verify", "list.json")
     if "--json-out" in argv:
         out_path = argv[argv.index("--json-out") + 1]
+    try:   # a new verify: the last one's time-limit lines are not this one's (owner, 12 Dec 2026)
+        os.remove(os.path.join(os.path.dirname(out_path) or ".", "limits.txt"))
+    except OSError:
+        pass
     pfx = f"{app}-" if phase <= 1 else f"{app}-P{phase}-"
     cl = checklist_of(app, phase)
     if not os.path.isfile(cl):

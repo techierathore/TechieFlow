@@ -54,6 +54,7 @@
 set -u
 # mapfile and the other bash-4 / GNU-only spellings go through the shim (a stock Mac has bash 3.2).
 source "$(dirname "${BASH_SOURCE[0]}")/tf-portable.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/tf-limit.sh"; tf_self_limit build "$@"   # its time limit (owner, 12 Dec 2026)
 
 MODE="build"; TARGET=""; EXTRA=(); PRINT=0
 [[ "${1:-}" == "--print" ]] && { PRINT=1; shift; }   # print the resolved command, run nothing (TfLens TF-049)

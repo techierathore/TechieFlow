@@ -1,11 +1,11 @@
 # WorkFlow-Context — the briefing for this repository
 
-> **Read this first, and read only this.** It says what this repository is, how the framework is used, the rules that are not negotiable, where everything lives, what is still open, and what you must keep in step when you change something. It is under 3,000 words on purpose; the history is in **`docs/CHANGELOG.md`**.
+> **Read this first, and read only this.** History: **`docs/CHANGELOG.md`**. Budget: 3,000 words.
 
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-12-11, Mac mini (Chatur TF-059 to TF-063; Chatur not updated: release check stopped; Mac Start open). |
+| Last updated | 2026-12-14, Mac mini. Approved: 505 passed, zero skips. Unchecked Mac phases now stop the release checker. |
 | Branch | Work since Session 3 is on `dev`. The owner commits. |
 
 ---
@@ -112,29 +112,36 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 
 | Item | Whose |
 |---|---|
-| **Distribution**: an npm package with a validation workflow; publishing it remains (FR-48 to FR-52). | Owner action |
-| Three requirements name a **script that has not been written**: FR-58, FR-60, FR-61. The idea-stage commands still emit no run record (FR-34, FR-60). | Maintainer |
-| **Model routing is on in three repositories**; `tf-routing.sh on` turns it on (Routing-Guide §2b). | Owner decision |
+| Publish the npm package (FR-48–52). | Owner action |
+| Missing scripts: FR-58/60/61. Idea-stage runs unrecorded (FR-34/60). | Maintainer |
+| Model routing active in three repositories: `tf-routing.sh on` (Routing-Guide §2b). | Owner decision |
 | **Open misses**: `docs/TechieFlow-Misses.md`. | Maintainer |
-| **The real-app check** stops a release on an ungraded screen, a row only the new checker fails, or no Mac app signed in through its form (Chatur). Chatur's seeds are patched on the copy (`copy_replace`) until Chatur takes the change. | Maintainer, Chatur |
-| **Open entries**: Chatur TF-061; project A TF-091, TF-092; TrStudio TF-023, TF-024. Project A's TF-093/094 fixed, not yet delivered. | Maintainer |
+| **Open entries**: project A TF-091, TF-092; TrStudio TF-023, TF-024, TF-025. Fixed, not delivered: project A TF-093/094, Chatur TF-064. | Maintainer |
 | **Committed secrets**: TrStudio `tests/verify/testsettings.json` (login password), TechieRag `livetests.settings.example.json` (database password). | Owner action |
-| **Not proved on real machines**: window restore, Mac `--env`, NAT fallback, launch guards. | Maintainer |
-| **Chatur and TrStudio cannot verify until their tests change** (feedback replies, 1 Dec). | Those projects |
-| **TfLens** must read the miss stream before its figures are quotable. | Separate repo |
-| **v1.3.2 is the last tag; the owner names the next** (never in a file). 9 Dec's framework is in all seven scaffolded projects. | Owner (tag, deploy) |
+| Unproved on hardware: window restore, NAT fallback, launch guards. | Maintainer |
+| Chatur and TrStudio: change tests before verifying (1 Dec replies). | Projects |
+| TfLens must read misses before quoting figures. | TfLens |
+| **v1.3.3 is the last tag; the owner names the next** (never in a file). Six idle apps updated on the mini; AstroLyfe pending until idle. | Owner (tag, deploy) |
 | `tf-test-guard.sh` misses Windows dotnet rungs. | Maintainer |
-| Linux CI skips browser cases (no Playwright). | Owner decision |
-| `tests/requirements` grades FR lines naming one regression case by the whole suite. | Maintainer |
+| Linux CI skips browser cases. | Owner decision |
+| `tests/requirements` grades single-case FRs by the whole suite. | Maintainer |
 | Drop `BASE_URL`/`CDP_URL` from `tf-verify-tests.sh` next minor release. | Maintainer |
-| **TrBlazeUI TR-004**: disabled menu items lack `aria-disabled`; the menu bar ignores Escape. `tf-menus.mjs` works around both. | TrBlazeUI |
-| **Mockup parity pairs live and sample rows by position** (MISS-TechieFlow-20261003-02): data in another order gives icon findings. | Maintainer |
-| **Blazor Hybrid heads owe OS zoom** (standards §9b): TrSetup lacks it and the macOS 27 scene rule; TrStudio's is unbuilt (GitHub Packages 401); one private project unchecked. | Those projects |
+| TR-004: `tf-menus.mjs` works around missing `aria-disabled` and ignored Escape in menus. | TrBlazeUI |
+| **Mockup parity pairs sample rows by position** (MISS-TechieFlow-20261003-02). | Maintainer |
+| **Blazor Hybrid heads owe OS zoom** (standards §9b): TrSetup and TrStudio lack it; one private project unchecked. | Those projects |
 | **TrSetup tracks build output**; `tf-gitignore-audit.sh <repo>` prints the fix. | Owner action |
-| **Both library packages need republishing** so the persona fixes reach consumers (TR-002, TR-RAG-002). | Owner action |
-| **TechieRag holds two products in one repository**: split it, or teach telemetry about it. | Owner decision |
-| **Mockup parity needs anchored mockups.** A project whose mockups carry no `data-testid` is reported ungradeable. | Per project |
-| **The scripts are .NET and Playwright only**; another stack gets the documents and telemetry (MISS-TechieFlow-20260912-06). | Owner decision |
+| Republish both libraries' persona fixes (TR-002, TR-RAG-002). | Owner action |
+| TechieRag: split products or adapt telemetry. | Owner decision |
+| Only Chatur's copy supports `Verify:OpenScreen` (`.tfcore/standards/open-screen.cs.txt`). Otherwise web grades subsequent Mac screens with notice. Chatur's Licence sources differ. | Projects |
+| Proposed fortnight freeze (13 Dec); TrStudio verify next. Afterwards: Thursday nights only, one run ≤3h for app blockers. | Owner decision |
+| TrStudio Mac phase 1 CLEAN with notice (14 Dec). Phases 2–4, tests, Sevak and AstroLyfe unproved. | Maintainer |
+| Inherited `TF_PROJECT_DIR` can misdirect regression records and login (14 Dec changelog). | Maintainer |
+| Chatur `--affected` (four phases, both heads): 3h49 exceeds 3h. | Maintainer |
+| Use local Mac Terminal. Remote signing fails: closed keychain reported as “no rung could build on macos”. | Maintainer |
+| **12 Dec late run**: closing run record and status gate outstanding. | Maintainer |
+| `--words` advisory until 90% of differences prove real. | Owner decision |
+| Mockups without `data-testid` are ungradeable. | Projects |
+| Scripts require .NET and Playwright; otherwise documents and telemetry only (MISS-TechieFlow-20260912-06). | Owner decision |
 | Two owner HTML documents show the old layout. | Owner action |
 
 

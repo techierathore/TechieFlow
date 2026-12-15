@@ -31,7 +31,7 @@
 # put back after (tf-verify-settings.py), and for now as BASE_URL / CDP_URL too (Lekhak TF-021). A Mac Catalyst head
 # (boot.json mode=appium) reaches them as APPIUM_URL, TF_BUNDLE_ID and TF_APP_PATH. Exit 0 ran (any results) · 2 nothing ran.
 set -uo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; source "$HERE/tf-limit.sh"; case " $* " in *" --merge "*|*" --from-log "*) ;; *" --no-browser "*) tf_self_limit unitTests "$@" ;; *) tf_self_limit browserTests "$@" ;; esac   # its time limit (owner, 12 Dec 2026)
 source "$HERE/tf-portable.sh"; source "$HERE/tf-verify-around.sh"; source "$HERE/tf-test-guard.sh"   # tf_read_lines (bash 3.2); tf_setup_first …
 tf_test_guard "$PWD"; # no spec or unit test writes to the project's own git repository (Chatur TF-037)
 BASE=""; TARGET=""; BROWSER=1; UNIT=1; OUT=""; SHARD=""; SPECS=(); MERGE=(); LIST="tests/.artifacts/verify/list.json"; ALLSPECS=0; FILTER=""

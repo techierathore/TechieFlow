@@ -53,7 +53,7 @@ sys.path.insert(0, HERE)
 import tf_cause, tf_defect, tf_dispute  # noqa: E401,E402
 import tf_signin  # noqa: E402
 import tf_stack_check  # noqa: E402
-from tf_verdict_text import norm_route, parity_for, quoted, stem, words  # noqa: E402
+from tf_verdict_text import limit_said, limit_secs, norm_route, parity_for, quoted, stem, words  # noqa: E402
 FAILING = {"BUILD-FAIL": "build", "TEST-USERS-FAIL": "test-users", "FAIL": "acceptance", "RENDER-FAIL": "render", "ASSET-FAIL": "assets",
            "VISUAL-FAIL": "visual", "MOCKUP-FAIL": "mockup-parity", "PERF-FAIL": "perf"}
 STATUS = {"PASS": "Verified", "FAIL": "FAIL", "BUILD-FAIL": "FAIL", "TEST-USERS-FAIL": "Needs re-verify", "RENDER-FAIL": "Needs re-verify", "ASSET-FAIL": "Needs re-verify",
@@ -87,9 +87,12 @@ def test_users(app, d):
     A finding no row owns (a helper no test calls) is printed, never dropped."""
     import subprocess
     out = os.path.join(d, "test-users.json")
+    secs = limit_secs("testUsers", 5)   # its own time limit (owner, 12 Dec 2026; TF-093 ran for hours): said, never a hang
     try:
         subprocess.run([sys.executable, os.path.join(HERE, "tf-test-users-check.py"), "--app", app, "--json-out", out, "--quiet"],
-                       capture_output=True, text=True, timeout=300)
+                       capture_output=True, text=True, timeout=secs)
+    except subprocess.TimeoutExpired:
+        return {}, {"stopped": limit_said("testUsers", secs, "tf-test-users-check.py", d)}
     except (OSError, subprocess.SubprocessError):
         return {}, None
     j = load(out) or {}
@@ -195,7 +198,7 @@ def main(argv):
                                     or (scr.get("render") == "UNREACHABLE" and scr.get("anchors_not_measured")
                                         and boot.get("mode") == "appium"))
         driven = bool(scr) and scr.get("render") not in ("UNREACHABLE", "NOT-MEASURED")
-        nonames = " (names not measured on a Mac)" if scr and scr.get("anchors_not_measured") else ""
+        nonames = f"; {scr['note']}" if scr and scr.get("graded_on") else " (names not measured on a Mac)" if scr and scr.get("anchors_not_measured") else ""
         t = tests.get(rid)
         # tests that carried the id before triage logged the row may test something else
         if t and t.get("predates"):
@@ -552,6 +555,9 @@ def main(argv):
         counts[x["verdict"]] = counts.get(x["verdict"], 0) + 1
     print(f"# tf-verify-verdict — {app} — phase {phase} ({lst.get('checklist')}) — scope {lst.get('scope')} — booted: {boot_text}")
     print(f"Checks that ran: {', '.join(checks) or 'none'}. Rows: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())))
+    sc_ = screens.get("start_check") or {}
+    if sc_.get("open_screen") is False and sc_.get("info"):   # no Verify:OpenScreen: information, stops nothing
+        print(f"Mac head: {sc_['info']}.")
     print()
     print("| ID | Verdict | First failing check | Status | Detail |")
     print("|---|---|---|---|---|")
@@ -573,6 +579,9 @@ def main(argv):
     for tf, ids in tf_dispute.regrade_list(home).items():
         print(f"disputed: {tf} holds {len(ids)} row(s) Verified on a framework check it disputes; re-grade them when it closes: "
               f"{', '.join(ids)}")
+    if os.path.isfile(os.path.join(d, "limits.txt")):   # a step that reached its time limit is said as that, never a hang
+        for line in dict.fromkeys(x.split(" ", 1)[-1].strip() for x in open(os.path.join(d, "limits.txt"), encoding="utf-8") if x.strip()):
+            print("time limit: " + line + " Its rows were not measured by that step.")
     return 0
 
 

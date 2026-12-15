@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TechieFlow — Questions and gotchas</h1>
-    <div class="subtitle">Rendered 2026-09-08 &middot; source <code>TechieFlow-FAQ.md</code></div>
+    <div class="subtitle">Rendered 2026-12-12 &middot; source <code>TechieFlow-FAQ.md</code></div>
 
 <table>
 <thead><tr><th></th><th></th></tr></thead>
@@ -118,7 +118,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 </tbody>
 </table>
 <hr>
-<h2 id="faq-gotchas">15. FAQ &amp; gotchas<a class="anchor-link" href="#faq-gotchas">#</a></h2>
+<h2 id="faq-gotchas"><a id="15-faq--gotchas"></a>15. FAQ &amp; gotchas<a class="anchor-link" href="#faq-gotchas">#</a></h2>
 <p><strong>Q: Rendering docs to HTML burns enormous tokens every phase. Is the model really writing all that by hand?</strong></p>
 <p>It was, until 2026-08-27. There was no renderer: <code>html-render-shell.md</code> was a 494-line prose spec and both render tasks told the agent to implement it by hand. One phase re-rendering four documents emitted ~300 KB of HTML — roughly <strong>75–80k output tokens</strong> — and <code>PROJECT-STATUS.html</code> is mandatory at the end of <em>every</em> phase.</p>
 <p>One command now:</p>
@@ -149,7 +149,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <p><strong>Q: <code>scaffold-brownfield.sh</code> / <code>scaffold-greenfield.sh</code> re-run wiped my work?</strong></p>
 <p>No for your work product — framework files copy with <code>rsync --ignore-existing</code>. EXCEPTION: the harness agent mirror under <code>.claude/commands/TechieFlow/agents/</code> is force-synced from <code>.tfcore/agents/</code> on every run — edit agents only in <code>.tfcore/agents/</code>. (The old <code>.opencode/command/TechieFlow/</code> mirror no longer exists — OpenCode loads agents/tasks from <code>opencode.jsonc</code> <code>{file:./.tfcore/...}</code> references.)</p>
 <p><strong>Q: <code>*yolo</code> doesn't stop Bash prompts.</strong></p>
-<p>It does now (2026-08-21, §12a). <code>*yolo</code> writes <code>.tfcore/.session/yolo.json</code>; the PreToolUse hook reads it and stops asking for <code>rm</code>/<code>rmdir</code>/<code>sudo</code> and allows read-only git. If you still see a delete prompt: (1) the app's <code>.claude/settings.json</code> predates the change and still has <code>Bash(rm *)</code> under <code>ask</code> — run <code>update-framework.sh &lt;app&gt;</code>; a settings <code>ask</code> rule prompts in every mode, even bypass; (2) the agent forgot to run <code>tf-yolo.sh on</code> — type <code>*yolo</code> again or run it yourself. Git <strong>writes</strong> prompt for nobody — they are denied outright in every mode.</p>
+<p>It does now (2026-08-21, §12a). <code>*yolo</code> writes <code>.tfcore/.session/yolo.json</code>; the PreToolUse hook reads it and stops asking for <code>sudo</code>. Since 12 Dec 2026 an agent never deletes with <code>rm</code>: the guard refuses it in every mode and names the one clean-up tool, <code>bash .tfcore/utils/tf-clean.sh &lt;path under tests/.artifacts&gt;</code>, which is on the allowed list and asks nothing. Git is refused in every mode, YOLO included (29 Nov 2026). If you still see a delete prompt: (1) the app's <code>.claude/settings.json</code> predates the change and still has <code>Bash(rm *)</code> under <code>ask</code> — run <code>update-framework.sh &lt;app&gt;</code>; a settings <code>ask</code> rule prompts in every mode, even bypass; (2) the agent forgot to run <code>tf-yolo.sh on</code> — type <code>*yolo</code> again or run it yourself. Git <strong>writes</strong> prompt for nobody — they are denied outright in every mode.</p>
 <p><strong>Q: My unattended goal run stopped on "You've hit your limit · resets …".</strong></p>
 <p>Use the supervisor, not a bare session: <code>bash .tfcore/utils/tf-goal.sh &lt;app-dir&gt; "&lt;goal&gt;"</code> (§12a). It parses the reset time, sleeps until reset + 15 min, and resumes the same session; <code>--resume &lt;app-dir&gt;</code> continues after a reboot. Watch <code>.tfcore/.session/goal.log</code>.</p>
 <p><strong>Q: <code>*build-phase</code> implemented a few REQs and told me to run it again for the rest.</strong></p>

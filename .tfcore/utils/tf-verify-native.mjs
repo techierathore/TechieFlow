@@ -1,13 +1,12 @@
 // tf-verify-native.mjs — the render and visual checks on a MAUI Mac Catalyst head, over Appium mac2.
 // Run through tf-verify-screens.sh --appium <url>.
 //
-// The native twin of tf-verify-screens.mjs: the same list.json in, the same screens.json out (mode
-// "appium"), graded by the verdict as a web one. The mockup's
-// data-testid anchors are looked for as AutomationId (the accessibility identifier the Mac shows).
+// The native twin of tf-verify-screens.mjs (same list.json in, screens.json out, mode "appium"); the mockup's
+// data-testid anchors are looked for as AutomationId.
 //   render  every anchored control is present and shows something (text, a value, or content
 //           inside it); an anchored list has rows; the window is not blank; no error bar.
 //   visual  no two visible controls overlap; no anchored control has zero size or sits outside
-//           the window. (A native window has no stylesheet and no sideways page scroll to check.)
+//           the window.
 // A web view head (Blazor Hybrid; boot.json webview, or --no-names): no data-testid reaches mac2, so controls are not
 // matched by name; blank window, error bar (--error-text), overlap and the shot are checked, and each screen records
 // anchors_not_measured (owner decision A, 2026-10-07).
@@ -15,23 +14,17 @@
 // list item labelled with its name, else the labels the list read from the code (list.json `nav`; --nav "<screen>=<a>><b>"
 // gives them by hand); a tab of another screen opens its parent, then its tab (project A TF-088). Only a "/" screen
 // may be the one the app opens on; any other nothing reached is UNREACHABLE, with a shot of where it stopped (Lekhak
-// TF-027). Another project's screen is skipped. Each screen is measured at every --widths (default 1280,390), the
-// window resized through macOS and shot alone by its window number.
+// TF-027). Another project's screen is skipped. Each screen is measured at every --widths (default 1280,390).
 // --from-source a.xml,b.xml grades saved page sources instead of a running app (one screen per
 // file, no screenshot), for the self-tests.
-// An opaque web view (Chatur TF-016, Sevak TF-014): mac2 may show a BlazorWebView as one empty element or unlabelled
-// controls, so nothing inside can be clicked (typing by screen position is not allowed): a screen nothing reached there
-// is NOT-MEASURED, never UNREACHABLE.
-// Sign in: with --user and --password, or the test settings' Verify:Login:User / Password / TestUser, the first
-// screen's user and password fields are found inside the app's window and typed into (s.type, the way a Blazor
-// Hybrid form takes text, Lekhak TF-026), then its "Sign in" or "Log in" button is clicked. A first screen with no
-// password field and no such button is a window already signed in (project A TF-074). screens.json `login` says
-// whether that worked and why not. When it did not, every screen nothing reached is NOT-MEASURED with that reason.
+// An opaque web view (mac2 sees one empty element; Chatur TF-016): a screen nothing reached there is NOT-MEASURED.
+// Sign in: --user/--password, Verify:Login:User/Password/TestUser: the window's own fields are typed into (Lekhak
+// TF-026) and "Sign in" or "Log in" clicked; no password field and no such button is a window already signed in
+// (project A TF-074). screens.json `login` says how; when not, a screen nothing reached is NOT-MEASURED.
 // Chatur TF-063: else the usage guide's owner-role test user (tf-testsettings.mjs); the ways to a screen beyond the
 // code's path, signing out and in, seeds and a restart are in tf-native-reach.mjs.
-// Project A TF-074 also: a screen the code's labels do not reach is reached by the toolbar, tab or menu control
-// named for it (label or title, which is where a web view puts a tooltip; "Home" for "Home (Grower)"), on view or
-// inside a menu on view, opened in turn.
+// --start-check [<web screens.json>] (owner, 12 Dec 2026; the default once the web check wrote screens-web.json):
+// start, sign in, grade the first screen, the rest on the web head (tf-mac-start.mjs). --click-through: the old paths.
 
 import { spawnSync } from 'node:child_process';
 import { nativeReach } from './tf-native-reach.mjs';
@@ -383,6 +376,13 @@ const before = PID ? macWindow(PID) : null;            // put back at the end
 let firstDrawn = false;
 const R = nativeReach({ s: () => s, keyOf, TRIGGERS, pid: () => PID, setPid: (v) => { PID = v; }, setHere: (v) => { here = v; }, ctlSig, resizeWindow, WIDTHS, press, control, parseSource, bare, NO_OPEN, CLICKABLE, sleep, LINKS, scopeOk, sameKey, reach1, signIn, hasContent, SETTLE, RENDER_WAIT, BUNDLE, APP_PATH, APPIUM, BOOT, bootEnv, launchArgs, bootRecord, appPid });
 const LOGIN_KEY = LOGIN_PATH ? keyOf(LOGIN_PATH) : ((screens.find(isLogin) || {}).key ?? keyOf((screens.find(isLogin) || {}).route || '')) || '';
+// --start-check <the web run's screens.json>: the Mac head is checked by starting it (owner, 12 Dec 2026; tf-mac-start.mjs)
+const MS = s ? await import('./tf-mac-start.mjs') : null, WEBL = MS && MS.wanted(argv);
+if (WEBL) {
+  const o = await MS.startCheck({ s, screens, webFile: WEBL, AFTER_SIGNIN, keyOf, sameKey, isLogin, RENDER_WAIT, SETTLE,
+    SIGN_OUT, USER, PID, WIDTHS, SHOTS, NO_NAMES, R, signIn, hasContent, parseSource, ctlSig, sleep, resizeWindow, windowShot, grade, windowOf, inChrome, descendants, slug });
+  login = o.login; await s.close(); writeOut(o.results, { start_check: o.summary }); o.lines.forEach((l) => console.log(l)); process.exit(o.ok ? 0 : 5);
+}
 for (const [i, sc] of screens.entries()) {
   // another head's screen: the list says a project the booted one does not include serves it
   if (sc.project && heads.size && !heads.has(normalize(sc.project))) {

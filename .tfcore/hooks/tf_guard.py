@@ -19,7 +19,8 @@ times). Each rule is now a refusal here:
         project>/memory) and /dev/null and its kin. With the owner's screen switch on (tf-screen.sh), also: a
         browser that is not headless, an app window, the desktop driver and a screenshot of the screen.
 
-Prints one line: ALLOW, ASK_RM, or BLOCK <guard> followed by the message lines. Python 3 standard library only.
+Prints one line: ALLOW, ASK_SUDO, or BLOCK <guard> followed by the message lines. Python 3 standard library only.
+An agent's rm, rmdir, unlink, shred or find -delete is BLOCK rm in mode git: scratch goes through tf-clean.sh (11 Dec 2026).
 """
 import json
 import os
@@ -516,6 +517,9 @@ MESSAGES = {
     "suite": "BLOCKED by TechieFlow: a framework script is not changed while a suite run this session started is still going: "
              "the suites' fixtures link to the live scripts, so the run's result could not be trusted. Wait for the run to end "
              "(or stop it), then make the change and run the suites again.",
+    "rm": "BLOCKED by TechieFlow: an agent does not delete with rm (or rmdir, unlink, shred, find -delete). Scratch folders "
+          "under tests/.artifacts are removed with: bash .tfcore/utils/tf-clean.sh <path> (literal paths, no $VARIABLE); "
+          "it asks nothing. Anything else is left in place and named in the closing message.",
     "screen": "BLOCKED by TechieFlow: the owner is using this screen (bash .tfcore/utils/tf-screen.sh status). No browser window "
               "that is not headless, no app window, no desktop driver, no screenshot of the screen. Skip the check that needs "
               "one and list it as skipped, never as passed.",
@@ -573,7 +577,9 @@ def main(argv):
             say("BLOCK wipe", "BLOCKED by TechieFlow: this deletes the whole disk or the home folder. Never run it, in any mode.")
         if ctx.found["git"]:
             say("BLOCK git", MESSAGES["git"], *[f" - {x}" for x in dict.fromkeys(ctx.found["git"])][:4])
-        say("ASK_RM" if ctx.rm or ctx.sudo else "ALLOW")
+        if ctx.rm:
+            say("BLOCK rm", MESSAGES["rm"])
+        say("ASK_SUDO" if ctx.sudo else "ALLOW")
     for guard in ("secret", "settings", "screen", "windows", "build", "launch", "docs", "suite", "run"):
         if ctx.found[guard]:
             say(f"BLOCK {guard}", MESSAGES[guard], *[f" - {x}" for x in dict.fromkeys(ctx.found[guard])][:4])

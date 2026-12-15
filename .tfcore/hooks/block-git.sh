@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TechieFlow PreToolUse hook for Bash — the git guard + the YOLO delete prompt.
+# TechieFlow PreToolUse hook for Bash — the git guard, the rm guard and the sudo prompt.
 #
 # Wired in .claude/settings.json → hooks.PreToolUse (matcher "Bash"); the OpenCode plugin
 # .opencode/plugin/techieflow.js feeds it the same Claude-shaped stdin for its `bash` tool.
@@ -10,12 +10,16 @@
 #     another `git ls-files -s`. The framework's own scripts may still read git inside them. The
 #     reading of the command is .tfcore/hooks/tf_guard.py (mode git); settings.json's deny rules list
 #     the write commands as a second layer.
-#  2. DELETES. Claude Code honours settings.json `ask` rules even in bypass mode, so `rm`/`sudo` are
-#     not there; this hook asks for them outside YOLO and stays silent in YOLO. A delete of the whole
-#     disk or home folder is refused in every mode.
+#  2. DELETES. An agent never runs rm, rmdir, unlink, shred or find -delete, in every mode: scratch
+#     folders under tests/.artifacts go through `bash .tfcore/utils/tf-clean.sh <path>`, which is on
+#     the installer's allowed list and asks nothing (owner, 11 Dec 2026; until then every rm asked).
+#     The refusal names the tool. A delete of the whole disk or home folder has its own refusal.
+#     The framework's scripts still delete inside themselves; their insides are not read.
+#  3. SUDO. Claude Code honours settings.json `ask` rules even in bypass mode, so `sudo` is not there;
+#     this hook asks for it outside YOLO and stays silent in YOLO.
 #
 # YOLO is ON when any of: env TF_YOLO=1 · .tfcore/.session/yolo.json younger than TF_YOLO_TTL_HOURS
-# (24) · the payload's permission_mode is bypassPermissions/auto. YOLO changes only the delete prompt.
+# (24) · the payload's permission_mode is bypassPermissions/auto. YOLO changes only the sudo prompt.
 # Exit 2 + stderr = BLOCK (both harnesses); 0 + JSON on stdout = ask (Claude Code only). No python3:
 # the word git or gh anywhere in the command refuses it.
 
@@ -43,9 +47,9 @@ fi
 OUT="$(TF_HOOK_INPUT="$INPUT" python3 "$HERE/tf_guard.py" git "$ROOT" 2>/dev/null </dev/null)"
 case "$(printf '%s' "$OUT" | head -1)" in
   "BLOCK "*) printf '%s\n' "$OUT" | tail -n +2 >&2; exit 2 ;;
-  ASK_RM)
+  ASK_SUDO)
     [[ $YOLO -eq 1 ]] && exit 0
-    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"TechieFlow: delete/sudo asks unless YOLO is on (*yolo / tf-yolo.sh on)"}}'
+    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"TechieFlow: sudo asks unless YOLO is on (*yolo / tf-yolo.sh on)"}}'
     exit 0 ;;
   *) exit 0 ;;
 esac

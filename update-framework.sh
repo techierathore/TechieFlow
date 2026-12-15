@@ -29,7 +29,7 @@ fi
 #   /path/to/TechieFlow/update-framework.sh   (defaults to $PWD)
 #
 # .claude/settings.json is REFRESHED BY DEFAULT to the canonical yolo-except-git-writes-writes
-# block (allow all Bash; ask only on rm/rmdir/sudo; DENY git/gh outright — git is
+# block (allow all Bash and tf-clean.sh; DENY git/gh outright — git is
 # manual in TechieFlow, agents never run it — plus a PreToolUse hook,
 # .tfcore/hooks/block-git.sh, that also blocks compound forms like
 # "cd x && git log" which prefix rules miss) so every project stays in sync
@@ -434,9 +434,9 @@ done
 
 # .claude/settings.json — REFRESHED BY DEFAULT to the canonical yolo-except-git-writes-writes
 # block (allow all Bash; DENY every git/gh WRITE subcommand in every mode; NO settings
-# `ask` rules — a settings ask prompts even in bypass mode, so rm/rmdir/sudo asks are
-# issued by the block-git.sh PreToolUse hook and withheld in YOLO (_yolo-mode.md,
-# 2026-08-21); every other git call is refused by the same hook) so every project stays in sync
+# `ask` rules — a settings ask prompts even in bypass mode, so the sudo ask is issued by
+# the block-git.sh PreToolUse hook and withheld in YOLO (_yolo-mode.md, 2026-08-21); an
+# agent's rm is refused there, naming tf-clean.sh (11 Dec 2026); every other git call too) so every project stays in sync
 # without per-app fiddling. settings.json is framework baseline; genuine
 # per-project approvals belong in settings.local.json (which is NEVER touched).
 # Opt out for a deliberately locked-down project with --keep-permissions.
@@ -457,7 +457,8 @@ CANONICAL_SETTINGS='{
       "TodoWrite",
       "WebFetch",
       "WebSearch",
-      "Task"
+      "Task",
+      "Bash(bash .tfcore/utils/tf-clean.sh:*)"
     ],
     "ask": [],
     "deny": [

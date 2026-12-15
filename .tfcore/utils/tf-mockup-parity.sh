@@ -71,6 +71,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$HERE/tf-limit.sh"; tf_self_limit mockup "$@"   # its time limit (owner, 12 Dec 2026)
 
 case "${1:-}" in -h|--help) sed -n '2,56p' "$0"; exit 0 ;; esac
 
@@ -90,4 +91,6 @@ node -e "import('playwright').then(()=>process.exit(0)).catch(()=>process.exit(1
 source "$HERE/tf-lock.sh"; tf_take_lock mockup-parity   # one browser check at a time (TF-048)
 # A Mac Catalyst head (AstroLyfe TF-072): the window on view, read through mac2, against its mockup
 case " $* " in *" --appium "*) node "$HERE/tf-mockup-parity-native.mjs" "$@"; exit $? ;; esac
+# --words: the words at each named control, drawing against app (a report; tf-mockup-words.mjs)
+case " $* " in *" --words "*) node "$HERE/tf-mockup-words.mjs" "$@"; exit $? ;; esac
 node "$HERE/tf-mockup-parity.mjs" "$@"

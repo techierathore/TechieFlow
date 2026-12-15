@@ -236,7 +236,8 @@ if [[ ! -f .claude/settings.json ]]; then
       "TodoWrite",
       "WebFetch",
       "WebSearch",
-      "Task"
+      "Task",
+      "Bash(bash .tfcore/utils/tf-clean.sh:*)"
     ],
     "ask": [],
     "deny": [

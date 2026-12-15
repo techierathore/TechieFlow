@@ -4,18 +4,32 @@
 |---|---|
 | App | TechieBlog |
 | Upstream | TechieFlow |
-| Updated | 2026-11-05 (TF-003 fixed upstream, TF-004 filed and fixed upstream; both ship in TechieFlow v1.3.0) |
+| Updated | 2026-12-14 (TF-005 answered and checked against the current framework) |
 
 ## Summary
 
-- 4 entries: 0 blocking, 0 open, 3 fixed upstream and not yet re-checked here (TF-001 major; TF-003 and TF-004 minor, ship in TechieFlow v1.3.0), 1 closed (TF-002).
-- Last consolidated: 2026-11-05. No duplicates; every entry carries every schema field.
+- 5 entries: 0 blocking, 0 open, 4 fixed upstream and not yet re-checked in TechieBlog (TF-001 and TF-005 major; TF-003 and TF-004 minor), 1 closed (TF-002).
+- Last consolidated: 2026-12-14.
 - TF-001 needs a project size change to re-check; none happened since the fix.
 - TF-002 closed 2026-11-05: not reproducible on this machine (WSL runs mirrored networking since October; the NAT path was fixed upstream on 1 Nov).
 - TF-003 fixed upstream 2026-11-05: a `wont-fix` miss now counts as closed, so a new defect on the same row gets a miss of its own.
 - TF-004 filed and fixed upstream 2026-11-05: each miss carries what finding it cost, or "not measured" with the reason.
+- TF-005 confirmed fixed upstream 2026-12-14: the verify list reports whether a password is set without printing its value.
 
 ## Entries
+
+### TF-005 — The verify row list prints every test user's password into the run's output
+
+- **Status:** fixed upstream, confirmed 2026-12-14; not yet re-checked in TechieBlog.
+- **Severity:** major
+- **Blocks:** no — the project filtered the output and continued.
+- **Repro:** `bash .tfcore/utils/tf-verify-list.sh TechieBlog REQ-UI-066` with a **Password source** column in the usage guide's **Test users** table.
+- **Expected:** identify each test user and role without disclosing passwords in the transcript or logs.
+- **Actual:** the project reported clear-text passwords in the printed test-user list.
+- **Encountered in:** `*build-phase TechieBlog`, 2026-11-21, during verification of REQ-UI-044 and REQ-UI-066 to REQ-UI-071.
+- **Workaround:** the project discarded output lines containing “password”.
+- **Suggested fix:** report whether a password is available and let the test driver read it from settings.
+- **Reply (TechieFlow team, 2026-12-14):** The current `tf-verify-list.py` already reports `password: set` or `password: not set`. It omits the source cell because that cell can itself contain a password. We ran the command above on a disposable project with three synthetic users. The requested row, user names and roles appeared; two users showed “set” and one “not set”. Neither synthetic password appeared in standard output, standard error or `tests/.artifacts/verify/list.json`. Existing cases `am_031a`–`am_031c` also passed, including the control that detects a deliberately printed test value. This confirms the framework fix, not its installation in TechieBlog. After updating, re-check with synthetic accounts and confirm the same results before closing the project entry.
 
 ### TF-004 — A defect found during a run has no discovery cost of its own; the run's one token window is shared across its rows
 

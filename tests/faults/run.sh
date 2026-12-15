@@ -96,7 +96,7 @@ marker_age() {
     ( cd "$d/r2" && node "$UTILS/tf-register-test-users.mjs" --dry-run >/dev/null 2>&1 ); rc=$?
     [[ $rc -eq 3 ]] && ok marker_age_d "inside a verify that is running now, the register script is still refused" \
                     || bad marker_age_d "the register script ran inside a live verify (exit $rc)"
-  else printf 'skip marker_age_c, marker_age_d — node is not installed here\n'; fi
+  else printf 'skipped: %s — needs node\n' marker_age_c marker_age_d; fi
   # (c) the build gate's records
   local t="$d/t1"; _marker "$t" build-phase "$old" '-3 days'; mkdir -p "$t/tests/verify"
   printf 'appSize: S\nappKind: app\nappPhase: 1\n' > "$t/.tfcore/core-config.yaml"
@@ -496,7 +496,7 @@ ch_026() {
   local d="$SCRATCH/ch026" port srv log out; mkdir -p "$d"
   bash "$ROOT/tests/faults/ch026/make.sh" "$d"
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/server.py" "$port" "$d" >/dev/null 2>&1 & srv=$!
   sleep 1
@@ -560,7 +560,7 @@ tf_058() {
   pick() { printf '<div class="pick %s" data-testid="%s"><button role="combobox" aria-controls="%s-list" aria-expanded="false" onclick="tg(this)">All</button><div role="listbox" id="%s-list"><div role="option">All repos</div><div role="option">techierathore/TechieFlow</div><div role="option">techierathore/TfLens</div></div></div>' "$1" "$2" "$2" "$2"; }
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><h1>Estimates</h1>%s%s<span data-testid="zero" style="display:inline-block;width:0;overflow:hidden">z</span><script>function tg(b){var l=document.getElementById(b.getAttribute("aria-controls"));l.classList.toggle("open");b.setAttribute("aria-expanded",l.classList.contains("open"))}document.addEventListener("keydown",function(e){if(e.key==="Escape")document.querySelectorAll("[role=listbox].open").forEach(function(l){l.classList.remove("open")})})</script></body></html>\n' "$css" "$(pick narrow repo-pick)" "$(pick wide wide-pick)" > "$d/site/repos/index.html"
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
   _n30_wait_port "$port"
@@ -1246,7 +1246,7 @@ sv_036() {
 _screens() {
   local d="$1" port srv
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
   _n30_wait_port "$port"
@@ -1351,7 +1351,7 @@ addEventListener('popstate',draw);draw();
 HTML
   printf 'import http.server,sys\nclass H(http.server.SimpleHTTPRequestHandler):\n    def log_message(self,*a): pass\n    def translate_path(self,p): return sys.argv[2]\nhttp.server.ThreadingHTTPServer(("127.0.0.1",int(sys.argv[1])),H).serve_forever()\n' > "$d/serve.py"
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/serve.py" "$port" "$d/site/index.html" >/dev/null 2>&1 & srv=$!
@@ -1460,5 +1460,6 @@ for t in status_read marker_age yolo_ttl emit_root backtick_row owner_uat quoted
   "$t" > "$SCRATCH/case.out" 2>&1; cat "$SCRATCH/case.out"; grep '^skipped:' "$SCRATCH/case.out" >> "$SCRATCH/skipped"
 done
 k="$(grep -c . "$SCRATCH/skipped" 2>/dev/null)"; [[ "${k:-0}" -gt 0 ]] && echo "# ${k} case(s) skipped, counted as skipped and not as passed: $(sed -E 's/^skipped: ([^ ]+) — needs ([^(]*[^ (]).*/\1 (\2)/' "$SCRATCH/skipped" | paste -s -d ' ' -)"
+[[ -z "$only" ]] && echo "# full faults suite finished"
 [[ $fail -eq 0 ]] && echo "# all fault cases hold" || echo "# fault cases FAILED"
 exit $fail

@@ -7,8 +7,10 @@
 // A TextField or SecureTextField takes text from key actions only when it is all letters and digits (TrStudio's
 // form dropped "@" and "!"), and any text from "macos: keys"; a control with `login` {user, pass, to} opens `to`
 // when the two fields hold them. Every click and scroll is appended to <model>.log. Node standard library only.
+// model.open {address: page} with model.open_file: the app's side of Verify:OpenScreen; it takes an address written to
+// that file (and deletes the file) and shows its page, "notfound" for an address it has no page for.
 import { createServer } from 'node:http';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 
 const model = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const LOG = `${process.argv[2]}.log`;
@@ -19,12 +21,15 @@ let page = model.start, surface = model.surface || '', scroll = 0, ver = 0, focu
 // the window's id changes when the app is started again; a lookup inside the window of before fails, as on mac2
 const WIN = () => (launches ? `w${launches}` : 'w');
 const val = {};   // field label -> text
+if (model.open && model.open_file) setInterval(() => { if (!existsSync(model.open_file)) return;
+  const to = readFileSync(model.open_file, 'utf8').trim(); unlinkSync(model.open_file); page = model.open[to] || 'notfound'; scroll = 0; ver++; appendFileSync(LOG, `open ${to}\n`); }, 100).unref();
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const shown = () => (model.pages[page] || []).filter((c) => !c.surface || c.surface === surface);
 const rect = (c) => ({ x: 20, y: c.y - scroll, width: 200, height: 20 });
 const source = () => `<?xml version="1.0"?><XCUIElementTypeApplication><XCUIElementTypeWindow x="0" y="0" width="1280" height="${H}" title="Fx">`
   + `<XCUIElementTypeWebView x="0" y="28" width="1280" height="${H - 28}"><XCUIElementTypeStaticText value="Page ${esc(page)}" x="20" y="${40 - scroll}" width="300" height="20"/>`
-  + shown().map((c) => { const r = rect(c), v = /TextField/.test(c.type || '') ? ` value="${esc(c.type === 'SecureTextField' ? '•'.repeat((val[c.label] || '').length) : val[c.label] || '')}"` : '';
+  + shown().map((c) => { if (c.type === 'Grid') return `<XCUIElementTypeGrid x="20" y="${c.y - scroll}" width="600" height="40"><XCUIElementTypeGroup>${c.cols.map((h) => `<XCUIElementTypeGroup><XCUIElementTypeStaticText value="${esc(h)}" label=""/></XCUIElementTypeGroup>`).join('')}</XCUIElementTypeGroup></XCUIElementTypeGrid>`;
+    const r = rect(c), v = c.value !== undefined ? ` value="${esc(c.value)}"` : /TextField/.test(c.type || '') ? ` value="${esc(c.type === 'SecureTextField' ? '•'.repeat((val[c.label] || '').length) : val[c.label] || '')}"` : '';
     return `<XCUIElementType${c.type || 'Link'} label="${esc(c.label)}"${c.title ? ` title="${esc(c.title)}"` : ''}${v} x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}"/>`; }).join('')
   + '</XCUIElementTypeWebView></XCUIElementTypeWindow></XCUIElementTypeApplication>';
 function find(using, value) {

@@ -1,0 +1,58 @@
+// open-screen.cs.txt — the lines a Blazor Hybrid app adds so the Mac check can open every screen inside the Mac app by
+// its address (TechieFlow, tf-mac-open.mjs). Without them the Mac check grades the first screen on the Mac and the
+// others on the web head, and says so in one line; nothing fails for it.
+//
+// 1. tests/verify/testsettings.json, under "Verify":
+//        "OpenScreen": "file",
+//
+// 2. In the component that holds the router (Routes.razor.cs, or the main layout), with
+//    `using System.IO; using System.Text.Json;` at the top. For a verify, TechieFlow writes Verify:OpenScreenFile into
+//    tests/verify/testsettings.Local.json (the test settings it already writes) and takes it out again afterwards; the
+//    app finds that file by walking up from its own folder (a test build lives under the project's tests/.artifacts).
+//    An installed copy finds no such file and does nothing. No environment variable is read.
+
+[Inject] private NavigationManager Nav { get; set; } = default!;
+private System.Threading.Timer? objOpenScreen;
+
+// in OnInitialized():
+if (OpenScreenFile() is { Length: > 0 } vFile) { objOpenScreen = new System.Threading.Timer(_ => OpenScreenRequested(vFile), null, 500, 300); }
+
+// in Dispose():
+objOpenScreen?.Dispose();
+
+// Verify:OpenScreenFile from tests/verify/testsettings.Local.json, else testsettings.json, above the app's own folder
+private static string OpenScreenFile()
+{
+    for (var vDir = new DirectoryInfo(AppContext.BaseDirectory); vDir is not null; vDir = vDir.Parent)
+    {
+        var vFolder = Path.Combine(vDir.FullName, "tests", "verify");
+        if (!File.Exists(Path.Combine(vFolder, "testsettings.json"))) { continue; }
+        foreach (var vName in new[] { "testsettings.Local.json", "testsettings.json" })
+        {
+            try
+            {
+                var vPath = Path.Combine(vFolder, vName);
+                if (!File.Exists(vPath)) { continue; }
+                using var vDoc = JsonDocument.Parse(File.ReadAllText(vPath), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+                if (vDoc.RootElement.TryGetProperty("Verify", out var vVerify) && vVerify.ValueKind == JsonValueKind.Object
+                    && vVerify.TryGetProperty("OpenScreenFile", out var vValue) && vValue.GetString() is { Length: > 0 } vFile) { return vFile; }
+            }
+            catch (Exception vEx) when (vEx is IOException or JsonException) { /* not readable now: no request file */ }
+        }
+        return "";
+    }
+    return "";
+}
+
+// the file a check wrote: its address shown as a fresh page, the file taken away
+private void OpenScreenRequested(string aFile)
+{
+    try
+    {
+        if (!File.Exists(aFile)) { return; }
+        var vTo = File.ReadAllText(aFile).Trim();
+        File.Delete(aFile);
+        _ = InvokeAsync(() => Nav.NavigateTo(vTo, forceLoad: true));
+    }
+    catch (IOException) { /* the next tick tries again */ }
+}

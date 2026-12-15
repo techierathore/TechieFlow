@@ -33,6 +33,7 @@
 # Exit 0 every screen OK · 5 a screen failed · 2 the app was unreachable · 4 Playwright missing.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$HERE/tf-limit.sh"; tf_self_limit screens "$@"   # its time limit (owner, 12 Dec 2026)
 # `--help` is a request and exits 0; no argument at all is a mistake and exits 3. (The one-line
 # form this replaces computed "0--help" as its exit code and printed a bash error under the help.)
 case "${1:-}" in
@@ -47,4 +48,7 @@ esac
 node -e "import('playwright').then(()=>process.exit(0)).catch(()=>process.exit(1))" 2>/dev/null || {
   echo "tf-verify-screens: the 'playwright' package is not resolvable from this folder; run bash .tfcore/utils/tf-verify-env.sh" >&2; exit 4; }
 source "$HERE/tf-lock.sh"; tf_take_lock verify-screens   # one browser check at a time (TF-048)
-node "$HERE/tf-verify-screens.mjs" "$@"
+node "$HERE/tf-verify-screens.mjs" "$@"; rc=$?
+# the web head's list of controls, kept for the Mac head's start check (tf-mac-start.mjs, owner 12 Dec 2026)
+case " $* " in *" --json-out "*) ;; *) [ -f tests/.artifacts/verify/screens.json ] && cp tests/.artifacts/verify/screens.json tests/.artifacts/verify/screens-web.json ;; esac
+exit $rc

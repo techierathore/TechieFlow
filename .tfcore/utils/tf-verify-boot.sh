@@ -14,6 +14,7 @@
 #   Verify:BootWaitSeconds N     how long a web copy has to answer (120)
 #   Verify:WindowsAppData <dir>  the Windows %APPDATA% from WSL, when cmd.exe cannot say
 #   Verify:AppEnv {"NAME": "v"}  handed to the app as --env NAME=v (an --env on the command line wins)
+#   Verify:OpenScreen file       a desktop head's request file (Verify:OpenScreenFile, testsettings.Local.json)
 #   Verify:Published <path>      a published build to start instead of building (--published wins)
 #   Verify:Launch:Arguments "…"  with every launch (--args wins); Verify:Launch:NeedsArguments true: never
 #                                started without them, a running copy is attached to (AstroLyfe TF-067, TrStudio TF-013)
@@ -26,8 +27,7 @@
 #   web      a project on Microsoft.NET.Sdk.Web: published by `tf-build.sh publish` (its rungs, one
 #            build at a time) into tests/.artifacts/verify/run-<port>/, and that copy is run on the
 #            side that built it, reading its settings from the project folder as `dotnet run` does.
-#            Builders side by side never serve each other's half-written build (TF-043). A standalone
-#            WebAssembly project is still started with `dotnet run`. Prints BOOTED mode=base url=….
+#            Builders side by side never serve each other's half-written build (TF-043). Prints BOOTED mode=base url=….
 #   windows  a MAUI Blazor Hybrid head (UseMaui + a net*-windows target + a BlazorWebView; a plain MAUI
 #            app is refused at once, NONE kind=no-webview, TechieRag TF-006): started Windows-side with
 #            WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222, the DevTools port
@@ -39,25 +39,21 @@
 #            core-config.yaml runtimeVerification.appium.maccatalyst.url (default
 #            http://localhost:4723; a local Appium that is down is started and later stopped).
 #            Prints BOOTED mode=appium url=<appium> bundle=<id>. An SDK that names an older Xcode
-#            is built again with -p:ValidateXcodeVersion=false, and the state says so. A Blazor Hybrid
-#            head is driven without control names (its data-testid is not readable on a Mac): the
-#            state says webview, and those rows say the name check was not measured.
+#            is built again with -p:ValidateXcodeVersion=false. A web view head: the state says webview.
 #            BOOTED only once a mac2 session has opened and the app shows a window of its own, not a
 #            system dialog; that window is saved as boot-<port>-window.png (Lekhak TF-026). Before the
 #            build it checks the two things a fresh macOS 27 / Xcode 27 machine lacks, and names the fix:
 #            Automation Mode allowed without a password, and a mac2 driver new enough for this Xcode.
-#            `stop` quits the app as Cmd-Q does, and kills it only when it has not quit in 15 s.
+#            `stop` quits as Cmd-Q does, kills only after 15 s. One run at a time (tf-appium-lock.sh), time limits (tf-limit.sh).
 #   android, ios: no driver ships in this framework version. NONE with that reason; their rows
 #            are recorded as not verified, never as static-only passes.
-# Without --head the script picks web when a web project exists, else (on a Mac) maccatalyst when a
-# MAUI project with that target exists, else windows when a MAUI project with a windows target
-# exists, else NONE. --project names the project when there are several.
+# Without --head: web, else (on a Mac) maccatalyst, else windows, by the projects found, else NONE.
+# --project names the project when there are several.
 # The state goes to tests/.artifacts/verify/boot-<port>.json and the app log to app-<port>.log, one pair
 # per app, so builders booting side by side never empty or stop each other's (TF-034); boot.json is a
 # copy of the latest start's, which the verdict reads. `stop --port N` stops that app only; a bare
-# `stop` stops the one boot.json names, and refuses while two or more are running. `stop` kills what
-# `start` started and nothing else. Never asks anyone to start anything.
-# Every build is under tests/.artifacts/build, never the project's bin/ and obj/ (AstroLyfe TF-067).
+# `stop` stops the one boot.json names, and refuses while two or more run. It kills only what `start` started.
+# Every build is under tests/.artifacts/build, never bin/ and obj/ (AstroLyfe TF-067).
 # Exit 0 booted / stopped · 2 NONE (reason printed; kind=build-error, host, no-driver or launch-args) · 3 usage.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,6 +61,9 @@ source "$HERE/tf-portable.sh"   # bash-4 and GNU-only spellings go through the s
 source "$HERE/tf-boot-launch.sh"   # published builds, launch arguments, attaching, adopt
 # an app booted for a verify runs `git` under the guard: it never writes to the project's repository (Chatur TF-037)
 [[ "${1:-}" == start ]] && { source "$HERE/tf-test-guard.sh"; tf_test_guard "$PWD"; }
+source "$HERE/tf-appium-lock.sh"   # one run at a time on the Mac screen, waited for outside the time limit (12 Dec 2026)
+[[ "${1:-}" == start && " $* " == *" --head maccatalyst "* ]] && tf_appium_turn $$
+[[ "${1:-}" == start ]] && tf_self_limit boot "$@"
 DIR="tests/.artifacts/verify"; STATE="$DIR/boot.json"; LOG="$DIR/app.log"; KEYED=""
 mkdir -p "$DIR"
 # once the port is known: this app's own state file and log
@@ -188,15 +187,15 @@ PY
         echo "NOT-STOPPED $(( $(wc -w <<<"$live") )) apps are running (ports ${live// /, }); stop yours with: bash .tfcore/utils/tf-verify-boot.sh stop --port <n>"; exit 2
       fi
     fi
-    python3 - "$DIR" "$SPORT" <<'PY'
+    TF_UTILS="$HERE" python3 - "$DIR" "$SPORT" <<'PY'
 import json, os, re, signal, subprocess, sys, time
+sys.path.insert(0, os.environ["TF_UTILS"]); from tf_boot_pids import ours  # no pid reused after a restart
 d, port = sys.argv[1], sys.argv[2]
 main = os.path.join(d, "boot.json")
 path = os.path.join(d, f"boot-{port}.json") if port else main
 s = json.load(open(path))
-# A Mac Catalyst head is quit the way Cmd-Q quits it. After a kill, macOS offers at the next start to
-# reopen the windows of a run that "quit unexpectedly", and that dialog stands in front of the first
-# screen. It is killed below only when it has not quit within 15 s.
+# A Mac head is quit as Cmd-Q quits it: after a kill macOS offers, at the next start, to reopen the
+# windows of a run that "quit unexpectedly", in front of the first screen. Killed only after 15 s.
 if s.get("bundle_id") and s.get("app_path") and not s.get("stopped") and not s.get("attach"):
     exe_dir = os.path.join(s["app_path"], "Contents", "MacOS") + os.sep
     def mac_running():   # the pids running from this .app, never another copy with the same bundle id (TF-073)
@@ -212,7 +211,7 @@ if s.get("bundle_id") and s.get("app_path") and not s.get("stopped") and not s.g
             if not mac_running():
                 break
             time.sleep(1)
-for pid in s.get("pids", []):
+for pid in ours(s):
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
             subprocess.run(["pkill", "-" + sig.name.replace("SIG", ""), "-P", str(pid)], capture_output=True)
@@ -295,6 +294,9 @@ for f in twins:
 print(f"STOPPED head={s.get('head')} mode={s.get('mode')} pids={s.get('pids')}")
 PY
     python3 "$HERE/tf-profile-watch.py" settings-back 2>/dev/null   # a setting the run changed, put back now the app has quit
+    python3 "$HERE/tf-verify-settings.py" open-back >/dev/null 2>&1
+    sf="$STATE"; [[ -n "$SPORT" ]] && sf="$DIR/boot-$SPORT.json"
+    grep -q '"head": *"maccatalyst"' "$sf" 2>/dev/null && tf_appium_free
     exit 0 ;;
   adopt) boot_adopt "$@" ;;   # a head started by hand (tf-boot-launch.sh)
   start) ;;
@@ -332,7 +334,10 @@ while IFS= read -r kv; do
   [[ "$kv" =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]] || continue
   printf '%s\n' ${APPENV[@]+"${APPENV[@]}"} | grep -q "^${kv%%=*}=" || APPENV+=("$kv")
 done < <(python3 "$HERE/tf-testsettings.py" pairs Verify:AppEnv 2>/dev/null)
+OPENF=""; [ "$HEAD" != web ] && [ "$(tfset Verify:OpenScreen)" = file ] && OPENF="$PWD/$DIR/open-screen.txt" && rm -f "$OPENF" \
+  && python3 "$HERE/tf-verify-settings.py" open-put "$OPENF"   # tf-mac-open.mjs: the app reads it from its settings file
 save_env() { # the --env pairs into the boot record, so a later session or relaunch passes the same
+  [[ -z "$OPENF" ]] || set_state open_screen "\"$OPENF\""
   [[ ${#APPENV[@]} -gt 0 ]] || return 0
   set_state env "$(python3 -c 'import json,sys; print(json.dumps(dict(a.split("=",1) for a in sys.argv[1:])))' "${APPENV[@]}")"
 }
@@ -439,10 +444,6 @@ PUB=""; if [[ "$HEAD" != web ]]; then resolve_published "$HEAD"; elif [[ -n "$PU
 
 # ---- maccatalyst (MAUI on this Mac, reached over Appium's mac2 driver) -----------------------
 if [[ "$HEAD" == "maccatalyst" ]]; then
-  # A Blazor Hybrid head draws its screens in a web view, and on a Mac neither data-testid nor an
-  # HTML id reaches mac2 or the macOS accessibility tree. It is driven all the
-  # same, without control names: the state says webview, the screen check skips
-  # the name check, and the verdict writes it as not measured.
   WEBVIEW=0; grep -q 'Microsoft\.AspNetCore\.Components\.WebView\.Maui' "$PROJECT" && WEBVIEW=1
   TFM="$(grep -oE 'net[0-9.]+-maccatalyst[0-9.]*' "$PROJECT" | head -1)"
   # the endpoint the app registers (an uncommented maccatalyst: entry with a url), else this Mac
@@ -462,10 +463,9 @@ PY
   mac_none() { # reason: a host fault found before anything was started
     write_state maccatalyst none "" "" "" "$PROJECT" "$1" host "$PLATFORM"
     echo "NONE head=maccatalyst kind=host reason=$1"; exit 2; }
-  # The set-up faults of a fresh macOS 27 / Xcode 27 machine (Automation Mode behind a password, a mac2
-  # driver too old for this Xcode), found before a build of minutes and before the driver is started:
-  # tf-mac-host-check.sh prints the one line that names the fix (TrStudio TF-001).
+  # a fresh macOS 27 / Xcode 27 machine's set-up faults, before the build: the fix in one line (TrStudio TF-001)
   hostfault="$(bash "$HERE/tf-mac-host-check.sh")" || mac_none "$hostfault"
+  tf_appium_turn $$
   ready() { curl -s -m 3 "$AURL/status" 2>/dev/null | grep -q '"ready":true'; }
   APPIUM_PID=""
   if ! ready; then
@@ -532,8 +532,7 @@ PY
   fi
   mac_stray_refuse   # the owner's own copy is open: nothing is opened beside it (TrStudio TF-013, TF-014)
   MARK="$DIR/.launch-$APORT"; : > "$MARK"; ROOT_LOG="$PWD/$LOG"
-  # Opened the way Finder opens it: macOS kills a sandboxed app started from its binary directly
-  # ("Killed: 9"). Its output goes to the log through open's own options.
+  # opened as Finder opens it (a sandboxed app started from its binary is killed); output to the log
   # -ApplePersistenceIgnoreState: never offer to reopen the windows of an earlier run
   OENV=(); for kv in ${APPENV[@]+"${APPENV[@]}"}; do OENV+=(--env "$kv"); done   # --env
   OPENERR="$(open -n ${OENV[@]+"${OENV[@]}"} -o "$ROOT_LOG" --stderr "$ROOT_LOG" "$APP" --args -ApplePersistenceIgnoreState YES ${LARGS[@]+"${LARGS[@]}"} 2>&1)"; printf '%s\n' "$OPENERR" >> "$LOG"
@@ -554,11 +553,11 @@ PY
     echo "NONE head=maccatalyst kind=build-error reason=the app quit on start${crash:+ (crash report $crash)}$hint (log $LOG)"; exit 2
   fi; fi
   write_state maccatalyst appium "$AURL" "$APP_PID $APPIUM_PID" "$RUNG" "$PROJECT" "" "" "$PLATFORM"
+  tf_appium_hold "$APP/Contents/MacOS/" $APP_PID $APPIUM_PID
   set_state bundle_id "$(json_escape "$BUNDLE")"
   set_state app_path "$(json_escape "$APP")"
   save_env; save_launch   # before the first session: tf-appium.mjs openSession() passes them on, and attaches
-  # A running process and an answering Appium are not a boot. A mac2 session has to open
-  # and find the app's own window on view, not a system dialog, before this says BOOTED.
+  # BOOTED only once a mac2 session finds the app's own window on view, not a system dialog
   SHOT="$PWD/$DIR/boot-$APORT-window.png"
   FIRST="$(TF_A="$AURL" TF_B="$BUNDLE" TF_P="$APP" TF_S="$SHOT" node --input-type=module -e "
 import { firstScreen } from '$HERE/tf-appium.mjs';
@@ -636,7 +635,7 @@ PY
     GW="$(ip route 2>/dev/null | awk '/default/{print $3; exit}')"
     tried=(); said=""; last=""
     for SIDE in "${SIDES[@]}"; do
-      rm -rf "$RUN"
+      bash "$HERE/tf-clean.sh" "$ROOTDIR/$RUN" >/dev/null
       echo "### publish $PROJECT into $RUN${SIDE:+ (side $SIDE)}" >> "$LOG"
       # Debug unless --config says otherwise: `dotnet publish` alone builds Release, which is not the app
       # `dotnet run` runs, and a Release publish over a Debug-built tree stamps the pages with one scope

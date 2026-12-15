@@ -1,9 +1,24 @@
 {
  "app": "TrStudio",
- "boot": ["--project", "tests/TrStudio.TestHost/TrStudio.TestHost.csproj",
-          "--args", "--library test-owner-run --library-root tests/.artifacts/test-libraries --episodes-to-movies"],
+ "boot": [
+  "--project",
+  "tests/TrStudio.TestHost/TrStudio.TestHost.csproj",
+  "--args",
+  "--library test-owner-run --library-root tests/.artifacts/test-libraries --episodes-to-movies"
+ ],
  "prepare": "curl -sf -X POST {base}/test/sign-in-mode?mode=fake -o /dev/null",
- "route_values": ["provider=venice"],
- "run_material": ["tests/.artifacts/test-libraries"],
- "leave_out": ["data/"]
+ "route_values": [
+  "provider=venice"
+ ],
+ "run_material": [
+  "tests/.artifacts/test-libraries"
+ ],
+ "leave_out": [
+  "data/"
+ ],
+ "mac_boot": [
+  "--args",
+  "--library test-owner-run --library-root {copy}/tests/.artifacts/test-libraries --episodes-to-movies"
+ ],
+ "note": "mac_boot (12 Dec 2026, late): the Mac head starts with the same test library as the web head, by its full path in the copy; TrStudio declares no Verify:OpenScreen, so its Mac screens past the first are graded on the web head."
 }

@@ -48,3 +48,31 @@ def quoted(s, n=None):
 def words(s, n=60):
     w = s.split()
     return s if len(w) <= n else " ".join(w[:n]) + "…"   # the ellipsis rides on the last word: the checker counts words, and a bare "…" is one more
+
+
+def limit_secs(step, mins):
+    """a step's time limit in seconds (owner, 12 Dec 2026): TF_LIMIT_<STEP> (seconds), else timeLimits.<step> (minutes)
+    in .tfcore/core-config.yaml, else <mins>; the same reading as tf-limit.sh"""
+    v = os.environ.get("TF_LIMIT_" + step.upper(), "")
+    if v.isdigit():
+        return int(v)
+    try:
+        m = re.search(r"(?m)^timeLimits:[ \t]*\n((?:[ \t]+.*\n?)*)", open(".tfcore/core-config.yaml", encoding="utf-8").read())
+        k = m and re.search(r"(?m)^[ \t]+%s:[ \t]*([0-9.]+)" % step, m.group(1))
+        return int(float(k.group(1)) * 60) if k else mins * 60
+    except OSError:
+        return mins * 60
+
+
+def limit_said(step, secs, what, d):
+    """the one line a step that reached its limit prints, kept in <d>/limits.txt for the verdict"""
+    line = (f"STOPPED {step} at its time limit ({secs // 60} min; timeLimits.{step} in .tfcore/core-config.yaml): {what}. "
+            "It was ended, with what it started; it did not hang.")
+    print(line)
+    try:
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "limits.txt"), "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    except OSError:
+        pass
+    return line

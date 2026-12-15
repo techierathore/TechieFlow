@@ -9,6 +9,29 @@ _g() { GIT_CEILING_DIRECTORIES="$SCRATCH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG
 _top() { _g git -C "$1" rev-parse --show-toplevel 2>/dev/null; }
 _free_port() { python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()'; }
 
+# Check only the fixture's PID. Never log the process environment. A missing PATH
+# is a measurement failure (2), not evidence that the guard came second (1).
+_ch037_guard_first() {
+  python3 - "$1" "$2" <<'PY'
+import os, subprocess, sys
+pid, guard = sys.argv[1:]
+if not pid.isdecimal() or int(pid) <= 0:
+    sys.exit(2)
+try:
+    if sys.platform == "darwin":
+        command = subprocess.check_output(["/bin/ps", "eww", "-p", pid, "-o", "command="])
+        path = command.partition(b" PATH=")[2]
+    else:
+        with open(f"/proc/{pid}/environ", "rb") as f:
+            path = next((v[5:] for v in f.read().split(b"\0") if v.startswith(b"PATH=")), b"")
+except (OSError, subprocess.CalledProcessError):
+    sys.exit(2)
+if not path:
+    sys.exit(2)
+sys.exit(0 if path.partition(b":")[0] == os.fsencode(os.path.realpath(guard)) else 1)
+PY
+}
+
 # --- Chatur TF-037: a half-swept test repository let a seed write to the project's own repository -----------------
 # The sweep deleted old files one by one, so a fixture's .git lost objects, refs and config and kept its newer HEAD
 # and index. git no longer saw a repository there and walked up to Chatur's own; repository.sh, which checked only
@@ -49,8 +72,11 @@ EOF
   ln -sfn "$(_pw_dir)/node_modules" "$p/node_modules"; cp "$UTILS"/tf-*.mjs "$p/"; cp "$UTILS/tf-test-guard.sh" "$p/" 2>/dev/null
   own0="$(_g git -C "$p" rev-list --all --count)"; br0="$(_g git -C "$p" for-each-ref refs/heads | wc -l | tr -d ' ')"
   local port srv; port="$(_free_port)"
-  python3 -m http.server "$port" --bind 127.0.0.1 --directory "$p/site" >/dev/null 2>&1 & srv=$!
+  # Negative control for ch_037f: the same guard directory, deliberately second.
+  local guard="$p/tests/.artifacts/git-guard" second=0 first=0
+  PATH="/usr/bin:$guard:$PATH" "$(command -v python3)" -m http.server "$port" --bind 127.0.0.1 --directory "$p/site" >/dev/null 2>&1 & srv=$!
   _n30_wait_port "$port"
+  _ch037_guard_first "$srv" "$guard" || second=$?
   ( cd "$p" && _g tf_timeout 200 node tf-verify-screens.mjs --base "http://127.0.0.1:$port" --list list.json --widths 1280 --themes light --no-menus --json-out "$p/s.json" --shots-dir "$p/shots" > "$p/s.log" 2>&1 )
   kill "$srv" 2>/dev/null
   own1="$(_g git -C "$p" rev-list --all --count)"; br1="$(_g git -C "$p" for-each-ref refs/heads | wc -l | tr -d ' ')"
@@ -70,11 +96,14 @@ for s in json.load(open('$p/s.json'))['screens']: print(s['name'], (s.get('seed'
   mkdir -p "$p/.tfcore/utils" "$p/static"; cp "$UTILS"/tf-*.sh "$UTILS"/tf-*.py "$p/.tfcore/utils/" 2>/dev/null; echo '<p>x</p>' > "$p/static/index.html"
   ( cd "$p" && bash .tfcore/utils/tf-verify-boot.sh start --head static --static static --port "$(_free_port)" ) > "$p/boot.log" 2>&1
   local bp; bp="$(python3 -c "import json;print((json.load(open('$p/tests/.artifacts/verify/boot.json')).get('pids') or [''])[0])" 2>/dev/null)"
-  if [[ -r "/proc/$bp/environ" ]]; then
-    tr '\0' '\n' < "/proc/$bp/environ" | grep -q '^PATH=[^:]*git-guard' \
-      && ok ch_037f "an app booted for a verify runs with the guard's git first on its PATH" \
-      || bad ch_037f "the booted app has no guard on its PATH: $(tr '\0' '\n' < "/proc/$bp/environ" | grep '^PATH=' | cut -c1-120)"
-  else printf 'skipped: ch_037f — needs /proc (Linux)\n'; fi
+  _ch037_guard_first "$bp" "$guard" || first=$?
+  if [[ $second -ne 1 || $first -gt 1 ]]; then
+    bad ch_037f "guard check: control=$second, boot=$first (0 first, 1 not first, 2 PATH unreadable)"
+  elif [[ $first -ne 0 ]]; then
+    bad ch_037f "the booted app does not have the fixture's git guard first on PATH"
+  else
+    ok ch_037f "guard second on the control server's PATH rejected; guard first on the booted app's PATH confirmed"
+  fi
   ( cd "$p" && bash .tfcore/utils/tf-verify-boot.sh stop ) >/dev/null 2>&1
   [[ "$(_g git -C "$g" rev-list --all --count 2>/dev/null)" == 1&& "$(_g git -C "$g" for-each-ref refs/heads | wc -l | tr -d ' ')" == 2 ]] && grep -q '^good True' <<<"$out" \
     && ok ch_037d "a seed writing to a whole test repository of its own still writes its check-in and branch" \

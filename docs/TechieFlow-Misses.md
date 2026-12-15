@@ -3,16 +3,21 @@
 | | |
 |---|---|
 | App | TechieFlow |
-| Count | 501 logged: 67 open, 431 fixed, 1 will not fix, 2 withdrawn |
+| Count | 522 logged: 72 open, 441 fixed, 1 will not fix, 8 withdrawn |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-12-11 |
+| Updated | 2026-12-14 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (67)
+## Open (72)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
+| MISS-TechieFlow-20261212-06 | 2026-12-12 by owner | the check was too weak | The suite guard refused an edit of a test script while no suite was running: a command that only names a suite's path (bash -n tests/faults/run.sh, or a path string in a here-doc) counts as a suite start and renews its 10-second mark, and a here-doc program is assumed to write under .tfcore |
+| MISS-TechieFlow-20261212-05 | 2026-12-12 by owner | the check was too weak | The Mac compare fails Chatur's Appearance screen on a sample Run button inside an inert theme picture: the web head's control list counts controls inside inert, the Mac's accessibility tree rightly leaves them out |
+| MISS-TechieFlow-20261212-04 | 2026-12-12 by owner | said and ignored | Making a source copy of Chatur, the agent ran cp on tests/verify/test-settings.json and the secrets guard refused it; the agent also logged a test miss reading only 'x test' (MISS-TechieFlow-20261212-01) while learning the logger's options |
+| MISS-TechieFlow-20261212-03 | 2026-12-12 by owner | the check was too weak | The screen check measures boxes and colours and never compares the words: on Chatur it let 21 real deviations pass (wrong button labels, missing and extra table columns, an extra button) |
+| MISS-TechieFlow-20261212-02 | 2026-12-12 by owner | the check was too weak | The Mac check passed on Chatur, but inside the Mac app it compared only the first screen of each phase; every other screen took the web head's grade |
 | MISS-TechieFlow-20261211-04 | 2026-12-11 by owner | the check was too weak | A small fix to the checker is proved only by re-testing a whole app for 2.5 to 4 hours, with no way to rerun just the part that failed and no time limit |
 | MISS-TechieFlow-20261211-03 | 2026-12-11 by owner | the check was too weak | The Mac screen check graded Chatur's Start OK as already on view while the window showed the Workbench |
 | MISS-TechieFlow-20261208-18 | 2026-12-08 by production | the check was too weak | Fault case suite_01b races under load: the fixture's sleeping process can outlive its kill for a moment, and the guard still sees the run going (failed once in UTC under parallel load, passes alone) |
@@ -81,10 +86,20 @@
 | MISS-TechieFlow-20260904-01 | 2026-09-04 by owner | not sorted | no sentence recorded (wrong-behaviour, other, why: instruction-ignored) |
 | (no id, record 55) | 2026-09-05 by owner | not sorted | The first Session 4a task table put the owner questions inside table cells and the rows were too wide to read in a terminal, against the plain-words rule. |
 
-## Fixed (431)
+## Fixed (441)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
+| MISS-TechieFlow-20261214-08 | 2026-12-14 by owner | 2026-12-14 by log-miss | the check was too weak | The release checker said CLEAN for a Mac run with no sign-in and zero screens opened, counting ERROR records as measured screens. |
+| MISS-TechieFlow-20261214-03 | 2026-12-14 by owner | 2026-12-14 by log-miss | the check was too weak | The release checker cleaned fixtures relative to its own root while copying inside the app copy, nesting snapshots and leaving extra rows on the Mac Requirements board. |
+| MISS-TechieFlow-20261214-02 | 2026-12-14 by owner | 2026-12-14 by log-miss | the check was too weak | The release check approved an affected run after 66 required Playwright cases were skipped, and full runs required no faults suite. |
+| MISS-TechieFlow-20261214-01 | 2026-12-14 by owner | 2026-12-14 by log-miss | the check was too weak | A passing or failing named real-app check replaces the approved comparison record and erases its evidence folder. |
+| MISS-TechieFlow-20261212-09 | 2026-12-12 by owner | 2026-12-12 by log-miss | the check was too weak | The Mac-against-web comparison failed correct Chatur screens: the web reader counted a sample button inside an inert picture and dropped checkboxes named by a label-for (Appearance, Feedback, Compare models); the Mac reader missed pickers whose text is their value and counted a link's pieces as link |
+| MISS-TechieFlow-20261212-08 | 2026-12-12 by owner | 2026-12-12 by log-miss | said and ignored | The app's side of Verify:OpenScreen read the request file from TF_OPEN_SCREEN in the environment, while the owner's apps take every value from a settings file and from nowhere else (stack rules Q1, Q11.2) |
+| MISS-TechieFlow-20261212-07 | 2026-12-12 by owner | 2026-12-12 by log-miss | the framework never said it | The evening's Mac check failed every Mac screen of an app that does not declare Verify:OpenScreen (the app declares no way to open a screen by its address), so the framework could not be put into TrStudio, Sevak or AstroLyfe, none of which has the addition |
+| MISS-TechieFlow-20261211-08 | 2026-12-11 by production | 2026-12-11 by log-miss | the framework never said it | The Mac start check compared the Mac window with the web head's screens while the two heads opened on different data (the Mac on fresh data, the web head on seeded projects), so Start had two layouts and nothing matched. |
+| MISS-TechieFlow-20261211-07 | 2026-12-11 by production | 2026-12-11 by log-miss | the framework never said it | tf-long.sh stop ended the run's own process group only; a step under its time limit runs in a group of its own, so the release check's screen check went on after its run was stopped. |
+| MISS-TechieFlow-20261211-06 | 2026-12-11 by production | 2026-12-11 by log-miss | the framework never said it | After the Mac mini restarted, tf-verify-boot.sh stop ended the pids a boot record of before the restart named, though those numbers now belong to other programs. |
 | MISS-TechieFlow-20261211-05 | 2026-12-11 by owner | 2026-12-11 by log-miss | the check was too weak | The restart added to the Mac reach left the sign-out using the window from before the restart, so Register and Start went unreached |
 | MISS-TechieFlow-20261211-02 | 2026-12-11 by production | 2026-12-11 by log-miss | the check was too weak | The Mac screen check's search left the window on a settings page with no menu bar, so Register and Start, reached the day before, read unreachable |
 | MISS-TechieFlow-20261211-01 | 2026-12-11 by production | 2026-12-11 by log-miss | the check was too weak | The Mac screen check graded Settings / measurements on Project > Measurements, a page with the same label, and reported it reached |
@@ -523,9 +538,15 @@
 |---|---|---|---|---|
 | MISS-TechieFlow-20260828-03 | 2026-08-28 by agent-review | 2026-08-28 by log-miss | not sorted | no sentence recorded (other, other) |
 
-## Withdrawn — logged in error (2)
+## Withdrawn — logged in error (8)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
+| MISS-TechieFlow-20261214-07 (REQ-UI-021) | 2026-12-14 by owner | 2026-12-14: Regression fixture PID 11763 inherited the parent project directory on 14 Dec; not real work. | the check was too weak | search ignores the title |
+| MISS-TechieFlow-20261214-06 (REQ-UI-020) | 2026-12-14 by owner | 2026-12-14: Regression fixture PID 11763 inherited the parent project directory on 14 Dec; not real work. | the check was too weak | a tag is dropped on save |
+| MISS-TechieFlow-20261214-05 (REQ-UI-016) | 2026-12-14 by owner | 2026-12-14: Regression fixture PID 11763 inherited the parent project directory on 14 Dec; not real work. | the check was too weak | an author can edit any post |
+| MISS-TechieFlow-20261214-04 (REQ-UI-021) | 2026-12-14 by owner | 2026-12-14: Regression fixture PID 11763 inherited the parent project directory on 14 Dec; not real work. | the app's spec | today's bug |
+| MISS-TechieFlow-20261212-01 | 2026-12-12 by owner | 2026-12-12: a probe of the miss logger's arguments, written by mistake (session of 12 Dec evening); not a miss | the check was too weak | x test |
 | MISS-TechieFlow-20261128-04 | 2026-11-28 by owner | 2026-11-28: its text claims a mockup-check fix that broke regression case ch_005 and was taken out the same day; logged again as it stands | the check was too weak | Chatur TF-053: the menu walk clicked a trigger hidden at that width, and the mockup check charged the icons of a sample row the app fills with its own row to every box around it, naming no element; fixed 28 Nov (cases ch_053a to ch_053c); Chatur's exact finding not re-created |
 | MISS-TechieFlow-20261101-01 | 2026-11-01 by owner | 2026-11-01: its sentence names TF-056, which is TfLens's own entry (filed the same day); re-logged as FW-001 | said and ignored | TF-056: verify tests created a new account on the shared production AppManager on every run (Chatur signin-register.spec.ts:96 for REQ-FN-004, Sevak a-setup-shell-auth.spec.ts:377 for REQ-UI-006); the rule was a sentence in the prompts and no code enforced it, so the owner deleted the users by hand |
+| MISS-Fx-20260901-06 (REQ-FN-090) | 2026-12-14 by owner | 2026-12-14: Regression fixture PID 11763 inherited the parent project directory on 14 Dec; not real work. | the app's spec | the BRD never said the export excludes drafts |

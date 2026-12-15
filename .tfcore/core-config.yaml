@@ -35,6 +35,25 @@ devLoadAlwaysFiles: []
 devDebugLog: .ai/debug-log.md
 devStoryLocation: docs/stories
 slashPrefix: TechieFlow
+# timeLimits: minutes each long step of a verify and of the release check may take (owner, 12 Dec 2026; tf-limit.sh).
+# A step that reaches its limit is ended with what it started and says "STOPPED <step> at its time limit"; the verdict
+# repeats it. A project whose file lacks a key gets the same default from tf-limit.sh. TF_LIMIT_<STEP> (seconds) is for
+# the self-tests. appiumWait is how long a Mac start waits for another run to give the Mac screen back.
+timeLimits:
+  build: 20
+  unitTests: 25
+  browserTests: 40
+  boot: 15
+  screens: 40
+  macStart: 10
+  assets: 10
+  mockup: 25
+  verdict: 5
+  testUsers: 5
+  appiumWait: 30
+  faults: 45
+  releaseStep: 45
+  releaseCheck: 240
 # artifactRetentionDays: 7   # sweep-artifacts.sh (SessionStart) deletes run material under
 #                            # tests/.artifacts/ and .verify/ older than this; 0 disables the age sweep
 # buildCopy: <folder>      # a separate copy of this repository; tf-doc-tests.sh (the status gate's step 4) builds and

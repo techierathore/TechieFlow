@@ -38,7 +38,11 @@ start)
   if [[ -d "$D" ]] && alive "$D" && [[ ! -f "$D/exit" ]]; then
     echo "tf-long: $name is already running (pid $(cat "$D/pid")); wait for it: bash .tfcore/utils/tf-long.sh wait $name" >&2; exit 4
   fi
-  rm -rf "$D"; mkdir -p "$D"
+  # under tests/.artifacts the framework's clean-up tool removes the old run (owner, 11 Dec 2026); TF_LONG_DIR elsewhere: rm
+  case "$D" in /*) A="$D" ;; *) A="$PWD/$D" ;; esac
+  case "/$D/" in */tests/.artifacts/*) bash "$(dirname "${BASH_SOURCE[0]}")/tf-clean.sh" "$A" >/dev/null || exit 4 ;;
+                 *) rm -rf "$D" ;; esac
+  mkdir -p "$D"
   { printf 'cd %q || exit 4\n' "$PWD"; printf '%q ' "$@"; printf '\n'; } > "$D/cmd.sh"
   date -u +%Y-%m-%dT%H:%M:%SZ > "$D/started"
   # a new session of its own: the end of this tool call, and its process group, do not reach it
@@ -98,7 +102,10 @@ status)
 stop)
   [[ -d "$D" ]] || { echo "NO-RUN $name"; exit 4; }
   p="$(cat "$D/pid" 2>/dev/null)"
+  # a step under its time limit runs in a process group of its own (tf_timeout): those groups end too (12 Dec 2026)
+  gs="$([[ -n "$p" ]] && ps -A -o pid=,ppid=,pgid= | awk -v r="$p" '{par[$1]=$2; grp[$1]=$3} END {for (x in par) {y=x; n=0; while (y != r && y > 1 && n++ < 64) y=par[y]; if (y == r) print grp[x]}}' | sort -u)"
   [[ -n "$p" ]] && kill -TERM -- "-$p" 2>/dev/null
+  for g in $gs; do [[ "$g" != "$p" ]] && kill -TERM -- "-$g" 2>/dev/null; done
   echo "STOPPED $name (session $p)"
   ;;
 *) usage ;;

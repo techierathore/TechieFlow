@@ -11,5 +11,6 @@
 # its status and says so. Details: tf-verify-verdict.py.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$HERE/tf-limit.sh"; tf_self_limit verdict "$@"   # its time limit (owner, 12 Dec 2026)
 command -v python3 >/dev/null 2>&1 || { echo "tf-verify-verdict: python3 is required" >&2; exit 2; }
 exec python3 "$HERE/tf-verify-verdict.py" "$@"

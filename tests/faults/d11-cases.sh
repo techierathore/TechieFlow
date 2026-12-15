@@ -232,6 +232,7 @@ json.dump({"phase": 1, "rows": [row("REQ-UI-001", "PASS"), row("REQ-UI-002", "PA
 json.dump({"phase": 1, "rows": [row("REQ-UI-001", "PASS"), row("REQ-UI-002", "PASS", disputed="TF-087"), row("REQ-UI-003", "PASS", disputed="TF-087")]}, open(f"{d}/new-p1-verdicts.json", "w"))
 json.dump({"phase": 1, "rows": [row("REQ-UI-001", "NOT-DRIVEN", "render")]}, open(f"{d}/old-mac-p1-verdicts.json", "w"))
 json.dump({"phase": 1, "rows": [row("REQ-UI-001", "PASS")]}, open(f"{d}/new-mac-p1-verdicts.json", "w"))
+json.dump({"login": {"driven": True}, "screens": [{"name": "Home", "render": "OK"}]}, open(f"{d}/new-mac-p1-screens.json", "w"))
 json.dump({"screens": [{"name": "Home", "route": "/Index", "mockup": "docs/mockups/home.html", "variant_of": "Home", "role": ""},
                        {"name": "Home", "route": "/Index", "mockup": "docs/mockups/home-admin.html", "variant_of": "Home", "role": "admin"},
                        {"name": "Rules", "route": "/rules", "mockup": "", "tab_of": "Chart"}]}, open(f"{d}/list.json", "w"))
@@ -243,7 +244,7 @@ PY
     && ok realapp_11a "coverage: a screen whose mockup no comparison graded is UNGRADED (Home, a variant of itself); a role's variant and a tab with no mockup are not owed one" \
     || bad realapp_11a "$out"
   out="$(TF_REAL_APP_STAMP="$d/stamp.json" python3 "$py" compare Fx --old "$d/old-p1-verdicts.json" "$d/old-mac-p1-verdicts.json" \
-        --new "$d/new-p1-verdicts.json" "$d/new-mac-p1-verdicts.json" --coverage "$d/new-p1-web-coverage.json" --write 2>&1)"; rc=$?
+        --new "$d/new-p1-verdicts.json" "$d/new-mac-p1-verdicts.json" --mac-login "$d/new-mac-p1-screens.json" --coverage "$d/new-p1-web-coverage.json" --write 2>&1)"; rc=$?
   [ $rc = 1 ] && grep -q 'Only this framework fails (stops the release): 1\.' <<<"$out" && grep -q 'Held by .*: 2\. Screen checks left ungraded (stop the release): 1\.' <<<"$out" \
     && grep -q '^| REQ-UI-002 | web | 1 | PASS | PASS (TF-087) | ' <<<"$out" && grep -q '^| Home | web | 1 | mockup | ' <<<"$out" \
     && grep -q 'Only this framework passes: REQ-UI-001 (mac)$' <<<"$out" \
@@ -255,7 +256,8 @@ PY
     && ok realapp_11c "update-framework.sh's stamp check refuses a version whose check left a screen ungraded" \
     || bad realapp_11c "rc=$rc $out"
   printf '{"REQ-UI-002": "measured: the app draws no border where the mockup draws one", "REQ-UI-009": "x"}\n' > "$d/acc.json"
-  out="$(TF_REAL_APP_STAMP="$d/stamp2.json" python3 "$py" compare Fx --old "$d/old-p1-verdicts.json" --new "$d/new-p1-verdicts.json" --accept "$d/acc.json" --write 2>&1)"; rc=$?
+  realapp_test_proof "$py"
+  out="$(TF_REAL_APP_STAMP="$d/stamp2.json" python3 "$py" compare Fx --old "$d/old-p1-verdicts.json" --new "$d/new-p1-verdicts.json" --accept "$d/acc.json" --write "${TEST_PROOF[@]}" 2>&1)"; rc=$?
   [ $rc = 0 ] && grep -q '^| REQ-UI-002 | web | 1 | PASS | PASS (TF-087) | measured: the app draws no border' <<<"$out" \
     && grep -q 'take them out of the list): REQ-UI-009$' <<<"$out" && grep -q '"accepted": \[' "$d/stamp2.json" \
     && ok realapp_11d "a row only the new framework fails, measured as the app's (--accept), is listed with the measurement, stamped, and stops nothing; a stale entry is said" \

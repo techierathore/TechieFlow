@@ -39,7 +39,7 @@ grep -q 'HOME/bin' ~/.bashrc || echo 'export PATH="$HOME/bin:$PATH"' >> ~/.bashr
 
 Since 2026-08-20 OpenCode runs **natively inside the same WSL distro as Claude Code** (OpenCode's own docs recommend WSL over native Windows; full rationale, probe evidence, and the crash playbook are in `docs/OpenCode-Deployment-Guide.md`). It gets the entire runtime harness above — `winrun`, headless Chromium, Appium — for free, with no SSH bridge and no second NuGet config.
 
-The framework targets **OpenCode 2** (checked on 2.0.18, 2026-09-28); install it with the `v2` command opencode.ai gives. On OpenCode 2 the plugin cannot auto-approve YOLO's delete prompts (start OpenCode with `--auto`, as `tf-goal.sh` does), and its end-of-turn nudge skips the owner-text check.
+The framework targets **OpenCode 2** (checked on 2.0.18, 2026-09-28); install it with the `v2` command opencode.ai gives. On OpenCode 2 the plugin cannot auto-approve YOLO's `sudo` prompts (an agent's `rm` is refused outright; clean-up is `tf-clean.sh`) (start OpenCode with `--auto`, as `tf-goal.sh` does), and its end-of-turn nudge skips the owner-text check.
 
 ```bash
 curl -fsSL https://opencode.ai/v2/install | bash

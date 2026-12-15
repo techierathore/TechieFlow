@@ -38,7 +38,7 @@ set -u; export TF_REAL_APP_CHECK=off   # throw-away projects: the real-app gate 
 # either variable sets it on its own command line, as the verify and bugs suites already do.
 unset CLAUDE_PROJECT_DIR TF_METRICS_ROOT
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-UTILS="${TF_REGRESSION_UTILS:-$ROOT/.tfcore/utils}"; PP="$(ls "$UTILS/tf-parity-pair.mjs" 2>/dev/null)"   # the mockup check's pairing (9 Dec; none in older utils)
+UTILS="${TF_REGRESSION_UTILS:-$ROOT/.tfcore/utils}"; PP="$(ls "$UTILS/tf-parity-pair.mjs" 2>/dev/null)"; MS="$(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null)"   # pairing; the screen check's import (none in older utils)
 # tf_timeout, tf_sed_inplace, tf_date_from: the GNU-only commands, so a stock Mac runs this suite
 source "$ROOT/.tfcore/utils/tf-portable.sh"
 HOOKS="${TF_REGRESSION_HOOKS:-$ROOT/.tfcore/hooks}"
@@ -516,7 +516,7 @@ HTML
     > "$d/docs/mockups/late.html"
   # the shipped script, run where playwright resolves; the bytes are the shipped ones
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -716,18 +716,18 @@ sys.exit(0 if any(r.get('app')=='Blk' and r.get('cmd')=='verify-phase' for r in 
 # settings.json denied "Bash(rm -rf /*)" and "Bash(rm -rf ~/*)" to stop a wipe of the disk or home
 # folder, but a deny rule's * matches any text, so every `rm -rf /mnt/c/...` was refused too and a
 # scratch folder was handed to the owner to delete. The wipe check is now the hook's, in every mode;
-# the deny list keeps only the exact `rm -rf /` and `rm -rf ~`.
+# the deny list keeps only the exact `rm -rf /` and `rm -rf ~`. 11 Dec: any other rm is refused naming tf-clean.sh.
 rm_wipe() {
   local d="$SCRATCH/rmwipe"; mkdir -p "$d"
   hook() { printf '{"tool_name":"Bash","tool_input":{"command":%s}}' "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$1")" \
-             | CLAUDE_PROJECT_DIR="$d" TF_YOLO=1 bash "$HOOKS/block-git.sh" >/dev/null 2>&1; echo $?; }
+             | CLAUDE_PROJECT_DIR="$d" TF_YOLO=1 bash "$HOOKS/block-git.sh" >/dev/null 2>"$d/err"; echo $?; }
   local w="" c
   for c in 'rm -rf /' 'rm -rf /*' 'rm -rf ~' 'rm -rf ~/*' 'cd /tmp && rm -rf "$HOME"' "rm -fr $HOME/"; do w+="$(hook "$c")"; done
-  [[ "$w" == 222222 ]] && ok rm_wipe_a "a delete of the whole disk or home folder is refused, even in YOLO" \
+  [[ "$w" == 222222 ]] && ! grep -q tf-clean "$d/err" && ok rm_wipe_a "a delete of the whole disk or home folder is refused, even in YOLO" \
                        || bad rm_wipe_a "exit codes for the six wipes: $w (want 222222)"
   w="$(hook 'rm -rf /mnt/c/Fx/tests/.artifacts/scratch')$(hook "rm -rf $HOME/scratch")"
-  [[ "$w" == 00 ]] && ok rm_wipe_b "a delete of a folder by its absolute path is not refused" \
-                   || bad rm_wipe_b "exit codes for two folder deletes: $w (want 00)"
+  [[ "$w" == 22 ]] && grep -q tf-clean.sh "$d/err" && ok rm_wipe_b "a delete of a folder by its absolute path gets the rm refusal naming tf-clean.sh, not the wipe one" \
+                   || bad rm_wipe_b "exit codes for two folder deletes: $w (want 22, naming tf-clean.sh)"
   local s; s="$(sed -n '/CANONICAL_SETTINGS=/,/^}'"'"'/p' "$ROOT/update-framework.sh")"
   grep -q '"Bash(rm -rf /)"' <<<"$s" && ! grep -qF 'rm -rf /*' <<<"$s" && ! grep -qF 'rm -rf ~/*' <<<"$s" \
     && ok rm_wipe_c "the deployed deny list keeps the exact wipes and no rm rule ending in *" \
@@ -1357,7 +1357,7 @@ HTML
 <h1 data-testid="page-title">Misses</h1><div data-testid="miss-table">rows of misses</div></body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -1641,7 +1641,7 @@ HTML
 <input data-testid="login-pass" name="p" type="password"><button data-testid="login-submit" type="submit">Sign in</button></form></body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2095,7 +2095,7 @@ HTML
 </body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2531,7 +2531,7 @@ tf_036() {
 </body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2787,7 +2787,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/server.py" "$port" "$d/app.html" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -3029,7 +3029,7 @@ am_012() {
   fi
   local d="$SCRATCH/am012"; mkdir -p "$d/tests/.artifacts/verify"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   _inpage_server "$d" "$port"
   local out
@@ -3699,7 +3699,7 @@ MD
   - *Acceptance:* When the owner opens Bad, then the check-ins show.
 MD
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" "$UTILS/tf-test-guard.sh" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" "$UTILS/tf-test-guard.sh" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4189,7 +4189,7 @@ sv_006() {
   local d="$SCRATCH/sv006"; mkdir -p "$d"
   bash "$ROOT/tests/regression/sv006/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4463,7 +4463,7 @@ lk_002() {
   printf '<!doctype html><html><head><meta charset="utf-8"><style>body{font:14px system-ui}</style></head><body><h1 data-testid="page-title">Home</h1><p>Signed-in home of the development head.</p></body></html>\n' > "$d/site/index.html"
   cp "$d/site/index.html" "$d/docs/mockups/home.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 - "$d" "$port" >/dev/null 2>&1 <<'PY' &
 import functools, http.server, ssl, sys
@@ -4528,7 +4528,7 @@ lk_005() {
  {"name":"Post","route":"/posts/{PostId:int}","mockup":"","rows":["REQ-UI-003"]}]}
 JS
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4932,7 +4932,7 @@ ch_011() {
   local d="$SCRATCH/ch011"; mkdir -p "$d"
   bash "$ROOT/tests/regression/ch011/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   [[ -f "$UTILS/tf-menus.mjs" ]] && cp "$UTILS/tf-menus.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
@@ -4993,7 +4993,7 @@ ch_020() {
   local d="$SCRATCH/ch020"; mkdir -p "$d"
   bash "$ROOT/tests/regression/ch020/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -5070,7 +5070,7 @@ ch_009() {
   printf "$page" "$css" '<progress data-testid="progress-bar" max="100" value="50"></progress>' > "$d/site/native/index.html"
   printf "$page" "$css" '<div class="track" data-testid="progress-bar"><div></div></div>' > "$d/site/blank/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -5104,7 +5104,7 @@ lk_024() {
   printf '<!doctype html><html><head><meta charset="utf-8"><style>%s .card{background:#f8f8f8}</style></head><body><div class="card" data-testid="plain-card"><h2>Plain</h2><p class="muted">Readable</p></div></body></html>\n' "$base" > "$d/site/plain/index.html"
   cp "$d/site/plain/index.html" "$d/docs/mockups/plain.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -6200,7 +6200,7 @@ lk_035() {
   printf "$page" "$css" '<label><button type="button" class="cb" role="switch" aria-checked="false" data-testid="show-verify-notes-toggle"></button> Show verify stories</label>' > "$d/site/switch/index.html"
   printf "$page" "$css" '<label><div data-testid="show-verify-notes-toggle" style="width:16px;height:16px"></div> Show verify stories</label>' > "$d/site/blank/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7074,7 +7074,7 @@ PY
 }
 _cdp_copy() {   # <dir>: the shipped browser scripts, run where playwright resolves
   ln -sfn "$(_pw_dir)/node_modules" "$1/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$1/"
+  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$1/"
 }
 
 # --- project L TF-037: a desktop head measured before the app had moved to the screen ----------------
@@ -7213,7 +7213,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/server.py" "$port" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7406,7 +7406,7 @@ ch_022() {
   local d="$SCRATCH/ch022"; mkdir -p "$d"
   bash "$ROOT/tests/regression/ch022/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7857,7 +7857,7 @@ sv_024() {
   printf "$page" "$css" '<span data-testid="library-tag">Area</span>' > "$d/site/library/index.html"
   printf "$page" "$css" '<span data-testid="library-tag" style="display:inline-block;width:0;overflow:hidden">Area</span>' > "$d/site/squeezed/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7970,7 +7970,7 @@ sv_018() {
   printf "$page" "$css" '<a href="#" data-testid="nav-ideas" data-tf-phase="5">Ideas</a>' '<span class="badge" data-tf-phase="5">Member</span>' > "$d/docs/mockups/today.html"
   printf "$page" "$css" '' '' > "$d/site/today/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   _wait_port "$port"
@@ -8023,7 +8023,7 @@ sv_019() {
   printf "$page" "$css" '' '' > "$d/site/rail/index.html"
   printf "$page" "$css" '' "$clash" > "$d/site/clash/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-text-fit.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-text-fit.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   _wait_port "$port"
@@ -8224,7 +8224,7 @@ ch_025() {
   local d="$SCRATCH/ch025"; mkdir -p "$d"
   bash "$ROOT/tests/regression/ch025/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/server.py" "$port" "$d" >/dev/null 2>&1 & local srv=$!
   _wait_port "$port"

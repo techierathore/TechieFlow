@@ -26,6 +26,7 @@ import re
 SEVERAL = 3
 MARK = "**Cause key:**"
 GATES = ("render", "visual", "mockup-parity", "assets")
+MAC_OWN = re.compile(r"not opened on the Mac|controls differ from the web head's")
 
 
 TAIL = re.compile(r"(?:; (?:Verified on|no earlier PASS|left as it was|mockup-parity:|control names|⚠|perf |acceptance not|zoom )|…? ⚠ ).*$")
@@ -53,7 +54,9 @@ def regrade(rows, list_rows, ledger_rows, table, today):
     """rows of 3 or more screens failing on one same finding -> NOT-MEASURED, status kept; each carries 'cause'"""
     groups = {}
     for i, x in enumerate(rows):
-        if x.get("gate") in GATES and x.get("screen") and i < len(table):
+        # a screen not opened inside the Mac app, or opened with other controls than the web head's, is the app's to
+        # answer on every screen it touches (owner, 12 Dec 2026): never set aside as one shared cause
+        if x.get("gate") in GATES and x.get("screen") and i < len(table) and not MAC_OWN.search(said(x)):
             groups.setdefault(key_of(said(x), x["screen"]), []).append(i)
     was = {r["id"]: r for r in list_rows}
     for k, idx in groups.items():

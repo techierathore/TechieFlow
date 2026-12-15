@@ -137,8 +137,9 @@
       "gh ssh-key add*": "deny",
       "gh gpg-key add*": "deny",
       "gh cache delete*": "deny",
-      "rm *": "ask",
-      "rmdir *": "ask",
+      "rm *": "deny",
+      "rmdir *": "deny",
+      "bash .tfcore/utils/tf-clean.sh*": "allow",
       "sudo *": "ask"
     }
   },
@@ -248,8 +249,9 @@
           "gh ssh-key add*": "deny",
           "gh gpg-key add*": "deny",
           "gh cache delete*": "deny",
-          "rm *": "ask",
-          "rmdir *": "ask",
+          "rm *": "deny",
+          "rmdir *": "deny",
+          "bash .tfcore/utils/tf-clean.sh*": "allow",
           "sudo *": "ask"
         }
       },
@@ -360,8 +362,9 @@
           "gh ssh-key add*": "deny",
           "gh gpg-key add*": "deny",
           "gh cache delete*": "deny",
-          "rm *": "ask",
-          "rmdir *": "ask",
+          "rm *": "deny",
+          "rmdir *": "deny",
+          "bash .tfcore/utils/tf-clean.sh*": "allow",
           "sudo *": "ask"
         }
       },
@@ -472,8 +475,9 @@
           "gh ssh-key add*": "deny",
           "gh gpg-key add*": "deny",
           "gh cache delete*": "deny",
-          "rm *": "ask",
-          "rmdir *": "ask",
+          "rm *": "deny",
+          "rmdir *": "deny",
+          "bash .tfcore/utils/tf-clean.sh*": "allow",
           "sudo *": "ask"
         }
       },
@@ -584,8 +588,9 @@
           "gh ssh-key add*": "deny",
           "gh gpg-key add*": "deny",
           "gh cache delete*": "deny",
-          "rm *": "ask",
-          "rmdir *": "ask",
+          "rm *": "deny",
+          "rmdir *": "deny",
+          "bash .tfcore/utils/tf-clean.sh*": "allow",
           "sudo *": "ask"
         }
       },
@@ -696,8 +701,9 @@
           "gh ssh-key add*": "deny",
           "gh gpg-key add*": "deny",
           "gh cache delete*": "deny",
-          "rm *": "ask",
-          "rmdir *": "ask",
+          "rm *": "deny",
+          "rmdir *": "deny",
+          "bash .tfcore/utils/tf-clean.sh*": "allow",
           "sudo *": "ask"
         }
       },
@@ -808,8 +814,9 @@
           "gh ssh-key add*": "deny",
           "gh gpg-key add*": "deny",
           "gh cache delete*": "deny",
-          "rm *": "ask",
-          "rmdir *": "ask",
+          "rm *": "deny",
+          "rmdir *": "deny",
+          "bash .tfcore/utils/tf-clean.sh*": "allow",
           "sudo *": "ask"
         }
       },

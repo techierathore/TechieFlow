@@ -106,7 +106,7 @@ h2:hover .anchor-link,h3:hover .anchor-link,h4:hover .anchor-link{opacity:1}
 <div class="layout no-toc">
   <main>
     <h1>TechieFlow — Machine setup</h1>
-    <div class="subtitle">Rendered 2026-11-29 &middot; source <code>TechieFlow-Setup.md</code></div>
+    <div class="subtitle">Rendered 2026-12-12 &middot; source <code>TechieFlow-Setup.md</code></div>
 
     <div class="toc-inline">
       <div>Contents</div>
@@ -154,7 +154,7 @@ chmod +x ~/bin/winrun
 grep -q 'HOME/bin' ~/.bashrc || echo 'export PATH="$HOME/bin:$PATH"' &gt;&gt; ~/.bashrc</code></pre>
 <h3 id="opencode-in-wsl-the-primary-path-same-distro-as-claude-code"><a id="opencode-in-wsl--the-primary-path-same-distro-as-claude-code"></a>OpenCode in WSL — the primary path (same distro as Claude Code)<a class="anchor-link" href="#opencode-in-wsl-the-primary-path-same-distro-as-claude-code">#</a></h3>
 <p>Since 2026-08-20 OpenCode runs <strong>natively inside the same WSL distro as Claude Code</strong> (OpenCode's own docs recommend WSL over native Windows; full rationale, probe evidence, and the crash playbook are in <code>docs/OpenCode-Deployment-Guide.md</code>). It gets the entire runtime harness above — <code>winrun</code>, headless Chromium, Appium — for free, with no SSH bridge and no second NuGet config.</p>
-<p>The framework targets <strong>OpenCode 2</strong> (checked on 2.0.18, 2026-09-28); install it with the <code>v2</code> command opencode.ai gives. On OpenCode 2 the plugin cannot auto-approve YOLO's delete prompts (start OpenCode with <code>--auto</code>, as <code>tf-goal.sh</code> does), and its end-of-turn nudge skips the owner-text check.</p>
+<p>The framework targets <strong>OpenCode 2</strong> (checked on 2.0.18, 2026-09-28); install it with the <code>v2</code> command opencode.ai gives. On OpenCode 2 the plugin cannot auto-approve YOLO's <code>sudo</code> prompts (an agent's <code>rm</code> is refused outright; clean-up is <code>tf-clean.sh</code>) (start OpenCode with <code>--auto</code>, as <code>tf-goal.sh</code> does), and its end-of-turn nudge skips the owner-text check.</p>
 <pre><code class="language-bash">curl -fsSL https://opencode.ai/v2/install | bash
 grep -q '.opencode/bin' ~/.bashrc || echo 'export PATH="$HOME/.opencode/bin:$PATH"' &gt;&gt; ~/.bashrc
 opencode auth login     # or copy a portable API-key entry into ~/.local/share/opencode/auth.json</code></pre>

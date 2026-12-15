@@ -31,7 +31,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { parseThemes, useTheme, surface, differs, audit, gradedPhase, markLaterPhase, hiddenByWidth, stateOnlyOf } from './tf-theme.mjs';
-import { mockupMenus, walkMenus, placeholdersOnPage, reachability } from './tf-menus.mjs';
+import { mockupMenus, walkMenus, placeholdersOnPage, reachability } from './tf-menus.mjs'; import { webControls } from './tf-mac-start.mjs';
 const DD = await import('./tf-dropdowns.mjs').catch(() => null), FIT = await import('./tf-text-fit.mjs').catch(() => null), SW = await import('./tf-seed-settle.mjs').catch(() => null);   // TfLens TF-058; AstroLyfe TF-066
 
 const argv = process.argv.slice(2);
@@ -552,7 +552,7 @@ for (const width of WIDTHS) for (const who of USERS) {
         if (stateOnly.length) te.state_only = stateOnly;
         Object.assign(te, g);
         te.console_errors = theme === 'light' ? consoleErrors.slice(0, 5) : [];
-        te.anchors_present = (info.anchors || []).filter((a) => a.present).length;
+        te.anchors_present = (info.anchors || []).filter((a) => a.present).length; if (width === WIDTHS[0] && !r.controls) r.controls = (await webControls(page)) || undefined;
         try { await page.screenshot({ path: te.screenshot, fullPage: !CDP }); } catch (e) { te.screenshot = ''; }
         r.widths.push(te);
         if (theme === 'dark') r.dark = 'graded';
