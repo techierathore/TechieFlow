@@ -33,24 +33,57 @@ PY
 tf_limit_say() {   # <step> <secs> [what]
   local line m=$(( $2 / 60 ))
   line="STOPPED $1 at its time limit ($([[ $m -gt 0 ]] && echo "$m min" || echo "$2 s"); timeLimits.$1 in .tfcore/core-config.yaml)${3:+: $3}. It was ended, with what it started; it did not hang."
+  line="$line run=${TF_TEST_RUN:-none} step=${TF_TEST_STEP:-$1}"
   printf '%s\n' "$line"
   mkdir -p tests/.artifacts/verify 2>/dev/null && printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$line" >> tests/.artifacts/verify/limits.txt 2>/dev/null
   return 0
+}
+tf_timer() {
+  # A separate timer result, never a guess based on the child's exit code.
+  local marker rc
+  marker="$(mktemp "${TMPDIR:-.}/tf-limit.XXXXXXXX")" || return 2
+  python3 -c '
+import os,signal,subprocess,sys
+mark,secs,*args=sys.argv[1:]
+p=subprocess.Popen(args,start_new_session=True)
+def stop(*_):
+    try: os.killpg(p.pid,signal.SIGTERM)
+    except ProcessLookupError: pass
+    try: p.wait(timeout=1)
+    except subprocess.TimeoutExpired: pass
+    try: os.killpg(p.pid,signal.SIGKILL)
+    except ProcessLookupError: pass
+    sys.exit(124)
+signal.signal(signal.SIGTERM,stop)
+try: sys.exit(p.wait(timeout=int(secs)))
+except subprocess.TimeoutExpired:
+    with open(mark,"w") as f: f.write("expired")
+    stop()
+' "$marker" "$2" "${@:3}"
+  rc=$?
+  if [[ -s "$marker" ]]; then tf_limit_say "$1" "$2" "$(basename "$3")"; fi
+  rm -f "$marker"
+  return "$rc"
 }
 tf_limited() {   # <step> -- cmd...
   local step="$1" secs rc; shift; [[ "${1:-}" == "--" ]] && shift
   secs="$(tf_limit_secs "$step")"
   if [[ ! "$secs" =~ ^[0-9]+$ || "$secs" -eq 0 ]]; then "$@"; return $?; fi
-  tf_timeout "$secs" "$@"; rc=$?
-  [[ $rc -eq 124 ]] && tf_limit_say "$step" "$secs" "$(basename "${1:-}") ${2:-}"
-  return $rc
+  tf_timer "$step" "$secs" "$@"
 }
 tf_self_limit() {   # <step> "$@": returns at once inside a limit; else runs this script again under the limit and exits
   local step="$1" secs rc; shift
   [[ "${TF_LIMITED:-}" == "$step:$0" ]] && return 0
   secs="$(tf_limit_secs "$step")"
   [[ "$secs" =~ ^[0-9]+$ && "$secs" -gt 0 ]] || return 0
-  ( export TF_LIMITED="$step:$0"; tf_timeout "$secs" bash "$0" "$@" ); rc=$?
-  [[ $rc -eq 124 ]] && tf_limit_say "$step" "$secs" "$(basename "$0")"
+  ( export TF_LIMITED="$step:$0"; tf_timer "$step" "$secs" bash "$0" "$@" ); rc=$?
   exit $rc
+}
+
+tf_test_inputs() {
+  python3 - "$HERE" "$@" <<'PY'
+import sys,runpy
+check=runpy.run_path(sys.argv[1]+"/tf-verify-verdict.py")["test_result"]
+for name in sys.argv[2:]: check(name)
+PY
 }

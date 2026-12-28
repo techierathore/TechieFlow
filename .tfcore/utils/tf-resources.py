@@ -54,10 +54,19 @@ OUTSIDE = os.path.join("tests", ".artifacts", "outside-writes.json")
 
 def outside_writes(root):
     try:
-        w = json.load(open(os.path.join(root, OUTSIDE), encoding="utf-8"))
-        return [x for x in w if isinstance(x, dict)] if isinstance(w, list) else []
-    except (OSError, ValueError):
+        path = os.path.join(root, OUTSIDE)
+        if os.path.islink(path):
+            raise ValueError()
+        w = json.load(open(path, encoding="utf-8"))
+        if not isinstance(w, list) or not all(isinstance(x, dict) and isinstance(x.get("path"), str) and x["path"]
+                and "\0" not in x["path"] and isinstance(x.get("why",""),str)
+                and isinstance(x.get("new_folder",False),bool) for x in w):
+            raise ValueError()
+        return w
+    except FileNotFoundError:
         return []
+    except (OSError, ValueError):
+        return [{"path": OUTSIDE, "why": "cannot check: the watch could not be read", "invalid": True}]
 
 
 def baseline(root):
@@ -252,10 +261,43 @@ class Remover:
         return "failed", "no credential store tool found (cmdkey.exe, security, secret-tool)"
 
 
+def outside_reason(root, w, remove=False):
+    p = w["path"]
+    if w.get("why"):
+        return w["why"]
+    if "Preferences" in p.split(os.sep) or p.endswith(".plist"):
+        return "shared preferences: never cleared"
+    if os.path.islink(p):
+        return "a link: left as it is"
+    if not w.get("run"):
+        return "no record of this run making it"
+    if w["run"] != run_id(root):
+        return "from an earlier run"
+    if not w.get("created"):
+        return "no direct evidence this run made it: a new path seen while one copy ran proves nothing"
+    try:
+        spec = importlib.util.spec_from_file_location("tf_profile_watch", os.path.join(os.path.dirname(os.path.abspath(__file__)), "tf-profile-watch.py"))
+        pw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pw)
+        return pw.review(w, remove)
+    except Exception:
+        return "cannot check: the watch could not be read"
+
+
 def cleanup(proj, quiet=False, say=print):
     """-> list of the things still left after trying, as printable lines."""
     led, rem = Ledger(proj), Remover(proj)
     left, counts = [], {"removed": 0, "gone": 0}
+    if not quiet:  # phase startup and stop-gate both use quiet cleanup
+        for w in outside_writes(proj.root):
+            reason = outside_reason(proj.root, w, True)
+            if not reason:
+                counts["removed"] += 1
+                say(f"removed outside {w['path']}")
+            else:
+                say(f"LEFT outside {w['path']} — {reason}")
+                if w.get("why") or reason.startswith("cannot check") or (w.get("created") or not w.get("new_folder")) and os.path.lexists(w["path"]):
+                    left.append(reason)
     for kind, name, rec in led.outstanding():
         state, detail = rem.remove(kind, name)
         if state in counts:
@@ -302,6 +344,17 @@ def left_lines(proj):
     for w in outside_writes(proj.root):
         if w.get("why"):   # a setting of the installed copy the run changed and could not put back (tf-profile-watch.py)
             out.append(f"outside {w.get('path')} — {w['why']}, then tf-resources.sh forget outside \"{w.get('path')}\"")
+            continue
+        if w.get("new_folder") is True:
+            try:
+                os.lstat(w["path"])
+            except FileNotFoundError:
+                continue
+            except OSError:
+                out.append("cannot check: the watch could not be read")
+                continue
+            reason = outside_reason(proj.root, w)
+            (out if w.get("created") or reason.startswith("cannot check") else notes).append(f"outside {w['path']} — {reason}")
             continue
         out.append(f"outside {w.get('path')} — the app under test wrote {w.get('files')} file(s) there ({w.get('found', '?')}); "
                    f"its test profile belongs inside the project (Verify:Launch:Arguments). Once it is moved: "
@@ -379,7 +432,10 @@ def main(argv):
         led.append({"kind": rest[0], "name": rest[1], "made": now(), "run": run_id(root)})
         return 0
     if cmd == "forget" and len(rest) >= 2 and rest[0] == "outside":
-        keep = [w for w in outside_writes(root) if w.get("path") != rest[1]]
+        records = outside_writes(root)
+        if any(w.get("invalid") for w in records):
+            return 2
+        keep = [w for w in records if w.get("path") != rest[1]]
         json.dump(keep, open(os.path.join(root, OUTSIDE), "w", encoding="utf-8"), indent=1)
         print(f"tf-resources: {rest[1]} no longer listed; nothing was touched")
         return 0
@@ -428,13 +484,15 @@ def stop_gate(proj, led):
         data = json.loads(os.environ.get("TF_HOOK_INPUT") or "{}")
     except ValueError:
         data = {}
-    if isinstance(data, dict) and data.get("stop_hook_active"):
+    if isinstance(data, dict) and data.get("stop_hook_active") and not outside_writes(proj.root):
         return 0
     if not os.path.isfile(led.path) and not (proj.engine in C.CLIENT and proj.server) and not outside_writes(proj.root):
         return 0
     tried = []
     cleanup(proj, quiet=True, say=tried.append)
-    out, _ = left_lines(proj)
+    out, notes = left_lines(proj)
+    for note in notes:
+        print(f"warning: {note}", file=sys.stderr)
     if not out:
         return 0
     err = sys.stderr

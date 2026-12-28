@@ -82,6 +82,58 @@ export function ownerScreen() {
   if (existsSync(`${dir}/owner-screen.off`)) return false;
   return process.env.TF_OWNER_SCREEN === '1' || existsSync(`${dir}/owner-screen.json`);
 }
+// Typing into a field. A Blazor Hybrid form on a Mac kept its @bind empty or half filled when the value was set through
+// Accessibility, mac2's "set value", or key events posted to the process (Lekhak TF-026). What reached it: a click, then
+// W3C key actions, a key down and up per character. Those drop "@", "!" or "#" (TrStudio's sign-in form, 16 Nov 2026),
+// so the field is read back and, when short, cleared and typed again with mac2's "macos: keys". TrStudio TF-026: a web
+// view's box shows a long text late, so the value is read until it holds the text or stops changing (up to 8 s); after
+// clear the box must read empty (select all and delete when not), else nothing is typed again: the text would stand
+// twice. Never record the value, including when the driver fails.
+export async function typeInto(s, el, text, wait = 400) {
+  return (await typeIntoDetail(s,el,text,typeof wait==='number' ? {wait} : wait)).ok;
+}
+export async function typeIntoDetail(s, el, text, {masked=false,wait=400}={}) {
+  let attempts=0;
+  const result=why=>({ok:why==='read back exact',why,attempts});
+  const t = String(text), sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const val = async () => { const v = await s.call('GET', `/element/${el}/attribute/value`).catch(() => null); return typeof v === 'string' ? v : null; };
+  const settled = async () => {
+    let last = await val();
+    for (let i = 0, same = 0; i < 20 && last !== null && last !== t && same < 3; i++) { await sleep(wait); const v = await val(); same = v === last ? same + 1 : 0; last = v; }
+    return last;
+  };
+  await s.click(el);
+  if (masked) {
+    attempts++;
+    try {
+      await s.call('POST','/execute/sync',{script:'macos: keys',args:[{elementId:el,keys:[...t]}]});
+    } catch { throw new Error('the masked field could not be typed into'); }
+    return result('masked: cannot be read back');
+  }
+  const actions = [...t].flatMap((c) => [{ type: 'keyDown', value: c }, { type: 'keyUp', value: c }]);
+  attempts++;
+  try { await s.call('POST', '/actions', { actions: [{ type: 'key', id: 'keyboard', actions }] }); }
+  catch { throw new Error('the field could not be typed into'); }
+  await s.call('DELETE', '/actions').catch(() => {});
+  const first = await settled();
+  if (first === null) return result('could not read the box');
+  if (first === t) return result('read back exact');
+  if (first.length>=t.length) return result('the box holds different text');
+  await s.call('POST', `/element/${el}/clear`, {}).catch(() => {});
+  let cleared=await val();
+  if (cleared) {
+    await s.click(el);
+    await s.call('POST', '/execute/sync', { script: 'macos: keys', args: [{ elementId: el, keys: [{ key: 'a', modifierFlags: 1 << 4 }, 'XCUIKeyboardKeyDelete'] }] }).catch(() => {});
+    cleared=await val();
+  }
+  if (cleared!== '') return result(cleared===null?'could not read the box':'the box would not empty');
+  await s.click(el);
+  attempts++;
+  await s.call('POST', '/execute/sync', { script: 'macos: keys', args: [{ elementId: el, keys: [...t] }] }).catch(() => {});
+  const again = await settled();
+  return result(again===null?'could not read the box':again===t?'read back exact':'the box holds different text');
+}
+
 export async function openSession(url, { bundleId, appPath = '', automationName = 'Mac2', platformName = 'mac', environment = null, launch = null, extra = {} } = {}) {
   // the owner's screen switch (tf-screen.sh): a desktop session brings the app's window up, so none opens while it is on
   if (ownerScreen())
@@ -117,26 +169,7 @@ export async function openSession(url, { bundleId, appPath = '', automationName 
     find: async (using, value, from = null) => Object.values(await s.call('POST', from ? `/element/${from}/element` : '/element', { using, value }))[0],
     findAll: async (using, value, from = null) => (await s.call('POST', from ? `/element/${from}/elements` : '/elements', { using, value })).map((e) => e[W3C_EL] || Object.values(e)[0]),
     click: (el) => s.call('POST', `/element/${el}/click`, {}),
-    // Typing into a field. A Blazor Hybrid form on a Mac kept its @bind empty or half filled when the
-    // value was set through Accessibility, through mac2's "set value", or by key events posted to the
-    // process ("The text must have valid value", Lekhak TF-026). What reached it: a click on the field,
-    // then W3C key actions, a key down and up per character. Those drop a text with "@", "!" or "#" in it
-    // (TrStudio's sign-in form stayed empty, 16 Nov 2026), so the field is read back: when it does not hold
-    // as many characters as were typed, it is cleared and typed again with mac2's own "macos: keys",
-    // which took them. Returns whether the field holds that many characters (unknown: true).
-    type: async (el, text) => {
-      const t = String(text);
-      const holds = async () => { const v = await s.call('GET', `/element/${el}/attribute/value`).catch(() => null); return typeof v !== 'string' || v.length === t.length; };
-      await s.click(el);
-      const actions = [...t].flatMap((c) => [{ type: 'keyDown', value: c }, { type: 'keyUp', value: c }]);
-      await s.call('POST', '/actions', { actions: [{ type: 'key', id: 'keyboard', actions }] });
-      await s.call('DELETE', '/actions').catch(() => {});
-      if (await holds()) return true;
-      await s.call('POST', `/element/${el}/clear`, {}).catch(() => {});
-      await s.click(el);
-      await s.call('POST', '/execute/sync', { script: 'macos: keys', args: [{ elementId: el, keys: [...t] }] }).catch(() => {});
-      return holds();
-    },
+    type: (el, text, options) => typeInto(s, el, text, options),
     shot: async (el) => {
       const vals = secretValues(), src = vals.length ? String(await s.call('GET', '/source').catch(() => '')) : '';
       if (vals.some((v) => src.includes(v))) throw new Error('screenshot withheld: a secret from the test settings is on the screen');

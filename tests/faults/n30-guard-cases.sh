@@ -122,7 +122,7 @@ mask_30() {
   rm -rf "$d"; mkdir -p "$d/tests/verify"
   printf '{"TestUsers":{"1":{"Email":"a@b.c","Password":""}},"Verify":{"BaseUrl":"http://h"}}\n' > "$d/tests/verify/testsettings.json"
   printf '{"TestUsers":{"1":{"Password":"Pw-Shown-4471"}},"Db":{"ConnectionString":"Host=x;Password=Cs-99"}}\n' > "$d/tests/verify/testsettings.Local.json"
-  cp "$UTILS/tf-login.mjs" "$d/"; cp "$UTILS/tf-secret-mask.mjs" "$d/" 2>/dev/null
+  cp "$UTILS/tf-login.mjs" $(ls "$UTILS/tf-close.mjs" "$UTILS/tf-chooser.mjs" "$UTILS/tf-popup.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-secret-mask.mjs" "$d/" 2>/dev/null
   out="$(cd "$d" && TF_TESTSETTINGS_DIR="$d/tests/verify" node --input-type=module -e "
 class Page { constructor(v) { this.v = v; this.shots = []; }
   async goto() { return null; }
@@ -190,3 +190,13 @@ console.log('with secret: ' + a + ' | without: ' + b + ' | shots ' + shots); srv
 }
 
 N30_CASES+=(guards_30 secret_30 standards_30 harness_30 mask_30 mask_30b docs_30)
+_compile_guard_patterns() {
+  python3 - "$HOOKS" <<'PY'
+import ast,re,sys,pathlib
+for file in pathlib.Path(sys.argv[1]).glob('tf_guard*.py'):
+ for n in ast.walk(ast.parse(file.read_text())):
+  if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and isinstance(n.func.value,ast.Name) and n.func.value.id=='re' and n.args and isinstance(n.args[0],ast.Constant):
+   try: re.compile(n.args[0].value)
+   except re.error as e: print(file.name,n.lineno,e);sys.exit(1)
+PY
+}

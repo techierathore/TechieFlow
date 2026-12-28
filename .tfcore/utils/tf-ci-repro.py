@@ -3,10 +3,7 @@
 
 Called by tf-ci-repro.sh; see that file for the usage and the verdict lines.
 
-A developer machine hides CI failures in two places: its package caches and its build output.
-Lekhak's CI failed with NETSDK1112 (the win-x64 runtime pack was never downloaded) while the same
-commands passed on the developer's machine, because the pack was already in ~/.nuget/packages.
-triage-and-fix reported the failure fixed; the owner's next CI run failed again. This script:
+A developer machine hides CI failures in its package caches and its build output. This script:
   * copies the repository without anything its .gitignore files ignore (no bin/, obj/,
     node_modules/ ...), as a fresh checkout has none of them, to a folder outside the repository;
   * points every package cache it knows at an empty folder (NuGet, npm, yarn, pnpm, pip, Go,
@@ -16,7 +13,8 @@ triage-and-fix reported the failure fixed; the owner's next CI run failed again.
 `uses:` steps are not run: the copy stands in for the checkout, the tools installed here for the
 setup actions, and a cache action is left out on purpose. A step that needs a secret is skipped:
 this machine's own credentials stand in. A step that only installs tools on the machine
-(workloads, apt, choco, brew, winget) is skipped unless --run-setup.
+(workloads, apt, choco, brew, winget) is skipped unless --run-setup. A skipped step's outputs, and another
+job's (needs.*), read --output name=value, else 0.0.0-ci-repro, so the steps after it run (TechieRag TF-013).
 """
 import json, os, re, shutil, subprocess, sys, time
 from datetime import datetime, timezone
@@ -35,8 +33,8 @@ def say(*a):
     print(*a, flush=True)
 
 
-# ---- a workflow reader that needs no PyYAML -----------------------------------------------------
-# A stock Mac's python3 has no PyYAML, and CI's stock-Mac job failed on it (2026-09-30). PyYAML is used
+# ---- a workflow reader that needs no PyYAML
+# A stock Mac's python3 has no PyYAML. PyYAML is used
 # when it is installed; otherwise this reader takes the part of YAML a workflow file uses: block
 # mappings and sequences, | and > block scalars, quoted and plain scalars, and one-line [ ] and { }.
 # Anchors, tags and multi-line flow collections are not read.
@@ -195,10 +193,8 @@ def load_workflow(path):
     return mini_yaml(text)
 
 
-# ---- a clean copy: what a fresh checkout holds ------------------------------------------------
-# Every .gitignore in the tree is read the way git reads it (last matching rule wins, "!" re-includes,
-# a trailing "/" means a folder, a "/" elsewhere anchors the rule to that .gitignore's folder, "**"
-# crosses folders). An ignored folder is not entered. Done in Python so the copy needs no rsync
+# ---- a clean copy: what a fresh checkout holds
+# Every .gitignore in the tree is read the way git reads it; an ignored folder is not entered. Done in Python so the copy needs no rsync
 # `--filter` support, which a stock Mac's rsync may lack.
 def _glob_rx(pat):
     rx, i = "", 0
@@ -333,7 +329,7 @@ def parse_kv_file(p):
     return out
 
 
-# ---- expressions ------------------------------------------------------------------------------
+# ---- expressions
 class NeedsSecret(Exception):
     pass
 
@@ -412,6 +408,8 @@ def lookup(name, ctx):
     parts = name.split(".")
     if parts[0] == "secrets":
         raise NeedsSecret(name)
+    if parts[0] in ("steps", "needs") and len(parts) == 4 and parts[2] == "outputs" and (parts[0] == "needs" or parts[1] in ctx["skipped"]):
+        return ctx["standin"].get(parts[3], "0.0.0-ci-repro")   # a skipped step's or another job's output
     if parts[0] == "steps" and len(parts) == 4 and parts[2] == "outputs":
         return ctx["outputs"].get(parts[1], {}).get(parts[3], "")
     if parts[0] == "steps" and len(parts) == 3 and parts[2] in ("outcome", "conclusion"):
@@ -442,7 +440,7 @@ def secrets_in(obj):
     return sorted(set(re.findall(r"secrets\.([A-Za-z_]\w*)", json.dumps(obj, default=str))))
 
 
-# ---- main -------------------------------------------------------------------------------------
+# ---- main
 def pick_workflow(arg):
     if arg:
         return arg if os.path.isfile(arg) else None
@@ -479,13 +477,14 @@ def work_root():
 
 def main():
     a = sys.argv[1:]
-    opt = {"workflow": None, "job": None, "list": False, "keep": False, "setup": False}
+    opt = {"workflow": None, "job": None, "list": False, "keep": False, "setup": False, "out": {}}
     while a:
         x = a.pop(0)
         if x == "--job": opt["job"] = a.pop(0) if a else None
         elif x == "--list": opt["list"] = True
         elif x == "--keep": opt["keep"] = True
         elif x == "--run-setup": opt["setup"] = True
+        elif x == "--output": k, _, v = (a.pop(0) if a else "").partition("="); opt["out"][k] = v
         elif x.startswith("-"): _notrun("unknown option %s" % x)
         else: opt["workflow"] = x
     wf_path = pick_workflow(opt["workflow"])
@@ -524,7 +523,7 @@ def main():
     logdir = os.path.join("tests/.artifacts/ci-repro", stamp)
     root = work_root()
     work, cache, temp = os.path.join(root, "work"), os.path.join(root, "caches"), os.path.join(root, "tmp")
-    ctx = {"outputs": {}, "outcome": {}, "env": {}, "matrix": matrix, "runner_os": ros,
+    ctx = {"outputs": {}, "outcome": {}, "env": {}, "matrix": matrix, "runner_os": ros, "skipped": set(), "standin": opt["out"],
            "temp_shell": winpath(temp) if win else temp, "work_shell": winpath(work) if win else work}
 
     plan = []
@@ -602,7 +601,7 @@ def main():
             body = expand(st.get("run", ""), ctx)
             senv = {k: expand(v, ctx) for k, v in (st.get("env") or {}).items()}
         except Unknown as e:
-            say("skip %2d %s — uses ${{ %s }}, which this script cannot know here" % (n, name, e)); continue
+            say("skip %2d %s — uses ${{ %s }}, which this script cannot know here; its outputs stand in" % (n, name, e)); ctx["skipped"].add(sid); continue
         files = {k: os.path.join(temp, "%s_%d" % (k.lower(), n)) for k in ("GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STEP_SUMMARY")}
         for p in files.values():
             open(p, "w").close()

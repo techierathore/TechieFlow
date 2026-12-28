@@ -5,6 +5,7 @@
     python3 .tfcore/utils/tf-testsettings.py pairs <Key:Path>       # NAME=VALUE per line, from an object
     python3 .tfcore/utils/tf-testsettings.py show                   # every key, passwords masked
     python3 .tfcore/utils/tf-testsettings.py set-local <Key:Path> <value>
+    python3 .tfcore/utils/tf-testsettings.py move <From:Key> <To:Key>   # both halves in the Local file (Sevak TF-065)
 
 Two files, laid one over the other key by key, as appsettings.json and appsettings.Development.json are:
   tests/verify/testsettings.json        committed; every key, with empty values
@@ -202,6 +203,11 @@ def _mask(tree):
     if isinstance(tree, dict):
         # a connection string carries its password too (owner, 30 Nov 2026: `show` is the one view of the settings an agent gets)
         return {k: ("***" if re.search(r"(?i)pass|pwd|secret|token|key|conn|credential", k) and tree[k] else _mask(tree[k])) for k in tree}
+    if isinstance(tree, list):
+        return [_mask(v) for v in tree]
+    # Sevak TF-064: a secret under a key that does not look secret (Verify:Db:Server holding a connection string)
+    if isinstance(tree, str) and re.search(r"(?i)(^|[;\s])(password|pwd)\s*=|://[^/\s:@]+:[^/\s@]+@", tree):
+        return "***"
     return tree
 
 
@@ -226,6 +232,15 @@ def main(argv):
         return 0
     if cmd == "set-local" and len(argv) >= 4:
         set_local(argv[2], argv[3])
+        return 0
+    if cmd == "move" and len(argv) >= 4:   # the value under From goes to To, From is emptied; nothing printed
+        v = get(argv[2])
+        if not v:
+            print(f"tf-testsettings: {argv[2]} is empty; nothing to move", file=sys.stderr)
+            return 1
+        set_local(argv[3], v)
+        set_local(argv[2], "")
+        print(f"tf-testsettings: moved {argv[2]} to {argv[3]} in testsettings.Local.json")
         return 0
     print(__doc__)
     return 3

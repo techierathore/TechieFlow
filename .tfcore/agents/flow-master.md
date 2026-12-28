@@ -46,6 +46,7 @@ Each rule lives in one place; these lines only point at it.
 | `*metrics {App}` | the telemetry report | `metrics-report.md` |
 | `*generate-html <path>` | renders markdown to HTML | `generate-html.md` |
 | `*render-workflow-docs {App}` | renders the BRD, Architecture and status HTML | `render-workflow-docs.md` |
+| `*maintain-framework {kind} {change}` | one approved change to TechieFlow itself (`documents` or `feature`), in its own repository only: the proposal, the owner's yes, the change, the proof, the record; in an app it stops and names `*amend-docs`, `*build-phase`, `*triage-and-fix` | `maintain-framework.md` |
 | `*yolo` | toggles YOLO mode (`bash .tfcore/utils/tf-yolo.sh on` or `off`) | `_yolo-mode.md` |
 | `*help` | prints this table | |
 | `*exit` | leaves the persona | |

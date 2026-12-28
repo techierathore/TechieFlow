@@ -288,7 +288,7 @@ sv_025() {
   printf "$page" "$css" '<div class="bar" data-testid="support-filters"><select class="input" data-testid="support-status-filter"><option>Open</option></select></div><p><span data-testid="plain">Issues</span></p>' > "$d/docs/mockups/support.html"
   printf "$page" "$css" "<div class=\"bar\" data-testid=\"support-filters\"><button type=\"button\" class=\"input\" role=\"combobox\" aria-expanded=\"false\" data-testid=\"support-status-filter\"><span>Open</span>$chev</button></div><p><span data-testid=\"plain\">Issues $chev</span></p>" > "$d/site/support/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(ls "$UTILS/tf-close.mjs" "$UTILS/tf-chooser.mjs" "$UTILS/tf-popup.mjs" 2>/dev/null) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   _n30_wait_port "$port"
@@ -343,7 +343,7 @@ SH
 _parity() {
   local d="$1" pw port srv; pw="$(_pw_dir)"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(ls "$UTILS/tf-close.mjs" "$UTILS/tf-chooser.mjs" "$UTILS/tf-popup.mjs" 2>/dev/null) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
   _n30_wait_port "$port"
@@ -496,7 +496,7 @@ ch_026() {
   local d="$SCRATCH/ch026" port srv log out; mkdir -p "$d"
   bash "$ROOT/tests/faults/ch026/make.sh" "$d"
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(ls "$UTILS/tf-close.mjs" "$UTILS/tf-chooser.mjs" "$UTILS/tf-popup.mjs" 2>/dev/null) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/server.py" "$port" "$d" >/dev/null 2>&1 & srv=$!
   sleep 1
@@ -560,7 +560,7 @@ tf_058() {
   pick() { printf '<div class="pick %s" data-testid="%s"><button role="combobox" aria-controls="%s-list" aria-expanded="false" onclick="tg(this)">All</button><div role="listbox" id="%s-list"><div role="option">All repos</div><div role="option">techierathore/TechieFlow</div><div role="option">techierathore/TfLens</div></div></div>' "$1" "$2" "$2" "$2"; }
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><h1>Estimates</h1>%s%s<span data-testid="zero" style="display:inline-block;width:0;overflow:hidden">z</span><script>function tg(b){var l=document.getElementById(b.getAttribute("aria-controls"));l.classList.toggle("open");b.setAttribute("aria-expanded",l.classList.contains("open"))}document.addEventListener("keydown",function(e){if(e.key==="Escape")document.querySelectorAll("[role=listbox].open").forEach(function(l){l.classList.remove("open")})})</script></body></html>\n' "$css" "$(pick narrow repo-pick)" "$(pick wide wide-pick)" > "$d/site/repos/index.html"
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-login.mjs" $(ls "$UTILS/tf-close.mjs" "$UTILS/tf-chooser.mjs" "$UTILS/tf-popup.mjs" 2>/dev/null) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
   _n30_wait_port "$port"
@@ -712,7 +712,7 @@ function draw() {
 addEventListener('popstate', draw); draw();
 </script></body></html>
 HTML
-  ln -sfn "$pw/node_modules" "$d/node_modules"; cp "$UTILS/tf-login.mjs" "$d/"
+  ln -sfn "$pw/node_modules" "$d/node_modules"; cp "$UTILS/tf-login.mjs" $(ls "$UTILS/tf-close.mjs" "$UTILS/tf-chooser.mjs" "$UTILS/tf-popup.mjs" 2>/dev/null) "$d/"
   cat > "$d/run.mjs" <<'JS'
 import { chromium } from 'playwright';
 import { openFresh } from './tf-login.mjs';
@@ -1044,7 +1044,7 @@ measure_rows() {
   grep -q '| not measured for 1 row(s) with a screen; 0 of 1 without one (the last verify covered 2 of the project.s 3 rows; the others are not measured) |' <<<"$row" \
     && ok measure_rows_a "a project whose mockup check differs: its row with a screen reads \"not measured\", never 0, and the cell says the last verify covered 2 of 3 rows" \
     || bad measure_rows_a "the table claims a measurement it did not make: ${row:0:260}"
-  cp "$ROOT/.tfcore/utils/tf-mockup-parity.mjs" "$ROOT/.tfcore/utils/tf-parity-pair.mjs" "$ROOT/.tfcore/utils/tf-mockup-seed.mjs" "$d/Fx/.tfcore/utils/"; printf '\n# the same checks, another build script\n' >> "$d/Fx/.tfcore/utils/tf-doc-tests.sh"
+  cp "$ROOT/.tfcore/utils/tf-mockup-parity.mjs" "$ROOT"/.tfcore/utils/tf-{close,chooser,popup}.mjs "$ROOT/.tfcore/utils/tf-parity-pair.mjs" "$ROOT/.tfcore/utils/tf-mockup-seed.mjs" "$d/Fx/.tfcore/utils/"; printf '\n# the same checks, another build script\n' >> "$d/Fx/.tfcore/utils/tf-doc-tests.sh"
   row="$(python3 "$tool" --base deployed --roots "$d" 2>/dev/null | grep '^| Fx |')"
   grep -q '^| Fx | 1 | 0 of 2 (the last verify covered 2 of' <<<"$row" \
     && ok measure_rows_b "with no screen-measuring script changed, the same rows are measured and counted: 0 of 2" \
@@ -1246,7 +1246,7 @@ sv_036() {
 _screens() {
   local d="$1" port srv
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-login.mjs" $(ls "$UTILS/tf-close.mjs" "$UTILS/tf-chooser.mjs" "$UTILS/tf-popup.mjs" 2>/dev/null) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" $(ls "$UTILS/tf-dropdowns.mjs" 2>/dev/null) "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
   _n30_wait_port "$port"
@@ -1351,7 +1351,7 @@ addEventListener('popstate',draw);draw();
 HTML
   printf 'import http.server,sys\nclass H(http.server.SimpleHTTPRequestHandler):\n    def log_message(self,*a): pass\n    def translate_path(self,p): return sys.argv[2]\nhttp.server.ThreadingHTTPServer(("127.0.0.1",int(sys.argv[1])),H).serve_forever()\n' > "$d/serve.py"
   ln -sfn "$(_pw_dir)/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(ls "$UTILS/tf-close.mjs" "$UTILS/tf-chooser.mjs" "$UTILS/tf-popup.mjs" 2>/dev/null) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null) "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/serve.py" "$port" "$d/site/index.html" >/dev/null 2>&1 & srv=$!

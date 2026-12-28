@@ -4,7 +4,7 @@
     bash .tfcore/utils/tf-log-miss.sh <App> --what "<the owner's sentence>" --sort spec|unsaid|weak-check|ignored
          [--req REQ-UI-014 | --new "<title>" --acceptance "<When … on <screen>, then …>" [--prefix FN] [--section "<screen>"]]
          [--class <miss_class>] [--why <why_missed>] [--artifact <artifact>] [--severity blocker|major|minor]
-         [--found-by owner|production] [--evidence <path>] [--fixed [--fix-run <ISO>]] [--started <ISO>]
+         [--found-by gate|self-smoke|owner|production|agent-review|library-feedback] [--gate <check>] [--evidence <path>] [--fixed [--fix-run <ISO>]] [--started <ISO>]
          [--look <number, time or words of a `tf-triage.sh look` mark>]   the investigation this cause belongs to,
                                                     when a later mark has been set since (Sevak TF-039)
 
@@ -36,6 +36,8 @@ import tf_looks as LK   # noqa: E402  the one rule for which mark a finding belo
 EMIT = os.path.join(HERE, "tf-emit.sh")
 CLASSES = {"missed-requirement", "partial-implementation", "unspecified-gap", "regression", "wrong-behaviour", "standards-violation", "spec-contradiction", "other"}
 DEFAULT_ARTIFACT = {"unspecified-gap": "brd", "spec-contradiction": "brd", "standards-violation": "src"}
+FOUND_BY = ("gate", "self-smoke", "owner", "production", "agent-review", "library-feedback")   # SCHEMA §5.5
+FOUND_IN_RUN = ("build-phase", "verify-phase", "fix-issues", "triage-and-fix", "develop-end-to-end")
 SORTS = ("spec", "unsaid", "weak-check", "ignored")
 SORT_QUESTIONS = """tf-log-miss: --sort is missing. Answer the four questions in order and pass the first that fits:
   1. Did the app's spec say it clearly?            no  -> --sort spec        (fix the checklist line)
@@ -118,7 +120,14 @@ def main(argv):
     why = opt(argv, "--why")
     artifact = opt(argv, "--artifact") or DEFAULT_ARTIFACT.get(cls, "src")
     severity = opt(argv, "--severity", "major")
-    found_by = opt(argv, "--found-by", "owner")
+    given_by, gate = opt(argv, "--found-by"), opt(argv, "--gate")
+    found_by = given_by or ("gate" if gate else "owner")
+    if found_by not in FOUND_BY:
+        die(f"--found-by must be one of {', '.join(FOUND_BY)}")
+    if gate and found_by != "gate":
+        die("--gate names the check that found it, so --found-by is gate")
+    if found_by == "gate" and not gate:
+        die("--found-by gate needs --gate <check> (build, acceptance, data, visual, render, assets, perf, standards …)")
     fixed = "--fixed" in argv
     started = opt(argv, "--started") or ""
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -147,6 +156,8 @@ def main(argv):
     given, started = started, started or (m_started if fresh else now)
     if fresh and m_cmd and m_cmd not in ("log-miss", "goal"):
         running = m_cmd
+        if m_cmd in FOUND_IN_RUN and not given_by and not gate:   # Chatur TF-065: a check's find recorded as the owner's
+            die(f"*{m_cmd} is running: say who found it, --found-by gate --gate <check> | self-smoke | agent-review | owner")
         if given and given != m_started:   # Sevak TF-039: a cause's own time, given as --started, linked the miss to no run
             print(f"note: --started is the running command's start, not when the cause was found. *{m_cmd} started {m_started}: "
                   f"that is used. The finding time comes from the `tf-triage.sh look` marks (--look <number> names one).")
@@ -199,7 +210,7 @@ def main(argv):
     rec = {"kind": "miss", "miss_id": mid, "req_id": req, "req_class": req.split("-")[1] if req else None, "miss_class": cls,
            "artifact": artifact, "severity": severity, "why_missed": why, "origin_phase": "day1-greenfield" if cls in ("unspecified-gap", "spec-contradiction") else "build-phase",
            "origin_agent": "analyst" if cls in ("unspecified-gap", "spec-contradiction") else "flow-master",
-           "found_by": found_by, "found_phase": "log-miss", "found_gate": None, "found_run_id": started, "failure_class": "other", "what": what[:300],
+           "found_by": found_by, "found_phase": "log-miss", "found_gate": gate, "found_run_id": started, "failure_class": "other", "what": what[:300],
            "sort": sort,
            # TechieBlog TF-004: a defect told to *log-miss was found outside any run's window
            "discovery_why": ("found by the owner or in production, not by a run" if found_by in ("owner", "production")

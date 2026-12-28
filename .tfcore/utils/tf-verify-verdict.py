@@ -8,33 +8,7 @@ acceptance tests), screens.json (render and visual), assets.json (tf-assets.sh -
 parity.json (tf-mockup-parity.sh --json-out) and perf/<REQ>.json (tf-perf.sh --json-out per budget
 row). A file that is absent means that check did not run.
 
-For each row, the checks in order, and the first that fails is the verdict:
-  build       the app booted (or was built) — boot.json
-  test-users  no test of the row creates, deletes or changes an account on a shared AppManager —
-              tf-test-users-check.py, run here over the app's test files (FW-001); a row whose test
-              registers an account, or builds an address at run time, fails it whatever its test said
-  acceptance  a test carrying the row's id passed — tests.json
-  render      every anchored control on its screen shows something — screens.json
-  assets      every stylesheet and script its screen declares arrived — assets.json
-  visual      nothing overlaps, nothing clipped or off-screen — screens.json
-  mockup      the screen carries the structure its mockup draws — parity.json, found by the screen's
-              name, its mockup's file name or its route ({id} in the row's route = one path segment, so
-              /processes/6/run counts for /processes/{id}/run); a driven screen with a mockup and no
-              comparison found FAILs this check, it is never skipped (Chatur TF-008)
-  speed       within the row's perf-budget, only when it declares one — perf/<REQ>.json
-  (standards has no script yet and is never listed as run)
-
-Verdicts: PASS (a row whose only failing check is a framework one with an open entry passes too, marked
-"Verified, framework check disputed (TF-n)": tf_dispute.py) · FAIL (acceptance) · BUILD-FAIL · TEST-USERS-FAIL ·
-RENDER-FAIL · ASSET-FAIL · VISUAL-FAIL · MOCKUP-FAIL · PERF-FAIL · NOT-TESTED (no test ran, or every one was skipped,
-or some passed and some were skipped: TechieRag TF-009) · NOT-OBSERVABLE (an NFR row with no budget and no unit test) ·
-NOT-BUILT (a Not Started row whose route answers 404: Chatur TF-013) · NOT-DRIVEN (its screen was never driven) ·
-DEFECT-OPEN (every check passed, the Remarks carry a defect no verify can see: tf_defect.py, AppManager TF-021) ·
-BLOCKED-HELD (a Blocked row stays Blocked, the run's finding in its Remark: TechieRag TF-009) · NOT-MEASURED (the
-sign-in failed: TfLens TF-061). A row is Verified only on PASS; NOT-* rows keep their status, and a Verified one keeps
-it only on an earlier PASS named in its Remark (Chatur TF-017). On a Mac web-view head an unreached screen is not
-measured, never a render failure (Chatur TF-015, TF-016; Sevak TF-014), and a Verified row no check ran for is left as
-it was (project A TF-074).
+First failure wins: build, test-users, acceptance, render, assets, visual, mockup, speed.
 
 Writes docs/.last-verify.json (the ledger the verify hook reads: date, app, scope, booted, the checks
 that ran, and every row's verdict) and <dir>/verdicts.json (for tf-verify-emit.sh). With --apply it
@@ -125,6 +99,24 @@ def home_of(cl):
     return "."
 
 
+def test_result(path):
+    data = load(path) or {}
+    attempt = load(path+".attempt") or {}
+    run, step = data.get("run"), data.get("step")
+    if attempt and (run,step) != (attempt.get("run"),attempt.get("step")):
+        die(f"{path}: result from another run")
+    if run and step:
+        for folder in {os.path.dirname(path), "tests/.artifacts/verify"}:
+            limits = os.path.join(folder,"limits.txt")
+            if os.path.isfile(limits):
+                for line in open(limits):
+                    if "STOPPED " in line and f"run={run} step={step}" in line:
+                        die(line.strip())
+    if data.get("complete") is False or (run or attempt) and data.get("complete") is not True:
+        die(f"{step}: not complete")
+    return data
+
+
 def main(argv):
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print(__doc__)
@@ -137,7 +129,7 @@ def main(argv):
 
     lst = load(os.path.join(d, "list.json")) or die("list.json missing: run tf-verify-list.sh first")
     boot = load(os.path.join(d, "boot.json")) or {"mode": "none", "reason": "tf-verify-boot.sh was not run", "reason_kind": "host", "head": "none"}
-    tests = (load(os.path.join(d, "tests.json")) or {}).get("reqs", {})
+    tests = test_result(os.path.join(d,"tests.json")).get("reqs", {})
     screens = load(os.path.join(d, "screens.json")) or {}
     scr_by_name = {s["name"]: s for s in screens.get("screens", [])}
     # screens tf-verify-screens did not drive because their route needs a sample value
@@ -581,7 +573,8 @@ def main(argv):
               f"{', '.join(ids)}")
     if os.path.isfile(os.path.join(d, "limits.txt")):   # a step that reached its time limit is said as that, never a hang
         for line in dict.fromkeys(x.split(" ", 1)[-1].strip() for x in open(os.path.join(d, "limits.txt"), encoding="utf-8") if x.strip()):
-            print("time limit: " + line + " Its rows were not measured by that step.")
+            if not re.search(r" step=(unitTests|browserTests)$",line):
+                print("time limit: " + line + " Its rows were not measured by that step.")
     return 0
 
 

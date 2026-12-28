@@ -255,7 +255,7 @@
           "sudo *": "ask"
         }
       },
-      "description": "Madhav — the TechieFlow master: build (*build-phase), fix (*fix-issues), triage (*triage-issues), log a miss (*log-miss), amend documents (*amend-docs), DevGuide and ProductGuide, handoff, refresh-status, metrics, HTML rendering, YOLO. The analyst owns day-1; the verifier owns *verify.",
+      "description": "Madhav — the TechieFlow master: build (*build-phase), fix (*fix-issues), triage (*triage-issues), log a miss (*log-miss), amend documents (*amend-docs), DevGuide and ProductGuide, handoff, refresh-status, metrics, HTML rendering, YOLO, and in the framework's own repository *maintain-framework. The analyst owns day-1; the verifier owns *verify.",
     },
     "flow-architect": {
       "prompt": "{file:./.tfcore/agents/architect.md}",
@@ -859,6 +859,10 @@
     "techieflow:tasks:fix-issues": {
       "template": "{file:./.tfcore/tasks/fix-issues.md}",
       "description": "Fixes the bugs in a folder of screenshots: triages and logs them, builds the fix through the builders in FIX mode, smokes, re-verifies the touched rows, closes the misses with the fix cost (tf-fix-close.sh). Driven by /flow-master."
+    },
+    "techieflow:tasks:maintain-framework": {
+      "template": "{file:./.tfcore/tasks/maintain-framework.md}",
+      "description": "One approved change to TechieFlow itself, in its own repository only: proposal, the owner's yes, change, proof, record. Stops in an app. Driven by /flow-master."
     },
     "techieflow:tasks:log-miss": {
       "template": "{file:./.tfcore/tasks/log-miss.md}",

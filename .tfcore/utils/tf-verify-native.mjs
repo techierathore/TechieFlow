@@ -1,20 +1,9 @@
 // tf-verify-native.mjs — the render and visual checks on a MAUI Mac Catalyst head, over Appium mac2.
 // Run through tf-verify-screens.sh --appium <url>.
 //
-// The native twin of tf-verify-screens.mjs (same list.json in, screens.json out, mode "appium"); the mockup's
-// data-testid anchors are looked for as AutomationId.
-//   render  every anchored control is present and shows something (text, a value, or content
-//           inside it); an anchored list has rows; the window is not blank; no error bar.
-//   visual  no two visible controls overlap; no anchored control has zero size or sits outside
-//           the window.
-// A web view head (Blazor Hybrid; boot.json webview, or --no-names): no data-testid reaches mac2, so controls are not
-// matched by name; blank window, error bar (--error-text), overlap and the shot are checked, and each screen records
-// anchors_not_measured (owner decision A, 2026-10-07).
-// A screen is reached by clicking the control whose AutomationId is nav-<screen name>, else the tab, button, link or
-// list item labelled with its name, else the labels the list read from the code (list.json `nav`; --nav "<screen>=<a>><b>"
-// gives them by hand); a tab of another screen opens its parent, then its tab (project A TF-088). Only a "/" screen
-// may be the one the app opens on; any other nothing reached is UNREACHABLE, with a shot of where it stopped (Lekhak
-// TF-027). Another project's screen is skipped. Each screen is measured at every --widths (default 1280,390).
+// Native counterpart of tf-verify-screens.mjs: list.json in, screens.json out.
+import { typeIntoDetail } from './tf-appium.mjs';
+const cli = process.argv[1] && resolve(process.argv[1]) === new URL(import.meta.url).pathname;
 // --from-source a.xml,b.xml grades saved page sources instead of a running app (one screen per
 // file, no screenshot), for the self-tests.
 // An opaque web view (mac2 sees one empty element; Chatur TF-016): a screen nothing reached there is NOT-MEASURED.
@@ -55,7 +44,7 @@ const FROM_SOURCE = (arg('--from-source') || '').split(',').filter(Boolean);
 const NO_NAMES = argv.includes('--no-names') || boot.webview === true;
 const ERROR_TEXTS = [...args('--error-text'), 'An unhandled error has occurred', 'An error has occurred. This application may no longer respond']
   .map((t) => t.toLowerCase());
-if (!FROM_SOURCE.length && (!APPIUM || !(BUNDLE || APP_PATH))) { console.error('tf-verify-native: --appium URL and the app (boot.json from tf-verify-boot.sh, --bundle or --app-path) are required'); process.exit(3); }
+if (cli && !FROM_SOURCE.length && (!APPIUM || !(BUNDLE || APP_PATH))) { console.error('tf-verify-native: --appium and app required'); process.exit(3); }
 
 let screens = [], LINKS = [];
 if (LIST && !existsSync(LIST)) { console.error(`tf-verify-native: ${LIST} does not exist; make it first with bash .tfcore/utils/tf-verify-list.sh <App> ui`); process.exit(3); }
@@ -72,7 +61,7 @@ for (const s of args('--screen')) {
   if (m) screens.push({ name: m[1], route: m[2], key: keyOf(m[2]), mockup: `${MOCKUPS}/${m[1].toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`, rows: [] });
 }
 if (FROM_SOURCE.length && !screens.length) screens = FROM_SOURCE.map((f) => ({ name: basename(f).replace(/\.xml$/, ''), route: '', mockup: '', rows: [] }));
-if (!screens.length) { console.error('tf-verify-native: no screens (--list <json> or --screen name=route)'); process.exit(3); }
+if (cli && !screens.length) { console.error('tf-verify-native: no screens'); process.exit(3); }
 
 const WIDTHS = String(arg('--widths', '1280,390')).split(',').map((x) => parseInt(x, 10)).filter((x) => x > 0);
 // The booted project and every project it references: a screen another project serves is another head's.
@@ -161,7 +150,7 @@ function writeOut(results, extra = {}, width = 0) {
 }
 
 let s = null;
-if (!FROM_SOURCE.length) {
+if (cli && !FROM_SOURCE.length) {
   try { s = await openSession(APPIUM, { bundleId: BUNDLE, appPath: APP_PATH, environment: bootEnv(BOOT), launch: launchArgs(bootRecord(BOOT)) }); }   // Sevak TF-013, TrStudio TF-013
   catch (e) {
     console.log(`UNREACHABLE appium ${APPIUM} (${APP_PATH || BUNDLE}): ${e.message}`);
@@ -191,20 +180,24 @@ async function control(win, text) {
   return n ? by(n.label || n.title) : null;
 }
 // the sign-in step: fields found in the app's own window, never typed by screen position
-async function signIn() {
+export async function signIn(session, username=USER, password=PASSWORD) {
+  if (session?.source) s=session;
   const nodes = parseSource(await s.source());
   if (NO_NAMES && opaque(nodes)) return { driven: false, reason: `the Mac head cannot sign in: ${OPAQUE_WHY}` };
   // no password field and no Sign in button, looked at twice: the window is past Sign in already
   const form = (ns) => ns.some((n) => n.type === 'SecureTextField' || (CLICKABLE.has(n.type) && /^(sign in|log in|login)$/.test(bare(n.label || n.title))));
   if (!form(nodes) && hasContent(nodes) && (await sleep(SETTLE), !form(parseSource(await s.source()))))
     return { driven: true, already: true, reason: 'the app was already signed in (its first screen has no sign-in form)' };
-  if (!USER || !PASSWORD) return { driven: false, reason: 'no test user: give --user and --password, Verify:Login:TestUser, or a Test users table in the usage guide' };
+  if (!username || !password) return { driven: false, reason: 'no test user: give --user and --password, Verify:Login:TestUser, or a Test users table in the usage guide' };
   const win = await s.find('-ios predicate string', 'elementType == 4').catch(() => null);
   const user = await s.find('-ios predicate string', 'elementType == 49', win).catch(() => null);   // TextField
   const pw = await s.find('-ios predicate string', 'elementType == 50', win).catch(() => null);     // SecureTextField
   if (!user || !pw) return { driven: false, reason: `the first screen has no ${user ? 'password' : 'user'} field the Mac head can see` };
   SIGNIN_SEEN = { nodes: parseSource(await s.source()), png: await s.shot(win).catch(() => '') };   // graded as the sign-in screen (9 Dec)
-  await s.type(user, USER); await s.type(pw, PASSWORD);
+  // A second sign-in may still have the first form's values.
+  for (const el of [user,pw]) await s.call('POST',`/element/${el}/clear`,{}).catch(()=>{});
+  if (!await s.type(user, username)) return {driven:false,reason:'the user name did not read back exactly'};
+  await s.type(pw, password, {masked:true});
   const btn = await control(win, 'Sign in') || await control(win, 'Log in');
   if (!btn) return { driven: false, reason: 'no "Sign in" or "Log in" button on the first screen' };
   await s.click(btn);
@@ -369,12 +362,13 @@ async function reach1(sc, first) {
   return { how: '', win };
 }
 
-mkdirSync(SHOTS, { recursive: true });
+if (cli) mkdirSync(SHOTS, { recursive: true });
 const results = []; let width = 0;
 let PID = !FROM_SOURCE.length && APP_PATH ? appPid(APP_PATH) : 0;
 const before = PID ? macWindow(PID) : null;            // put back at the end
 let firstDrawn = false;
 const R = nativeReach({ s: () => s, keyOf, TRIGGERS, pid: () => PID, setPid: (v) => { PID = v; }, setHere: (v) => { here = v; }, ctlSig, resizeWindow, WIDTHS, press, control, parseSource, bare, NO_OPEN, CLICKABLE, sleep, LINKS, scopeOk, sameKey, reach1, signIn, hasContent, SETTLE, RENDER_WAIT, BUNDLE, APP_PATH, APPIUM, BOOT, bootEnv, launchArgs, bootRecord, appPid });
+if (cli) {
 const LOGIN_KEY = LOGIN_PATH ? keyOf(LOGIN_PATH) : ((screens.find(isLogin) || {}).key ?? keyOf((screens.find(isLogin) || {}).route || '')) || '';
 // --start-check <the web run's screens.json>: the Mac head is checked by starting it (owner, 12 Dec 2026; tf-mac-start.mjs)
 const MS = s ? await import('./tf-mac-start.mjs') : null, WEBL = MS && MS.wanted(argv);
@@ -463,6 +457,11 @@ for (const [i, sc] of screens.entries()) {
     if (s && nav.win) { shot = `${SHOTS}/${slug(sc.name)}-unreached-mac.png`; if (!(PID && windowShot(PID, shot))) try { writeFileSync(shot, Buffer.from(await s.shot(nav.win), 'base64')); } catch { shot = ''; } }
     r.widths.push({ width, url: '', status: 0, screenshot: shot, render: 'UNREACHABLE', visual: 'n/a', findings: [{ check: 'render', class: 'other', detail }] });
   } else {
+    if (s && !nav.signin && process.env.TF_PROMPT_SCREEN===sc.name && nav.win) {
+      const fields=await s.findAll('-ios predicate string','elementType == 49 AND (identifier == "Prompt" OR label == "Prompt")',nav.win);
+      if(fields.length===1 && await s.call('GET',`/element/${fields[0]}/attribute/value`)==='')
+        r.prompt=await typeIntoDetail(s,fields[0],'x'.repeat(154)+'me@example.org!!');
+    }
     for (const w of PID && !nav.signin ? WIDTHS : [0]) {
       const shot = `${SHOTS}/${slug(sc.name)}${w ? `-${w}` : ''}-mac.png`;
       let entry;
@@ -505,3 +504,4 @@ if (s) await s.close();
 const out = writeOut(results, {}, width);
 console.log(`screens ${out.summary.screens}${skipped.length ? ` (+${skipped.length} skipped)` : ''}: render ${out.summary.render_ok} OK / ${out.summary.render_fail} failed / ${out.summary.unreachable} unreachable / ${out.summary.not_measured} not measured; visual ${out.summary.visual_ok} OK / ${out.summary.visual_fail} failed${NO_NAMES ? '; control names not measured (web view)' : ''}; screenshots ${SHOTS}; JSON ${OUT}`);
 process.exit(out.summary.screens && out.summary.unreachable + out.summary.not_measured === out.summary.screens ? 2 : (out.summary.render_fail + out.summary.visual_fail + out.summary.unreachable) ? 5 : 0);
+}

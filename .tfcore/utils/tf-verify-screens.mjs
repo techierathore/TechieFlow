@@ -1,29 +1,23 @@
-// tf-verify-screens.mjs — drive every screen and check that it renders and looks right.
-// Run through tf-verify-screens.sh, not directly. Sitting 4c, 2026-09-06.
+// tf-verify-screens.mjs — drive every screen; check that it renders and looks right.
+// Run through tf-verify-screens.sh, not directly.
 //
 // Two of the seven verify checks, over one browser session:
 //   render  every control the mockup anchors (data-testid) and shows at that width is present and
 //           shows something (one the mockup hides at that width only is not owed there); no
 //           table with a header and no rows; no blank page; no error banner; no console error.
 //   visual  no two visible controls overlap; no anchored control has zero size or sits off-screen;
-//           no horizontal overflow; a stylesheet. Overlap and off-screen use the rectangle an element
-//           PAINTS in (its box clipped by every scrolling ancestor). Each dropdown's list is opened
-//           once. No text runs out of its box or prints over other text (tf-text-fit.mjs, Sevak TF-046).
+//           no horizontal overflow; a stylesheet (painted rectangles, clipped by scrolling ancestors). Each
+//           dropdown's list is opened once. No text runs out of its box or prints over other text (tf-text-fit.mjs, Sevak TF-046).
 // Windows: --widths (1280,390) at --scale (1), and the project's own sizes, --sizes or the test setting
 // Verify:Screens:Sizes, as WIDTHxHEIGHT@RATIO ("950x546@1.5": a Windows text size of 150%).
 // Measurement waits for the screen's first render (--render-wait, default 5000 ms).
-// Themes (Lekhak TF-024): every screen is graded in light mode, then in dark mode when the app has
-// one (its painted surface changes when dark is put on it; --themes light,dark|light|dark forces the
-// choice). In both, the visual check measures text contrast (3.0 : 1 against what is painted behind
-// it, disabled controls exempt) and, in dark mode, large light panels. tf-theme.mjs does both.
-// At every width it saves a screenshot. Verdicts: render OK | EMPTY | ERROR | UNREACHABLE, visual OK | FAIL, each
-// with findings in the telemetry classes (blank-data, zero-rows, exception, overlap, clipped, offscreen, other), in
-// a JSON file the verdict reads, one line per screen printed. It never decides a row's status.
-//
-// Modes: --base URL (a served app, a new browser) or --cdp URL (attach to a running desktop head's DevTools port;
-// screens are reached by pushState, as the router does). On --cdp a screen is measured once the app has moved to it
-// (Lekhak TF-037); a window that draws no frames is restored once, else NOT-MEASURED (Sevak TF-011); a size the page
-// does not show is not measured (Sevak TF-062); after a seed the page is let come to rest (AstroLyfe TF-066).
+// Themes (Lekhak TF-024): light, then dark when the app has one (--themes light,dark|light|dark); text contrast
+// 3.0 : 1 (disabled controls exempt) and, in dark, large light panels (tf-theme.mjs). A screenshot at every width.
+// Verdicts: render OK | EMPTY | ERROR | UNREACHABLE, visual OK | FAIL, with findings in the telemetry classes, in a
+// JSON file the verdict reads; one line per screen. It never decides a row's status.
+// Modes: --base URL (a new browser) or --cdp URL (a desktop head's DevTools port; screens by pushState, measured once
+// the app moved there; a window drawing no frames restored once, else NOT-MEASURED; a size not shown, not measured).
+// A screen behind a chooser: Verify:Screens:Choosers (tf-chooser.mjs, AstroLyfe TF-099).
 // --login-path is tried first, then /login, /sign-in, /signin, /account/login (Chatur TF-019).
 
 import { chromium } from 'playwright';
@@ -32,6 +26,7 @@ import { dirname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { parseThemes, useTheme, surface, differs, audit, gradedPhase, markLaterPhase, hiddenByWidth, stateOnlyOf } from './tf-theme.mjs';
 import { mockupMenus, walkMenus, placeholdersOnPage, reachability } from './tf-menus.mjs'; import { webControls } from './tf-mac-start.mjs';
+import { closeQuietly } from './tf-close.mjs'; import { choosersOf, followChoosers } from './tf-chooser.mjs';
 const DD = await import('./tf-dropdowns.mjs').catch(() => null), FIT = await import('./tf-text-fit.mjs').catch(() => null), SW = await import('./tf-seed-settle.mjs').catch(() => null);   // TfLens TF-058; AstroLyfe TF-066
 
 const argv = process.argv.slice(2);
@@ -204,7 +199,7 @@ async function contextFor(width) {
     await ctx.addCookies(COOKIE.split(';').map((kv) => { const [k, ...v] = kv.trim().split('='); return { name: k, value: v.join('='), domain: u.hostname, path: '/' }; }));
   }
   const page = await ctx.newPage();
-  return { page, close: () => ctx.close() };
+  return { page, close: () => closeQuietly(ctx) };
 }
 
 async function navigate(page, route, anchors = [], again = 0) {
@@ -592,7 +587,7 @@ if (WALK_MENUS && mockBrowser) {
       const back = async () => { await navigate(page, s.route); await waitForRender(page, (r.anchors || []).slice(0, 20), ATTR); };
       await back();
       const pages = async () => CDP ? browser.contexts().flatMap((c) => c.pages()) : page.context().pages();
-      const w = await walkMenus(page, todo, { attr: ATTR, settle: SETTLE, renderWait: RENDER_WAIT, back, pages, keepWindows: !!CDP, mockText: mockTextOf(s.mockup), placeholders: PLACEHOLDER_EXTRA, noClick: NO_CLICK_EXTRA });
+      const w = await walkMenus(page, todo, { attr: ATTR, settle: SETTLE, renderWait: RENDER_WAIT, back, pages, keepWindows: !!CDP, mockText: mockTextOf(s.mockup), placeholders: PLACEHOLDER_EXTRA, noClick: NO_CLICK_EXTRA, elsewhere: async () => { const x = screens.find((o) => o.route !== s.route && !o.nm && !/[{:]/.test(o.route)); return !!x && (await navigate(page, x.route), true); } });
       menuWalk.menus.push(...w.menus.map((m) => ({ ...m, screen: s.name })));
       menuWalk.clicks.push(...w.clicks.map(({ ids_before, ...c }) => ({ ...c, landed: c.landed ? { url: c.landed.url, window: c.landed.window } : null, screen: s.name })));
       menuWalk._clicks = (menuWalk._clicks || []).concat(w.clicks);
@@ -611,6 +606,7 @@ if (WALK_MENUS && mockBrowser) {
     if (w0.render === 'OK') w0.render = 'EMPTY';
   }
   const reach = reachability(screens.map((s) => { const r = results.find((x) => x.name === s.name) || {}; return { ...s, anchors: r.anchors, state_only: r.state_only }; }), menuWalk._clicks || []);
+  await followChoosers(reach, screens, choosersOf(fromSettings('Verify:Screens:Choosers')), async (fn) => { const { page, close } = await contextFor(WIDTHS[0]); try { if (!CDP) await login(page); await fn(page, (u) => navigate(page, u)); } finally { await close(); } });
   delete menuWalk._clicks;
   menuWalk.reach = reach;
   for (const [name, v] of Object.entries(reach)) {
@@ -645,5 +641,5 @@ if (loginResult && loginResult.attempted && !loginResult.ok) console.log(`LOGIN 
 if (loginResult && loginResult.ok && loginResult.login_path) console.log(`LOGIN signed in at ${loginResult.login_path}: ${loginResult.login_path_asked} has no sign-in form (pass --login-path ${loginResult.login_path})`);
 console.log(`screens ${out.summary.screens}${skipped.length ? ` (+${skipped.length} not driven: route needs a value)` : ''}: render ${out.summary.render_ok} OK / ${out.summary.render_fail} failed / ${out.summary.unreachable} unreachable${out.summary.not_measured ? ` / ${out.summary.not_measured} not measured` : ''}; visual ${out.summary.visual_ok} OK / ${out.summary.visual_fail} failed; screenshots ${SHOTS}; JSON ${OUT}`);
 if (CDP && mockBrowser) await mockBrowser.close().catch(() => {});
-if (!CDP) await browser.close(); else await browser.close().catch(() => {});
+await closeQuietly(browser, 'browser');
 process.exit(firstUnreachable && out.summary.unreachable === out.summary.screens ? 2 : (out.summary.render_fail + out.summary.visual_fail + out.summary.unreachable) ? 5 : 0);

@@ -8,9 +8,9 @@
 
 ## Summary
 
-6 entries: 0 blockers, 2 majors (TF-001 and TF-005 closed), 4 minors (TF-002, TF-003, TF-004 closed; TF-006 fixed upstream), 0 nice-to-haves. 0 blocking now, 0 open, 1 fixed upstream and waiting (TF-006, fixed 2026-10-18, ships in TechieFlow v1.2.0), 5 closed.
+9 entries: 2 open, 2 fixed upstream and not yet re-checked, 5 closed. Nothing is blocked.
 
-Last consolidated: 2026-10-18. Entries are sorted by severity.
+Last consolidated: 2026-12-26.
 
 Nothing is blocked. TF-003, TF-004 and TF-005 were re-checked on 2026-10-09 during the Chatur TR-019 and Lekhak runs and are closed. TF-006 was found on the 2026-10-09 Lekhak run and fixed upstream on 2026-10-18; re-check it here.
 
@@ -48,6 +48,31 @@ The fix ships in **TechieFlow v1.2.0**. It is already in this project's `.tfcore
 | TF-002 | Fixed upstream (2026-10-02). `tf-phase.sh start verify-phase` or `start metrics-report` no longer writes a new document baseline when the marker shows it is running inside `build-phase`, `fix-issues` or `triage-and-fix`. It keeps the outer command's baseline and prints "runs inside triage-and-fix — keeping its document baseline". Findings the triage creates now stay `FAIL` until the run ends. Side effect: a standalone verify started right after a fix also keeps the fix's baseline, which can only make the gate stricter. | On your next `*triage-and-fix`, the verify's step 0 prints "verify-phase runs inside triage-and-fix — keeping its document baseline" and no second "baseline written" line. `tf-doc-check.sh docs/TrBlazeUI-Checklist.md` prints the new rows' findings as `FAIL`, not `OLD`. |
 
 ## Entries
+
+### TF-011 — A deliberately fixed list can wrap without clipping
+
+- **Blocks:** no — separate browser checks measured the labels and work continued.
+- **Severity:** minor
+- **Encountered in:** TrBlazeUI list examples on 26 December.
+- **Suggested fix:** Allow a fully visible wrap only at an intended width.
+- **Status:** filed 2026-12-26.
+- **Repro:** run `tf-verify-screens.sh` against `/verify-multi` at 1280 px.
+- **Actual:** the fixed and matched lists fail visual width because the long option wraps. The complete label fits and remains visible. See `run-output/2026-12-26/screens.log` and `offline.json`.
+- **Expected:** report clipping or overflow, but allow intentional wrapping at a caller-specified width.
+- **Workaround:** measure the option and label bounds and scroll sizes at 390 and 1280 px. Do not widen an explicitly fixed list.
+- **Reply (TechieFlow team, 2026-12-26):** Open. The framework now allows fully visible wrapped labels in deliberately sized lists. `dd_26a` to `dd_26j` passed at 1280 and 390 pixels with fixed, growing and matched panels. Side and bottom cuts, overflow and off-screen lists still fail. Matching the trigger by chance, a minimum alone and `max-content` are not proof of intended width. We have not checked whether the real page exposes its style rules. Only if they cannot be read, add `data-tf-width="set"` to the fixed and matched panels in `src/TrBlazeUI.Components/Components/MultiSelect/MultiSelect.razor`, not the growing panel. MISS-TechieFlow-20261226-05.
+
+### TF-010 — The screen check fails a pop-up whose buttons wait for OK
+
+- **Severity:** minor
+- **Blocks:** no — the rows are graded by their own tests.
+- **Repro:** `bash .tfcore/utils/tf-verify-screens.sh --base <url> --screen time-picker=/components/time-picker`
+- **Expected:** a change inside the open pop-up counts as an effect.
+- **Actual:** `tf-menus.mjs` reads the `TimePicker` pop-up as a command menu and looks only at the page outside it: `"Select time › AM" does nothing when clicked`, render EMPTY. AM changes the pop-up; the page changes on OK, by the owner's decision of 2026-12-16.
+- **Encountered in:** `*triage-and-fix TrBlazeUI`, 2026-12-16.
+- **Workaround:** none needed; `req-ui-107.spec.ts` proves the buttons.
+- **Suggested fix:** skip the click walk for a pop-up that is not `role="menu"`, or compare its own content too.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream 2026-12-25; not checked on your app. `tb_010` shows that a change inside a time picker counts for AM/PM. A command menu still needs a page effect. The earlier failure was recorded on a copy made partway through the work. MISS-TechieFlow-20261225-13.
 
 ### TF-006 — The closing-message guard mixes up feedback entries that share a number across consumers
 
@@ -161,3 +186,15 @@ The fix ships in **TechieFlow v1.2.0**. It is already in this project's `.tfcore
 - **Encountered in:** `*triage-and-fix TrBlazeUI` for Chatur TR-015 to TR-017, 2026-10-07, status gate.
 - **Workaround:** both `fix-issues` segments (started 05:59:51Z and 06:32:45Z) were voided with `tf-emit.sh --void-run`, giving the reason, and re-emitted with the same windows as `cmd: triage-and-fix`. The miss-fix records still find their window, because it is keyed on `started`.
 - **Suggested fix:** give `tf-fix-close.sh` a `--cmd` (default `fix-issues`), as `tf-triage.sh close` already has, and have `triage-and-fix.md` step 3 pass `--cmd triage-and-fix`. Then drop the separate record from step 5, or let step 5 say the run record is the one step 3 wrote, as `fix-issues.md` step 6 does.
+### TF-012 — A restore-only test command prints PASS
+
+- **Blocks:** no — separate browser tests measured the requirements and work continued.
+- **Severity:** medium
+- **Encountered in:** TrBlazeUI on macOS, 26 December.
+- **Repro:** Run the unit test wrapper on the solution without browser tests.
+- **Expected:** No tests executed is not a pass.
+- **Actual:** A successful restore alone printed PASS.
+- **Workaround:** Check raw test counts separately.
+- **Suggested fix:** Require evidence of test execution.
+- **Reply (TechieFlow team, 2026-12-26):** Open. Reported case: `TrBlazeUI.sln` skipped ten projects and had no test summary. The build script treats exit zero as PASS. That does not show tests ran. Use the execution counts and separate browser results, not that line. The check for a future fix must report no tests executed as not measured, while completed tests without requirement IDs may still produce zero matching rows. The time limit repair does not resolve this case.
+

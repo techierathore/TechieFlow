@@ -8,11 +8,24 @@
 
 ## Summary
 
-53 entries: 4 open and not blocking (TF-053 part (2), TF-054, TF-056, TF-057), 21 fixed upstream and not yet re-checked here (TF-008, TF-010, TF-013 to TF-019, TF-021, TF-024, TF-025, TF-037 to TF-039, TF-046 to TF-048, TF-052 again on 2026-11-29, TF-055 on 2026-11-29 and TF-058 on 2026-12-01; the fixes since 29 Nov reach this project's `.tfcore/` at the next framework update), 28 closed.
+60 entries: 1 open, 31 fixed upstream and not yet re-checked, 28 closed.
 
 Nothing is blocked. TF-053 (23 Nov 2026): the mockup check counts icons of sample rows it dropped; REQ-FN-313 waits on it. TF-054 (27 Nov 2026): TfLens has no gate value for a person's own right-or-wrong mark; Chatur writes `owner-mark`. TF-055's mark is in this project's Prerequisites mockup since 30 Nov (`data-tf-platform="mac"` on `path-note`). TF-056 (29 Nov 2026): the mockup check compares drawn sample rows with whatever data the app opens on. TF-057 (30 Nov 2026): the mockup check does not run a screen's seed just before measuring it. TF-058: the owner's test parts move under `Owner's test` after the framework update.
 
 ## Entries
+
+### TF-065 — A fault a run finds itself is logged as found by the owner
+
+- **Status:** fixed upstream 2026-12-25 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** minor (one wrong record; the share of faults the owner had to find reads too high)
+- **Blocks:** no — the wrong record was withdrawn and a right one written.
+- **Repro:** during a build or verify, log a fault a check found: `tf-log-miss.sh Chatur --what "…" --sort weak-check --req REQ-UI-016 --fixed`, with no `--found-by`.
+- **Expected:** the record says a check found it, or the script asks who did when another command is running.
+- **Actual:** `found_by: "owner"`. That is the default whatever is running. The help offers only `owner|production`, and with `--found-by gate` the script still writes `found_gate: null`, so the check cannot be named. `found_by` cannot be corrected with `tf-emit.sh --amend` either.
+- **Encountered in:** `*build-phase Chatur`, 23 Dec 2026, MISS-Chatur-20261223-01.
+- **Workaround:** `tf-emit.sh --void-miss`, then a new record through `tf-emit.sh misses` (MISS-Chatur-20261223-02).
+- **Suggested fix:** require `--found-by` when a build, verify or fix is running, and add `--gate <check>`.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream 2026-12-25; not checked on your app. During a build, verify or fix started less than 24 hours ago, `tf-log-miss.sh` requires `--found-by`: `gate --gate <check>`, `self-smoke`, `agent-review` or `owner`. An explicit claim that the owner found it is not checked. `ch_065` passed. The earlier failure was recorded on a copy made partway through the work. MISS-TechieFlow-20261225-07.
 
 ### TF-001 — A control marked as another screen state is still counted against the box around it
 

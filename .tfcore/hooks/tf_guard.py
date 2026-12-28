@@ -529,9 +529,11 @@ MESSAGES = {
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "run"
     try:
-        payload = json.loads(os.environ.get("TF_HOOK_INPUT") or "{}")
-    except Exception:
-        say("ALLOW")
+        payload = json.loads(os.environ.get("TF_HOOK_INPUT") or "")
+        if not isinstance(payload, dict) or not isinstance(payload.get("tool_input"), dict) or not payload["tool_input"]:
+            raise ValueError()
+    except Exception as e:
+        say("BLOCK run", f"this command could not be checked ({type(e).__name__}); write it so it parses, or run it in parts")
     root = os.path.normpath(argv[2] if len(argv) > 2 and argv[2] else os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("TF_PROJECT_DIR") or payload.get("cwd") or os.getcwd())
     cwd = os.path.normpath(payload.get("cwd") or root)
     try:   # $TMPDIR is inside only when the run's environment put it there (not on WSL with a Windows-drive project)
@@ -562,16 +564,18 @@ def main(argv):
         if ctx.screen and HEADED.search(str(ti.get("content") or ti.get("new_string") or "")):
             say("BLOCK screen", MESSAGES["screen"], " - this file opens a browser window or takes a screenshot of the screen")
         say("ALLOW")
+    if mode == "run" and (not isinstance(ti.get("command"), str) or not ti["command"].strip()):
+        say("BLOCK run", "this command could not be checked (empty command)")
     cmd = str(ti.get("command") or "")
     if mode == "run":
         suite.note(root, ctx.session, cmd)
     try:
         scan(ctx, cmd)
-    except Exception:
+    except Exception as e:
         # an unreadable command (unbalanced quotes): the word git anywhere refuses it, as before
         if mode == "git" and re.search(r"(^|[^A-Za-z0-9_./@-])(git|gh)([^A-Za-z0-9_.-]|$)", cmd):
             say("BLOCK git", MESSAGES["git"])
-        say("ALLOW")
+        say("BLOCK run", f"this command could not be checked ({type(e).__name__}); write it so it parses, or run it in parts")
     if mode == "git":
         if ctx.wipe:
             say("BLOCK wipe", "BLOCKED by TechieFlow: this deletes the whole disk or the home folder. Never run it, in any mode.")

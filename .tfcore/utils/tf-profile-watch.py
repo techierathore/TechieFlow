@@ -16,7 +16,8 @@ user's data and says when the app under test wrote there anyway:
 (TF_PROFILE_ROOTS=<dir>:<dir> names other parents, for the self-tests.) Only entries whose name carries the app's name or
 its project's name are read, at most 20,000 files each. `check` writes what changed to tests/.artifacts/outside-writes.json;
 the closing check (tf-resources.sh stop-gate) lists each until a person has moved the profile inside the project and says
-so with `tf-resources.sh forget outside <folder>`. It never deletes anything. Prints no file content. Exit 0 always.
+so with `tf-resources.sh forget outside <folder>`. It never deletes anything; `tf-resources.sh cleanup` removes an
+unchanged private profile the boot created and handed to one process. Prints no file content.
 
 THE INSTALLED COPY (owner, 5 Dec 2026; project A TF-074). A test build keeps the app's own id, so on a Mac it shares the
 settings file and the cache of the copy the owner installed. When a copy with that id is installed (/Applications,
@@ -30,6 +31,9 @@ back is listed for the closing check, by name, never its value.
 """
 import datetime
 import glob
+import hashlib
+import stat
+import tempfile
 import json
 import os
 import plistlib
@@ -105,7 +109,7 @@ def scan(project):
             top, files = os.path.join(par, e), {}
             if os.path.isfile(top):
                 st = os.stat(top)
-                files[""] = [int(st.st_mtime), st.st_size]
+                files[""] = [st.st_mtime_ns, st.st_size, st.st_ino]
             for cur, dirs, fs in os.walk(top):
                 for f in fs:
                     if len(files) >= CAP:
@@ -114,7 +118,7 @@ def scan(project):
                         st = os.stat(os.path.join(cur, f))
                     except OSError:
                         continue
-                    files[os.path.relpath(os.path.join(cur, f), top)] = [int(st.st_mtime), st.st_size]
+                    files[os.path.relpath(os.path.join(cur, f), top)] = [st.st_mtime_ns, st.st_size, st.st_ino]
             tree[top] = files
     return tree
 
@@ -196,6 +200,8 @@ def write_settings(path, want, extra, copy):
 
 
 def keep_settings(tree):
+    if os.path.isfile(os.path.join(KEEP,"kept.json")):
+        raise ValueError("previous settings restoration unresolved")
     shutil.rmtree(KEEP, ignore_errors=True)
     kept = []
     for n, path in enumerate(settings_files(tree, installed_ids())):
@@ -213,17 +219,24 @@ def settings_back():
     """Each setting the run changed is written back as it was. Prints key names, never a value."""
     try:
         kept = json.load(open(os.path.join(KEEP, "kept.json")))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return 0
+    except (OSError, ValueError):
+        save(records() + [{"path": KEEP, "why": "settings backup unreadable"}])
+        return 1
     failed = []
     for k in kept:
         try:
             with open(k["copy"], "rb") as fh:
                 was = plistlib.load(fh)
         except Exception:
+            failed.append({"path": k["file"], "why": "settings backup unreadable"})
             continue
         now_ = read_settings(k["file"])
-        if now_ is None or now_ == was:
+        if now_ is None:
+            failed.append({"path": k["file"], "why": "cannot check restored settings"})
+            continue
+        if now_ == was:
             continue
         diff = sorted(x for x in set(was) | set(now_) if was.get(x, None) != now_.get(x, None) or (x in was) != (x in now_))
         try:
@@ -235,20 +248,20 @@ def settings_back():
         if not ok:
             failed.append({"path": k["file"], "files": len(diff), "found": now(),
                            "why": f"{len(diff)} setting(s) the run changed could not be put back ({', '.join(diff[:8])}); set them back by hand"})
-    shutil.rmtree(KEEP, ignore_errors=True)
     if failed:
-        try:
-            old = json.load(open(OUT))
-        except (OSError, ValueError):
-            old = []
-        json.dump(old + failed, open(OUT, "w"), indent=1)
+        save(records() + failed)
+        return 1
+    shutil.rmtree(KEEP, ignore_errors=True)
     return 0
 
 
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else ""
+    if cmd in ("create", "bind"):
+        return profile(cmd, argv[2:])
     if cmd == "snapshot":
         project = argv[2] if len(argv) > 2 else ""
+        records()  # refuse to start a second watch over unreadable evidence
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         tree = scan(project)
         json.dump({"made": now(), "project": project, "tree": tree}, open(STATE, "w"))
@@ -263,8 +276,13 @@ def main(argv):
         return 0
     try:
         before = json.load(open(STATE))
-    except (OSError, ValueError):
+        if not isinstance(before,dict) or not isinstance(before.get("tree"),dict):
+            raise ValueError()
+    except FileNotFoundError:
         return 0
+    except (OSError, ValueError):
+        save(records() + [{"path": STATE, "why": "cannot check: the watch could not be read"}])
+        return 1
     after, found, ids, left = scan(before.get("project") or ""), [], installed_ids(), 0
     for top, files in after.items():
         old = before["tree"].get(top)
@@ -273,22 +291,199 @@ def main(argv):
         changed = [f for f in changed if not theirs(top, f, ids)]
         if changed:
             found.append({"path": top, "files": len(changed), "new_folder": old is None, "found": now()})
+    kept = records()
+    seal(kept)
+    for f in found:
+        f["run"] = run()
+        if not any(w["path"] == f["path"] and w.get("created") and w.get("run") == run() for w in kept):
+            kept.append(f)
+    save(kept)
     os.remove(STATE)
     if left:
         print(f"KEPT {left} file(s) of the installed copy's settings file and cache changed and were left alone (a test build keeps the app's own id)")
     if not found:
         return 0
-    try:
-        kept = json.load(open(OUT))
-    except (OSError, ValueError):
-        kept = []
-    have = {k["path"] for k in kept}
-    json.dump(kept + [f for f in found if f["path"] not in have], open(OUT, "w"), indent=1)
     for f in found:
-        print(f"OUTSIDE the app under test wrote {f['files']} file(s) in {f['path']}" + (" (a folder it made)" if f["new_folder"] else "")
+        print(f"OUTSIDE the app under test wrote {f['files']} file(s) in {f['path']}" + (" (new path, creator unknown)" if f["new_folder"] else "")
               + " — its test profile's data belongs inside the project: start it with arguments that point there (Verify:Launch:Arguments)")
     return 0
 
 
+def run():
+    if os.getenv("TF_RUN_ID"):
+        return os.environ["TF_RUN_ID"]
+    try:
+        return json.load(open(".tfcore/.session/phase.json"))["started"]
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
+def records():
+    if os.path.islink(OUT):
+        raise ValueError("unreadable watch")
+    try:
+        items = json.load(open(OUT))
+    except FileNotFoundError:
+        return []
+    if not isinstance(items, list) or not all(isinstance(x, dict) and x.get("path") for x in items):
+        raise ValueError("unreadable watch")
+    return items
+
+
+def save(items):
+    with tempfile.NamedTemporaryFile(mode="w", dir=os.path.dirname(OUT), delete=False) as f:
+        json.dump(items, f, indent=1)
+    os.replace(f.name, OUT)
+
+
+def identity(s):
+    return [s.st_dev, s.st_ino, getattr(s, "st_birthtime", None)]
+
+
+def manifest(path):
+    result = {}
+    def visit(fd, prefix):
+        for name in os.listdir(fd):
+            key = prefix + name
+            s = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            if stat.S_ISLNK(s.st_mode):
+                raise ValueError("a link: left as it is")
+            if len(result) >= CAP or not (stat.S_ISDIR(s.st_mode) or stat.S_ISREG(s.st_mode)):
+                raise OSError()
+            child = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+            try:
+                if not os.path.samestat(s, os.fstat(child)):
+                    raise OSError()
+                if stat.S_ISDIR(s.st_mode):
+                    result[key] = [identity(s), "folder"]
+                    visit(child, key + "/")
+                else:
+                    if s.st_nlink != 1:
+                        raise ValueError("a link: left as it is")
+                    h = hashlib.sha256()
+                    for chunk in iter(lambda: os.read(child, 65536), b""):
+                        h.update(chunk)
+                    result[key] = [identity(s), "file", s.st_size, h.hexdigest(), s.st_ctime_ns]
+            finally:
+                os.close(child)
+    fd = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        visit(fd, "")
+        return identity(os.fstat(fd)), result
+    finally:
+        os.close(fd)
+
+
+def copies(exe):
+    lines = subprocess.check_output(["ps", "-axo", "pid=,command="], text=True).splitlines()
+    return [(int(pid), cmd) for pid, cmd in (line.split(None, 1) for line in lines if line.strip())
+            if cmd.startswith(exe + " ") or cmd == exe]
+
+
+def profile(cmd, args):
+    """Create only an explicitly named private folder. No inference from a new path."""
+    items = records()
+    if cmd == "create":
+        paths = []
+        for i, a in enumerate(args):
+            for flag in ("--profile", "--user-data-dir", "--profile-dir"):
+                if a == flag or a.startswith(flag + "="):
+                    paths.append(args[i+1] if a == flag else a.split("=", 1)[1])
+        if not paths:
+            return
+        rid = run()
+        if len(paths) != 1 or not rid or rid not in os.path.basename(paths[0]):
+            raise ValueError("name one unique profile including this run's id")
+        p = os.path.abspath(paths[0])
+        inside = os.path.commonpath([p, ROOT]) == ROOT
+        if os.path.realpath(p) != p or (not inside and os.path.dirname(p) not in parents()) or "Preferences" in p.split(os.sep):
+            raise ValueError("use a private profile inside the project")
+        if any(x["path"] == p for x in items):
+            raise ValueError("earlier profile record")
+        os.mkdir(p, 0o700)
+        if inside:
+            print("Unique profile inside the project:", p)
+            return
+        save(items + [dict(path=p, run=rid, created=identity(os.lstat(p)), new_folder=True, type="folder")])
+        print("Private outside profile:", p)
+    else:
+        pid, exe = args
+        for w in items:
+            if w.get("created") and w.get("run") == run() and not w.get("pid"):
+                seen = copies(exe)
+                w.update(pid=int(pid), exe=exe, exclusive=len(seen)==1 and seen[0][0]==int(pid)
+                         and re.search(r" --(?:profile|profile-dir|user-data-dir)(?:=| )"+re.escape(w["path"])+r"(?: |$)", seen[0][1]) is not None)
+        save(items)
+
+
+def seal(items):
+    for w in items:
+        if w.get("created") and w.get("run") == run() and "manifest" not in w:
+            try:
+                if not w.get("exclusive") or [p for p, _ in copies(w["exe"])] != [w["pid"]]:
+                    w["exclusive"] = False
+                    continue
+                w["checked"], w["manifest"] = manifest(w["path"])
+            except (OSError, ValueError, KeyError):
+                w["exclusive"] = False
+
+
+def review(w, remove):
+    p, rid = w["path"], w["run"]
+    if not (w.get("exclusive") is True and w.get("pid") and w.get("exe")):
+        return "ownership uncertain: another copy of the app ran during the run"
+    if (w.get("type") != "folder" or not rid or rid not in os.path.basename(p) or
+            os.path.dirname(p) not in parents() or os.path.realpath(p) != p or not w.get("new_folder")):
+        return "no record of this run making it"
+    if copies(w["exe"]):
+        return "ownership uncertain: app still running"
+    try:
+        folder, files = manifest(p)
+    except ValueError as e:
+        return str(e)
+    old = w["manifest"]
+    if folder != w["created"] or folder != w["checked"]:
+        return "replaced since the check"
+    if files.keys() - old.keys():
+        return "a file added since the check"
+    if any(k not in files or files[k][:2] != v[:2] for k,v in old.items()):
+        return "replaced since the check"
+    if files != old:
+        return "changed in place since the check"
+    if not remove:
+        return "confirmed leftover: explicit cleanup required"
+    # Delete just the checked entries, never recursively delete unexpected arrivals.
+    def empty(fd, prefix):
+        for name in os.listdir(fd):
+            key = prefix + name
+            s = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            if identity(s) != files[key][0]:
+                raise OSError()
+            if stat.S_ISDIR(s.st_mode):
+                child = os.open(name, os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                try:
+                    empty(child, key + "/")
+                finally:
+                    os.close(child)
+                os.rmdir(name, dir_fd=fd)
+            elif s.st_ctime_ns == files[key][-1]:
+                os.unlink(name, dir_fd=fd)
+            else:
+                raise OSError()
+    fd = os.open(p, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if identity(os.fstat(fd)) != folder:
+            raise OSError()
+        empty(fd, "")
+        if identity(os.lstat(p)) == folder:
+            os.rmdir(p)
+        else:
+            raise OSError()
+    finally:
+        os.close(fd)
+    return ""
+
+
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
+

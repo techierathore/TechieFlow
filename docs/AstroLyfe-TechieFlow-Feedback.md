@@ -10,9 +10,74 @@ Defects found in the **TechieFlow framework itself** (`.tfcore/`) while building
 
 ## Summary
 
-3 entries copied here (TF-063 and TF-064 are in AstroLyfe's own file, not answered yet): 0 open, 3 fixed upstream and not yet re-checked (TF-001, TF-062, and on 2026-11-21 TF-065, in `.tfcore/` from the update of the same day), 0 closed. 0 blocking.
+12 entries here: 2 open, 10 fixed upstream and not yet re-checked, 0 closed. 0 blocking.
 
 ## Entries
+
+### TF-098 — With no project named, the boot picks the API project with the owner's settings, not the test web host
+
+- **Blocks:** no — the test host was named by hand (`--project tests/AstroLyfe.TestHost/AstroLyfe.TestHost.csproj`).
+- **Status:** fixed upstream 2026-12-25 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** major (a verify that follows the steps as written would start a project that does not read the test settings)
+- **Repro:** on AstroLyfe, `bash .tfcore/utils/tf-verify-boot.sh start --head web --dry-run`.
+- **Expected:** the test web host under `tests/`, or a refusal that names the projects to choose from.
+- **Actual:** `PICK head=web project=src/AstroAPI/AstroAPI.csproj`. That project serves no screens and reads its connection from its own settings. It was not started in this run.
+- **Encountered in:** `*verify ui AstroLyfe --phase all`, 15 Dec 2026.
+- **Workaround:** always pass `--project`.
+- **Suggested fix:** look for web projects under `tests/` too, prefer one that serves screens, and let a project name its verify head in the test settings.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream 2026-12-25; not checked on your app. The dry run in `al_098` selected the web host under `tests/`, not the API project. Set `Verify:Head:Project` to name it explicitly. The earlier failure was recorded on a copy made partway through the work. No host start was proved. MISS-TechieFlow-20261225-06.
+
+### TF-096 — The verify record step says "the sign-in failed" when the sign-in did not fail
+
+- **Blocks:** no — only the message and the missing gate records; verdicts are written correctly.
+- **Status:** fixed upstream 2026-12-25 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** minor
+- **Repro:** `tf-verify-emit.sh AstroLyfe` after a run whose rows are NOT-MEASURED for a shared mockup finding (TF-095).
+- **Expected:** the message names the real cause.
+- **Actual:** "not measured, the sign-in failed: 4 row(s) get no gate record and no miss", while the screen, asset, mockup and browser checks all signed in.
+- **Workaround:** none needed.
+- **Suggested fix:** `tf-verify-emit.py` around line 128 should print each row's own cause.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream 2026-12-25; not checked on your app. `al_096` shows the count and reason for each group of unmeasured rows. The earlier failure (“the sign-in failed” for all rows) was recorded on a copy made partway through the work. MISS-TechieFlow-20261225-05.
+
+### TF-099 — Reading desk needs a chart choice after the menu click
+
+- **Blocks:** no — the app still opens the chart chooser as required. The browser test can choose a chart and click Read.
+- **Status:** fixed upstream 2026-12-25 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** major
+- **Repro:** run the Phase 4 screen and mockup checks for Reading desk with chart 4. See `tests/.artifacts/astra-15/p4/screens.log`.
+- **Expected:** follow Reading → Reading desk → Chart list → Read for the requested person, as required by P1-32 and BRD-116.
+- **Actual:** the menu check stops at `/Astrology/Charts` and reports that no click reaches `/Reading/4`. The generated list suggests Question history rather than Read.
+- **Encountered in:** `*fix-issues AstroLyfe --phase 3`, Phase 4 browser checks.
+- **Workaround:** test the two clicks in REQ-UI-065. Do not change which person's chart opens just to satisfy the first click.
+- **Seen again 2026-12-17:** this is the only complaint left for the screen: 223 controls found in light and dark, no mockup finding, every browser test passed. Visual was not graded by the script; the pictures were looked at by hand. Rows held by it: REQ-UI-065 to REQ-UI-069, REQ-UI-071, REQ-FN-041 to REQ-FN-046, REQ-UI-160, REQ-UI-161. The click path in the list (`nav`) is read by the native check only.
+- **Seen again 2026-12-23:** the same single complaint, on the verify of phase 4 (277 controls found, no mockup finding, every browser test of the screen passed). It also held REQ-UI-066, REQ-UI-067, REQ-UI-068, REQ-UI-069, REQ-FN-046, REQ-UI-071, REQ-UI-160, REQ-RAG-015 and REQ-RAG-018.
+- **Suggested fix:** let the route specify a chooser and a row action keyed by the route value. Follow that action before reporting an unreachable page.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream, corrected 2026-12-26; not checked on your app. Under `Verify:Screens:Choosers`, give the screen `{"from":"/Astrology/Charts","action":"Read"}`. Set `data-key` or `data-row-key` on each row or name its key column with `keyCell`. Name `key` for a route with multiple parameters. Only one matching row with one control qualifies. A link to the complete route also works. Ambiguous or conflicting keys stop the click. The exact landing address is still required. The first version could click a lone button on another person's row. `al_099` now uses `data-key` rather than `data-id`; `ch_26a` to `ch_26h` check clicks and addresses. The original failure was recorded on a copy made partway through the work. FR-101. MISS-TechieFlow-20261225-04.
+
+### TF-100 — The menu walk reports "does nothing" for the menu item that opens the page it starts on
+
+- **Blocks:** no — the same screens listed in another order pass.
+- **Status:** fixed upstream 2026-12-25 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** major
+- **Repro:** run `tf-verify-screens.sh` or `tf-mockup-parity.sh` with User profile (`/Profile`) as the first screen. User profile is reached only from the name menu.
+- **Expected:** an item whose page is the one already open is tried again from another page before it is reported.
+- **Actual:** the walk starts on the first listed screen. "User profile" clicked on `/Profile` changes nothing, so all four screens failed with "does nothing when clicked" and `/Profile` was called unreachable. A browser test clicked the item from Home and from Places as three test users, and it opened User profile each time.
+- **Encountered in:** `*triage-and-fix AstroLyfe`, verify of seven phase 1 rows.
+- **Workaround:** list another screen first. The same four screens then passed the screen check.
+- **Suggested fix:** start the walk on Home, or click a second time after a move to another page.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream 2026-12-25; not checked on your app. `al_100` shows that an item targeting the current page is retried from another page and counts when it lands. The earlier failure was recorded on a copy made partway through the work with this retry removed by hand. MISS-TechieFlow-20261225-03.
+
+### TF-AL-2026-12-22-a — tf-verify-screens.sh ends with a protocol error before it writes screens.json
+
+- **Status:** fixed upstream 2026-12-25 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Filed by:** the rashifal second run (Opus), 22 Dec 2026, 01:18.
+- **Blocks:** yes for the grade of REQ-RAG-020, REQ-FN-115, REQ-UI-177, REQ-UI-179 — the rows keep their status; the acceptance tests of the run passed (9 browser checks, 23 year unit tests).
+- **Severity:** major
+- **Repro:** `bash .tfcore/utils/tf-verify-screens.sh --list tests/.artifacts/verify/list.json --base http://localhost:9323 --route-value id=538` on the Mac, web test host booted by `tf-verify-boot.sh start --head web --port 9323`.
+- **Expected:** the screen pass writes `tests/.artifacts/verify/screens.json`.
+- **Actual:** `browserContext.close: Protocol error (Target.disposeBrowserContext): Failed to find context with id …` at `tf-verify-screens.mjs:603`; no screens.json, so `tf-verify-verdict.sh` grades every row NOT-DRIVEN.
+- **To judge:** the checker's (the close of a context that is already gone should not end the run).
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream 2026-12-25; not checked on your app. `al_122` proves `closeQuietly` reports an already closed page context and continues. It does not prove every close, the output file or the mockup check. The claim that this case failed on the original code is withdrawn: no such failure was recorded. MISS-TechieFlow-20261225-02.
 
 ### TF-065 — `tf-theme` grades a light-only app in dark mode once its UI library ships a `.dark` token block
 

@@ -1,23 +1,21 @@
-// tf-menus.mjs — open every menu, click every item, and say which screens a click reaches (Chatur TF-011).
-// Imported by tf-verify-screens.mjs and tf-mockup-parity.mjs.
+// tf-menus.mjs — open every menu, click every item, say which screens a click reaches (TF-011).
 //
-// A box marked data-tf-state="popup-open" is a menu drawn open; the nearest box around it with a data-testid
-// opens it. Each one the app draws is graded against the mockup: an item the app lacks; every item disabled
-// where the mockup draws one enabled; placeholder text ("Coming soon", "TODO", --placeholder-text) the mockup
-// does not draw; an enabled item that does nothing: no address, window, dialog, zoom, text, theme or own tick
-// (Chatur TF-049) changed. A choice already the state is clicked again after a sibling moved it, the theme is put
-// back (Sevak TF-006), a one-of choice is chosen back (Chatur TF-025), as is a submenu row the page showed (TF-026).
-// Not owed: a data-tf-sample, data-tf-state or mi-mockup-* item (project A TF-075), a menu in another state's box. Checked, not clicked: a pick-list, an item
-// that ends the session or the work (Exit, Sign out, Close …, Delete, --no-click). With no menu marked, the app's
-// [aria-haspopup] and [role=menubar] menus are graded; a popover is its aria-controls box. A submenu row is graded
-// by the submenu appearing, its rows clicked one level deep (TF-022). A trigger hidden at that width: "not
-// shown" (TF-053). A menu that opens nothing is tried once more on the screen reopened (TF-052). A shortcut
-// after a label, for either system, is not the label (TF-055). reachability() names screens no click reached.
+// A box marked data-tf-state="popup-open" is a menu drawn open, opened by the nearest box around it with a data-testid.
+// Each menu the app draws is graded against the mockup: an item it lacks; every item disabled where the mockup has one
+// enabled; placeholder text the mockup does not draw; an enabled item that changes nothing (address, window, dialog,
+// zoom, text, theme or its own tick). A choice already the state is retried after a sibling moved it, or from another
+// page when its own page is open. What a click changed is put back. Not owed: data-tf-sample,
+// data-tf-state and mi-mockup-* items, a menu in another state's box. Checked, not clicked: a pick-list, an item that
+// ends the session or the work (Exit, Sign out, Close …, Delete, --no-click). With no menu marked, [aria-haspopup] and
+// [role=menubar] menus are graded; a popover is its aria-controls box. Submenu rows are clicked one level deep; a
+// trigger hidden at a width is "not shown"; a menu that opens nothing is tried once more; a trailing shortcut is not
+// part of the label. reachability() names screens no click reached.
 
+import { boxBefore, boxAfter } from './tf-popup.mjs';
 export const PLACEHOLDERS = ['Nothing to do yet', 'Coming soon', 'Not built yet', 'Not implemented yet', 'TODO'];
 export const NO_CLICK = ['exit', 'quit', 'sign out', 'log out', 'logout', 'close', 'delete', 'remove', 'uninstall'];
 
-// "TODO" only in capitals, so a board's "To do" column is not one
+// "TODO" only in capitals: a board's "To do" is not one
 export const placeholderRe = (extra = []) => [...PLACEHOLDERS, ...extra].map((p) =>
   new RegExp(`(^|[^A-Za-z])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^A-Za-z])`, p === p.toUpperCase() ? '' : 'i'));
 
@@ -25,7 +23,7 @@ export const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+
 // a shortcut at the end: "Stop Ctrl+Shift+R" and "Stop ⇧⌘R" are both "Stop"
 const KEYS = /\s*(?:(?:ctrl|control|shift|alt|option|opt|cmd|command|meta|win|super)\s*\+\s*|[⌘⇧⌥⌃]\s*)+(?:f\d{1,2}|[a-z0-9]|enter|return|esc|escape|tab|space|del|delete|backspace|home|end|pgup|pgdn|up|down|left|right|[^\p{L}\p{N}\s])\s*$/iu;
 export const bare = (s) => String(s || '').replace(KEYS, '');
-// the same item: one label is the other plus at most two short words ("Run", not "Run queue…"); a count in brackets may differ
+// the same item: one label is the other plus at most two short words; a count in brackets may differ
 const sameLabel = (a, b) => {
   const [x, y] = [a, b].map((s) => norm(bare(s).replace(/\(\s*\d[\d,. ]*\)/g, ''))).sort((p, q) => p.length - q.length);
   if (x === y) return !!x;
@@ -71,7 +69,7 @@ const MENU_SEL = '[role="menu"], [role="listbox"], [role="menubar"] [data-state=
 const APP_ITEMS = ({ popupId, attr, controls }) => {
   const ITEM = '[role^="menuitem"], [role="option"], button, a[href]';
   const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
-  // the popup by its name; else the open menu (the walk closes every menu before it opens one)
+  // the popup by its name; else the open menu (the walk shuts every menu before opening one)
   let box = popupId ? document.querySelector(`[${attr}="${CSS.escape(popupId)}"]`) : null;
   // a popover an aria-haspopup trigger opens is the box its aria-controls names, not a menu
   if ((!box || !vis(box)) && controls) { const c = document.getElementById(controls); if (c && vis(c)) { box = c; c.setAttribute('data-tf-walk-popup', ''); } }
@@ -125,8 +123,7 @@ const APP_ITEMS = ({ popupId, attr, controls }) => {
   return { found_by: box.getAttribute(attr) === popupId ? 'testid' : 'role', text: text(box), items, choice };
 };
 
-// The submenu a row opened: the box its aria-controls names, else a menu shown now that is not the row's own
-// menu nor around it. Its rows are marked data-tf-walk-sub. null while it is not open.
+// The submenu a row opened (its aria-controls box, else a new menu); rows marked data-tf-walk-sub; null while shut.
 const SUB_ITEMS = ({ row, controls }) => {
   const ITEM = '[role^="menuitem"], [role="option"], button, a[href]';
   const MENUISH = '[role="menu"], [role="listbox"]';
@@ -150,8 +147,7 @@ const SUB_ITEMS = ({ row, controls }) => {
   return { expanded, items };
 };
 
-// What a click can change, menus left out: the address, the text a reader sees, open dialogs, the zoom,
-// the theme (light/dark classes and data-*theme attributes on <html> and <body>, and what they paint).
+// What a click can change, menus left out: address, text, dialogs, zoom, theme (classes, data-*theme, paint).
 const SIGNATURE = (menuSel) => {
   const inMenu = (n) => { const e = n.nodeType === 1 ? n : n.parentElement; return !!(e && e.closest(menuSel + ', [data-tf-walk-popup]')); };
   const parts = [];
@@ -195,7 +191,7 @@ const NEUTRAL = () => {
 };
 
 // -- the walk
-// o.back(): reopens the screen. o.pages(): every app tab or window open now. Returns { menus, findings, clicks }
+// o.back() reopens the screen; o.pages() lists the app's tabs and windows. Returns { menus, findings, clicks }
 export async function walkMenus(page, mockMenus, o = {}) {
   const attr = o.attr || 'data-testid';
   const settle = o.settle ?? 1200;
@@ -297,8 +293,10 @@ export async function walkMenus(page, mockMenus, o = {}) {
     }
     await page.keyboard.press('Escape').catch(() => {});
     await shut(m);
+    pressed = after;
     return effectOf(before, after);
   };
+  let pressed = null;
 
   let moved = '';   // the last click that changed the app's state, named when a later menu opens nothing
   for (const m of list) {
@@ -425,6 +423,7 @@ export async function walkMenus(page, mockMenus, o = {}) {
       const events = [];
       const onPage = () => events.push('window'); const onDl = () => events.push('download'); const onFc = () => events.push('file chooser'); const onDg = (d) => { events.push('dialog'); d.dismiss().catch(() => {}); };
       page.context().on('page', onPage); page.on('download', onDl); page.on('filechooser', onFc); page.on('dialog', onDg);
+      const box0 = await boxBefore(page.locator(`[data-tf-walk="${fresh.i}"]`).first());
       await page.locator(`[data-tf-walk="${fresh.i}"]`).first().click({ timeout: 3000 }).catch((e) => { c.error = e.message.split('\n')[0]; });
       let after = null, newPages = [];
       for (let t = 0; t < settle; t += 150) {
@@ -445,10 +444,11 @@ export async function walkMenus(page, mockMenus, o = {}) {
       if (!landed && after) landed = { url: after.url, ids: after.ids, window: false };
       c.landed = landed ? { url: landed.url, window: landed.window, ids: landed.ids } : null;
       c.ids_before = before ? before.ids : [];
-      c.effect = c.error ? 'could not be clicked' : newPages.length ? 'opened a window' : events.length ? events.join(', ') : effectOf(before, after);
+      const box1 = box0 && await boxAfter(page);
+      c.effect = c.error ? 'could not be clicked' : newPages.length ? 'opened a window' : events.length ? events.join(', ') : box1 && box1 !== box0 && effectOf(before, after) === 'nothing' ? 'changed its pop-up' : effectOf(before, after);
       if (/^changed the/.test(c.effect)) moved = `${name} › ${item.label}`;
       if (c.error) findings.push({ class: 'menu', popup: m.popup, detail: `"${name} › ${item.label}" could not be clicked (${c.error.slice(0, 80)})` });
-      // put back: a web tab closed (a desktop window is the owner's), a dialog shut, a toggle undone
+      // put back: a web tab closed (never a desktop window), a dialog shut, a toggle undone
       if (!o.keepWindows) for (const np of newPages) await np.close().catch(() => {});
       await page.keyboard.press('Escape').catch(() => {});   // a dialog the item opened
       await shut(m);
@@ -463,7 +463,6 @@ export async function walkMenus(page, mockMenus, o = {}) {
       const now = await page.evaluate(SIGNATURE, MENU_SEL).catch(() => null);
       if (o.back && (!now || !before || now.url !== before.url || now.dialogs > before.dialogs)) await o.back();
     }
-    // a choice already the state shows nothing: a sibling that moved the theme or page is clicked first
     const donor = mine.find((x) => !x.item.checkbox && /^changed the (theme|page)$/.test(x.c.effect || ''));
     for (const { c, item } of mine) {
       if (c.effect !== 'nothing') continue;
@@ -472,6 +471,10 @@ export async function walkMenus(page, mockMenus, o = {}) {
       if (donor && donor.item.label !== item.label && !/^menu did not reopen/.test(await press(m, donor.item.label))) {
         const second = await press(m, item.label);
         if (second !== 'nothing' && !/^menu did not reopen|^unknown/.test(second)) { c.effect = `${second} (once "${donor.item.label}" had moved the state)`; continue; }
+      }
+      if (o.elsewhere && await o.elsewhere().catch(() => false)) {   // AstroLyfe TF-100: its page was open
+        const third = await press(m, item.label), at = pressed; if (o.back) await o.back();
+        if (third !== 'nothing' && !/^menu did not reopen|^unknown/.test(third)) { c.effect = `${third} (from another page)`; if (at) c.landed = { url: at.url, ids: at.ids, window: false }; continue; }
       }
       findings.push({ class: 'menu', popup: m.popup, detail: `"${name} › ${item.label}" does nothing when clicked` });
     }
@@ -510,9 +513,9 @@ export async function placeholdersOnPage(page, mockText = '', extra = []) {
 }
 
 // -- the way into each screen
-// A screen has a way in when a mockup menu item links its mockup; reached when such a click landed on its
-// route or showed half its anchors anew. One whose every way in was left unclicked is not judged. A route
-// with a value (/x/{id}) is reached at /x too, unless /x is another listed screen (project A TF-075).
+// A screen has a way in when a mockup menu item links its mockup; reached when that click landed on its route or
+// showed half its anchors anew; never judged when no way in was clicked. /x/{id} is reached at /x too, unless /x is
+// another listed screen (project A TF-075).
 export function reachability(screens, clicks) {
   const base = (p) => String(p || '').split(/[?#]/)[0].split('/').pop();
   const routeRe = (r) => new RegExp('^' + String(r || '').split('?')[0].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{[^}]*\}/g, '[^/]+').replace(/\/$/, '') + '/?$', 'i');

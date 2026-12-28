@@ -8,11 +8,24 @@
 
 ## Summary
 
-16 entries here (TF-017 to TF-020 are in TrStudio's own file, answered below): 0 open, 12 fixed upstream or answered and not yet re-checked here (TF-001 to TF-007; TF-012 on 2026-11-29; TF-015 and TF-016 on 2026-12-05; TF-013 and TF-014 on 2026-11-30 and 2026-12-01, which reach this project's `.tfcore/` at the next framework update and need the launch settings written here), 4 closed (TF-008 to TF-010 re-checked on 20 Nov 2026, TF-011 on 22 Nov 2026).
+20 entries here: 3 open, 13 fixed upstream and not yet re-checked, 4 closed. TF-017 to TF-020 are in TrStudio's own file and answered below.
 
 Nothing is blocked by the framework. On 16 Nov 2026 the Mac app was driven with the fixed checker: the four signed-out screens and the seven admin screens were reached by its own clicks at 1280 and 390. Two steps are TrStudio's: the `span` around `sign-in` (TF-002), and test users whose role gives them the creator surface (TF-006). TF-015 (30 Nov 2026): a stale shared compiler server fails every Razor file and `tf-build.sh` calls the errors real. TF-016 (30 Nov 2026): the guard refuses the copy of the built Mac app to /Applications. Since 30 Nov the guards stop this project's checks until its test settings and guide change: the list is in the reply of 2026-12-01.
 
 ## Entries
+
+### TF-026 — The Mac typing helper types a long text twice into a web-view box
+
+- **Status:** fixed upstream 2026-12-25 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** minor
+- **Blocks:** no — this project's click driver types once and then waits, or pastes
+- **Repro:** in the Mac app, call `type` of `.tfcore/utils/tf-appium.mjs` with about 170 letters on a multi-line box drawn in the web view
+- **Expected:** the text stands in the box once
+- **Actual:** the helper reads the box at once after the keys, finds it shorter than the text, calls `clear`, which did not empty this box, and types everything again: the box held the text once and then most of it a second time. Typed in one pass with up to 8 seconds to settle, the same length was right three times out of three
+- **Encountered in:** `*triage-and-fix` of 23 Dec 2026, Video Studio's Prompt box
+- **Workaround:** `tests/verify/mac-rented-card.mjs` sends the keys once and reads the box for up to 8 seconds, or pastes
+- **Suggested fix:** wait for the value to settle before judging it, and after `clear` check that the box is empty (select all and delete when it is not) before typing again
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream, corrected 2026-12-26; not checked on your app. Ordinary text must read back exactly. An unreadable box or different text of the same length fails. A retry requires a confirmed empty box. Sign-in checks the user name. A masked password is typed once and not read for proof. `ts_026` and `ty_26a` to `ty_26h` use stand-ins. The original helper treated failed reads as success and could type twice. No original failure was recorded for `ts_026`. The real prompt in REQ-FN-171 is still pending. MISS-TechieFlow-20261225-14.
 
 ### TF-001 — The Mac boot script misses the Automation Mode password check and names the wrong fix
 

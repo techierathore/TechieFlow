@@ -8,11 +8,36 @@
 
 ## Summary
 
-47 entries: 0 blocking now, 0 open, 17 fixed upstream and not yet re-checked (TF-046 and TF-061 on 2026-11-28, in this project's `.tfcore/` from the framework update of 2026-11-29), 30 closed (as `tf-feedback.sh` counts them).
+49 entries: 0 blocking now, 0 open, 19 fixed upstream and not yet re-checked, 30 closed.
 
 Nothing is blocked. TF-040 to TF-044 were re-checked on the Sevak app from a separate copy on 16 to 17 Nov and closed. Entries are sorted by severity; TF-020 is merged into TF-024 (the same expected and actual) and sits under it.
 
 ## Entries
+
+### TF-065 — The database check asks for a setting to move, and a run may add the new key but not clear the old one (minor, found 2026-12-15 in Sevak build-phase)
+
+- **Status:** fixed upstream 2026-12-25 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Blocks:** no — the four rows were checked in the running Mac app on a throw-away SQLite folder; only the formal verify waits for the owner.
+- **Severity:** minor
+- **Repro:** keep the test server's connection under the project's own key. `tf-db-reach.py` check 3 fails on that key and passes on `Verify:Db:Server`. `set-local Verify:Db:Server "{{TestPostgres:AdminConnectionString}}"` through `tf-secret.sh` runs; `set-local TestPostgres:AdminConnectionString ""` is then refused as the owner's setting.
+- **Expected:** one rule for both halves: the run may do the whole move, or the first command is refused too and check 3 prints the line for the owner to type.
+- **Actual:** the value is under both keys, and check 3 goes on failing until the owner empties the old one.
+- **Encountered in:** Sevak `*build-phase --phase 4`, 15 Dec 2026.
+- **Workaround:** the owner types the one line named in the project status.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream, corrected 2026-12-26; not checked on your app. The guard refuses writing `Verify:Db:Server`, `move`, and values containing `password=` or `pwd=` in a connection string, credentials in an address or `{{…}}` under any key. Other secret forms are not covered. A broken, missing or unclear check now refuses the command. Your report says the new key could be set but the old one could not be cleared. The owner command `! python3 .tfcore/utils/tf-testsettings.py move TestPostgres:AdminConnectionString Verify:Db:Server` sets the new key and an empty override for the old one in `testsettings.Local.json`. A value in the shared file remains there and must be removed separately. The first fix had an invalid pattern; `sv_065` tested the key before that pattern. Its old failure used a guard with the new checks removed by hand. `guard_26a` to `guard_26k` now test the hook and patterns. MISS-TechieFlow-20261225-09.
+
+### TF-064 — The settings view `tf-testsettings.py show` prints `Verify:Db:Server` with its password (major, found 2026-12-15 in Sevak build-phase)
+
+- **Status:** fixed upstream 2026-12-25 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Blocks:** no — the run went on and did not use `show` again; the owner is asked to change the test server's password.
+- **Severity:** major
+- **Repro:** with a connection string in `Verify:Db:Server` (the key `tf-db-reach.py` asks for), run `python3 .tfcore/utils/tf-testsettings.py show`.
+- **Expected:** the value is masked as `***`, as `TestPostgres:AdminConnectionString` is. The run guard's own message names `show` as the safe view ("values masked").
+- **Actual:** the whole connection string is printed, password included. `_mask` looks only at the key's name for pass, pwd, secret, token, key, conn or credential; `Server` matches none of them, and the value is never looked at.
+- **Suggested fix:** also mask any value that holds `password=` or `pwd=`, or an address with a user and password in it, whatever its key is called.
+- **Encountered in:** Sevak `*build-phase --phase 4`, 15 Dec 2026, while the test server's setting was moved to the framework's key.
+- **Workaround:** do not run `show` while `Verify:Db:Server` is set.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream 2026-12-25; not checked on your app. `sv_064` shows that `tf-testsettings.py show` masks `Password=` and `Pwd=` in connection strings and `user:password@` in addresses, including lists. The earlier failure was recorded on a copy made partway through the work. MISS-TechieFlow-20261225-08.
 
 ### TF-001 — Raising a project's size overwrites AGENTS.md and CLAUDE.md with blank templates
 

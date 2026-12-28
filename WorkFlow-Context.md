@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-12-14, Mac mini. Approved: 505 passed, zero skips. Unchecked Mac phases now stop the release checker. |
+| Last updated | 2026-12-26, Mac mini. 77/77 new cases passed; wider checks failed. Claude reviews next. No release clearance. |
 | Branch | Work since Session 3 is on `dev`. The owner commits. |
 
 ---
@@ -26,7 +26,7 @@ Alongside the work the framework measures the work: five append-only streams und
 |---|---|
 | `docs/TechieFlow-How-It-Works.md` | What every command does, what surrounds it, what it costs, where the design falls short. |
 | `docs/TechieFlow-Document-Schemas.md` | The required shape, size and row rules of every document the framework produces. |
-| `docs/TechieFlow-Requirements.md` | The framework's own checklist: 99 lines, each with a way to check it, 65 of them proved by a script. Agent document. |
+| `docs/TechieFlow-Requirements.md` | 107 requirements, 75 graded (58 passed, 17 failed). FR-102–106 reserved. |
 | `docs/TechieFlow-Telemetry-Explained.md` | The five report numbers, with real figures and the sentence to say about each. |
 | `docs/TechieFlow-Reset-Plan-2026-09-04.md` | The seven sessions that shrank the framework, one Done line each. |
 | `README.md` | How a person installs it and drives it. |
@@ -121,7 +121,7 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | Unproved on hardware: window restore, NAT fallback, launch guards. | Maintainer |
 | Chatur and TrStudio: change tests before verifying (1 Dec replies). | Projects |
 | TfLens must read misses before quoting figures. | TfLens |
-| **v1.3.3 is the last tag; the owner names the next** (never in a file). Six idle apps updated on the mini; AstroLyfe pending until idle. | Owner (tag, deploy) |
+| Published tag unresolved; comparison and release checks pending. | Owner |
 | `tf-test-guard.sh` misses Windows dotnet rungs. | Maintainer |
 | Linux CI skips browser cases. | Owner decision |
 | `tests/requirements` grades single-case FRs by the whole suite. | Maintainer |
@@ -137,22 +137,27 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | TrStudio Mac phase 1 CLEAN with notice (14 Dec). Phases 2–4, tests, Sevak and AstroLyfe unproved. | Maintainer |
 | Inherited `TF_PROJECT_DIR` can misdirect regression records and login (14 Dec changelog). | Maintainer |
 | Chatur `--affected` (four phases, both heads): 3h49 exceeds 3h. | Maintainer |
-| Use local Mac Terminal. Remote signing fails: closed keychain reported as “no rung could build on macos”. | Maintainer |
+| Use local Mac Terminal: remote signing fails (closed keychain). | Maintainer |
 | **12 Dec late run**: closing run record and status gate outstanding. | Maintainer |
 | `--words` advisory until 90% of differences prove real. | Owner decision |
 | Mockups without `data-testid` are ungradeable. | Projects |
 | Scripts require .NET and Playwright; otherwise documents and telemetry only (MISS-TechieFlow-20260912-06). | Owner decision |
 | Two owner HTML documents show the old layout. | Owner action |
+| Pending, not release proof: `bash scripts/tf-real-app-check.sh AstroLyfe --phase 4 --rows REQ-FN-116 REQ-FN-121 REQ-RAG-022 REQ-UI-177` | Maintainer |
+| `bash scripts/tf-real-app-check.sh Chatur --phase 3 --rows REQ-UI-079` | Pending |
+| `bash scripts/tf-real-app-check.sh TrStudio --phase 6 --head mac --rows REQ-FN-171` | Pending |
+| TrBlazeUI TF-011/012, TechieRag TF-015/016 open. Older cases ch_016b, ch_031a, res_30h conflict with repairs. See `tests/.artifacts/maintain/dec26-repairs-after-review/proof.md`. | Claude review |
+| README and How-It-Works do not name `*maintain-framework`; next job, through it. Real-app set tool reads `tf-maintain.py` as every phase. | Maintainer |
 
 
 ---
 
 ## 7. Maintenance contract
 
-When you change the framework, change all of these together.
+`*maintain-framework {kind} {change}` (`tf-maintain.py`):
 
-1. **Mirror parity.** Any edit to `.tfcore/agents/` or `.tfcore/tasks/` is copied byte-for-byte to `.claude/commands/TechieFlow/`. Prove it with `bash tests/mirror/run.sh`. Never create `.opencode/command/TechieFlow/`.
-2. **A new task needs four wirings**: the file under `.tfcore/tasks/`, the mirror, the command registered on its owning persona (mirrored too), and an entry in `opencode.jsonc`.
+1. Mirror agents/tasks byte-for-byte under `.claude/commands/TechieFlow/`; `bash tests/mirror/run.sh`. No OpenCode mirror.
+2. Wire new tasks into both task trees, both personas and `opencode.jsonc`.
 2b. **Anything that changes what a project receives goes into both delivery routes**: the shell scripts and `scripts/install.mjs`. A hook registration, a new folder under `.tfcore/`, a change to how an existing project is refreshed. `npm run test:install` compares the two routes, before a release, on a normal filesystem (a Windows mount yields one false difference).
 3. **A new rule is a script or a hook, not a paragraph.** A rule ignored twice never gets a third paragraph. Task files hold steps only; explanation and history belong in the documents of §1 and in the changelog.
 4. **Prove every script by running it.** A script not run on a real project is not done. Both harnesses. After each fix, run `tests/regression/run.sh` once in the machine's own time zone, again with `TZ=UTC` only when a script listed at its top changed; and on every fix `bash tests/portability/run.sh` and `npm run test:install` (owner, 2026-11-11). New cases go in `tests/faults/run.sh`: `tests/mirror/size-check.py` caps script and test sizes, and the regression file is over its cap.

@@ -208,9 +208,12 @@ def main(argv):
                 elif db.lower() in proj.kept:
                     named[-1] += " (kept by the owner)"
                 elif not db.lower().startswith(proj.prefix.lower()):
+                    move = (f"; when it is the test server's connection, the owner moves it, once (a run may do neither half): "
+                            f"! python3 .tfcore/utils/tf-testsettings.py move {key} Verify:Db:Server"
+                            if C.conn_database(node) is not None and db.lower() == (server_db or db).lower() else "")   # Sevak TF-065
                     h3.append(f"{key} = {db} is a fixed database, not one built from the test prefix {proj.prefix}: "
                               f"let each run make its own (bash .tfcore/utils/tf-resources.sh new-db), or, when the owner "
-                              f"chose to keep it, list it in Verify:Db:KeptTestDatabases")
+                              f"chose to keep it, list it in Verify:Db:KeptTestDatabases{move}")
     walk(proj.settings, [])
     srv = (f"{proj.server_key} set, names {server_db or '(none)'}" if proj.server else
            "the test server (Verify:Db:Server) is not set")

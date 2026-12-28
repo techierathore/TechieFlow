@@ -158,7 +158,12 @@ def win_to_posix(p):
 
 def _secret_key(key):
     last = re.split(r"[:.]", key)[-1]
-    return bool(re.search(r"(?i)pass|secret|token|key|conn|credential", last))
+    # Verify:Db:Server holds the test server's connection, a secret (Sevak TF-065)
+    return bool(re.search(r"(?i)pass|secret|token|key|conn|credential", last) or re.fullmatch(r"(?i)verify[:.]db[:.]server", key))
+
+
+def _secret_value(v):   # a value that is or names a secret, whatever its key (Sevak TF-064, TF-065)
+    return bool(re.search(r"(?i)\{\{[^}]+\}\}|(^|[;\s])(password|pwd)\s*=|://[^/\s:@]+:[^/\s@]+@", v or ""))
 
 
 SEARCHES = {"grep", "egrep", "fgrep", "rg", "ag", "ack", "ggrep", "zgrep"}
@@ -212,7 +217,11 @@ def check(ctx, head, args, words, cwd, raw_head):
                 break
     if h.startswith("python") and args and os.path.basename(args[0]) == "tf-testsettings.py" or h == "tf-testsettings.py":
         rest = args[1:] if h.startswith("python") else args
-        if rest[:1] == ["pairs"] or (rest[:1] in (["get"], ["set-local"]) and len(rest) > 1 and _secret_key(rest[1])):
+        if rest[:1] == ["move"] and len(rest) > 2:   # Sevak TF-065: both halves of a move are the owner's, or neither
+            f["secret"].append(f"moving a test setting is the owner's: say in the closing message that the owner types, once: "
+                               f"! python3 .tfcore/utils/tf-testsettings.py move {rest[1]} {rest[2]}")
+        elif rest[:1] == ["pairs"] or (rest[:1] in (["get"], ["set-local"]) and len(rest) > 1 and _secret_key(rest[1])) \
+                or (rest[:1] == ["set-local"] and len(rest) > 2 and _secret_value(rest[2])):
             f["secret"].append(
                 f"setting {rest[1]} is the owner's, even a fake-mode value (a run cannot tell it from a real one): say "
                 f"in the closing message that the owner types, once: ! python3 .tfcore/utils/tf-testsettings.py set-local "

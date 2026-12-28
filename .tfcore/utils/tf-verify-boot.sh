@@ -8,7 +8,7 @@
 #                                              [--published <exe|.app|folder>] [--args "…"]   (tf-boot-launch.sh)
 #   bash .tfcore/utils/tf-verify-boot.sh adopt --port N [--pid P] | --cdp <DevTools url>   (a head started by hand)
 # Settings: tests/verify/testsettings.json laid under the git-ignored testsettings.Local.json, read by
-# tf-testsettings.py (Sevak TF-015; no environment variable is a setting):
+# tf-testsettings.py (TF-015; no environment variable is a setting):
 #   Verify:Runner wsl|windows    on WSL, the side a web head runs on (default: WSL for a web project
 #                                with no MAUI target of its own, then Windows bound to 0.0.0.0)
 #   Verify:BootWaitSeconds N     how long a web copy has to answer (120)
@@ -16,50 +16,35 @@
 #   Verify:AppEnv {"NAME": "v"}  handed to the app as --env NAME=v (an --env on the command line wins)
 #   Verify:OpenScreen file       a desktop head's request file (Verify:OpenScreenFile, testsettings.Local.json)
 #   Verify:Published <path>      a published build to start instead of building (--published wins)
+#   Verify:Head:Project <csproj> the web head when --project is not given (TF-098)
 #   Verify:Launch:Arguments "…"  with every launch (--args wins); Verify:Launch:NeedsArguments true: never
-#                                started without them, a running copy is attached to (AstroLyfe TF-067, TrStudio TF-013)
+#                                started without them, a running copy is attached to (TF-067, TF-013)
 # TF_BOOT_RUNNER, TF_BOOT_WAIT and TF_WIN_APPDATA still work for one release, with a warning naming the key.
 #   bash .tfcore/utils/tf-verify-boot.sh stop [--port N]
 #   bash .tfcore/utils/tf-verify-boot.sh status [--port N]
 #   bash .tfcore/utils/tf-verify-boot.sh heads [--port N]     (the Windows heads still running, by port; N is left out)
 #
 # Heads:
-#   web      a project on Microsoft.NET.Sdk.Web: published by `tf-build.sh publish` (its rungs, one
-#            build at a time) into tests/.artifacts/verify/run-<port>/, and that copy is run on the
-#            side that built it, reading its settings from the project folder as `dotnet run` does.
-#            Builders side by side never serve each other's half-written build (TF-043). Prints BOOTED mode=base url=….
-#   windows  a MAUI Blazor Hybrid head (UseMaui + a net*-windows target + a BlazorWebView; a plain MAUI
-#            app is refused at once, NONE kind=no-webview, TechieRag TF-006): started Windows-side with
-#            WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222, the DevTools port
-#            relayed to every interface by tf-cdp-relay.ps1, and reached from WSL over CDP. Prints
-#            BOOTED mode=cdp url=http://<host>:9223. Proven on MyDiary, 2026-09-06.
-#   static   a folder of HTML served by python3 (the framework self-test, a mockup set).
-#   maccatalyst  a MAUI project with a net*-maccatalyst target, on a Mac only: built by tf-build.sh,
-#            its .app started here, and reached over Appium's mac2 driver at the address in
-#            core-config.yaml runtimeVerification.appium.maccatalyst.url (default
-#            http://localhost:4723; a local Appium that is down is started and later stopped).
-#            Prints BOOTED mode=appium url=<appium> bundle=<id>. An SDK that names an older Xcode
-#            is built again with -p:ValidateXcodeVersion=false. A web view head: the state says webview.
-#            BOOTED only once a mac2 session has opened and the app shows a window of its own, not a
-#            system dialog; that window is saved as boot-<port>-window.png (Lekhak TF-026). Before the
-#            build it checks the two things a fresh macOS 27 / Xcode 27 machine lacks, and names the fix:
-#            Automation Mode allowed without a password, and a mac2 driver new enough for this Xcode.
-#            `stop` quits as Cmd-Q does, kills only after 15 s. One run at a time (tf-appium-lock.sh), time limits (tf-limit.sh).
-#   android, ios: no driver ships in this framework version. NONE with that reason; their rows
-#            are recorded as not verified, never as static-only passes.
-# Without --head: web, else (on a Mac) maccatalyst, else windows, by the projects found, else NONE.
+#   web      isolated publish per port (TF-043), BOOTED mode=base
+#   windows  a MAUI Blazor Hybrid head (a plain MAUI app: NONE kind=no-webview, TF-006), started Windows-side
+#            with WebView2's DevTools port relayed by tf-cdp-relay.ps1 and reached over CDP. BOOTED mode=cdp url=….
+#   static   a folder of HTML served by python3.
+#   maccatalyst  Mac only: Appium mac2, BOOTED after the app window appears.
+#            `stop` quits as Cmd-Q does, kills after 15 s. One run at a time (tf-appium-lock.sh), time limits (tf-limit.sh).
+#   android, ios: no driver ships; NONE, their rows not verified, never static-only passes.
+# Without --head: web, else (on a Mac) maccatalyst, else windows, by the projects found, else NONE; a verify list
+# naming no screen boots nothing: NONE kind=no-screens (TechieRag TF-011).
 # --project names the project when there are several.
-# The state goes to tests/.artifacts/verify/boot-<port>.json and the app log to app-<port>.log, one pair
-# per app, so builders booting side by side never empty or stop each other's (TF-034); boot.json is a
-# copy of the latest start's, which the verdict reads. `stop --port N` stops that app only; a bare
-# `stop` stops the one boot.json names, and refuses while two or more run. It kills only what `start` started.
-# Every build is under tests/.artifacts/build, never bin/ and obj/ (AstroLyfe TF-067).
+# State: tests/.artifacts/verify/boot-<port>.json and app-<port>.log, one pair per app (TF-034); boot.json copies the
+# latest start's. `stop --port N` stops that app; a bare `stop` the one boot.json names (refused while two run);
+# it kills only what `start` started.
+# Every build is under tests/.artifacts/build, never bin/ and obj/ (TF-067).
 # Exit 0 booted / stopped · 2 NONE (reason printed; kind=build-error, host, no-driver or launch-args) · 3 usage.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/tf-portable.sh"   # bash-4 and GNU-only spellings go through the shim (stock Mac)
 source "$HERE/tf-boot-launch.sh"   # published builds, launch arguments, attaching, adopt
-# an app booted for a verify runs `git` under the guard: it never writes to the project's repository (Chatur TF-037)
+# an app booted for a verify runs `git` under the guard: it never writes to the project's repository (TF-037)
 [[ "${1:-}" == start ]] && { source "$HERE/tf-test-guard.sh"; tf_test_guard "$PWD"; }
 source "$HERE/tf-appium-lock.sh"   # one run at a time on the Mac screen, waited for outside the time limit (12 Dec 2026)
 [[ "${1:-}" == start && " $* " == *" --head maccatalyst "* ]] && tf_appium_turn $$
@@ -300,7 +285,7 @@ PY
     exit 0 ;;
   adopt) boot_adopt "$@" ;;   # a head started by hand (tf-boot-launch.sh)
   start) ;;
-  *) sed -n '2,61p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 3 ;;
+  *) sed -n '2,50p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 3 ;;
 esac
 
 HEAD=""; PROJECT=""; PORT=""; CONFIG=""; STATIC=""; PROBE="/"; DRYRUN=0; ENVNAME=""; APPENV=(); PUBLISHED=""; LARGS_CLI=""
@@ -360,6 +345,9 @@ if [[ "$HEAD" == "static" ]]; then
   echo "NONE head=static reason=http.server did not answer on $PORT (log $LOG)"; exit 2
 fi
 
+if [[ -z "$HEAD$PROJECT" && -f "$DIR/list.json" ]] && python3 -c 'import json,sys; sys.exit(bool(json.load(open(sys.argv[1])).get("screens")))' "$DIR/list.json" 2>/dev/null; then
+  write_state none none "" "" "" "" "the verify list names no screen to drive" no-screens "$PLATFORM"
+  echo "NONE kind=no-screens reason=the verify list names no screen to drive: nothing built; its rows are graded by their tests"; exit 2; fi
 # ---- pick the project and the head ------------------------------------------------------
 tf_read_lines ALL < <(find_projects)
 WEB=(); WIN=(); MAC=()
@@ -370,11 +358,7 @@ for p in ${ALL[@]+"${ALL[@]}"}; do
 done
 # a Mac Catalyst head is picked unasked only on a Mac, the one host that runs it
 [[ "$PLATFORM" == "macos" ]] || MAC=()
-# Several web projects: the one that serves screens, not the first in sorted order, which can be an
-# API with no screens. A project
-# serves screens when its own folder holds .razor or .cshtml pages, or it references a project
-# built with the Razor SDK. One such project is taken and said so; several, or none, stop with the
-# candidates named, because a guess between them grades the wrong app.
+# A web project serves screens when its folder holds .razor/.cshtml pages or it references a Razor SDK project.
 serves_screens() { # csproj -> 0 when it draws pages
   local d; d="$(dirname "$1")"
   find "$d" -maxdepth 3 \( -name '*.razor' -o -name '*.cshtml' \) -not -path '*/bin/*' -not -path '*/obj/*' -print -quit 2>/dev/null | grep -q . && return 0
@@ -385,17 +369,18 @@ serves_screens() { # csproj -> 0 when it draws pages
   done < <(grep -oE '<ProjectReference[^>]*Include="[^"]+"' "$1" 2>/dev/null | sed -E 's/.*Include="([^"]+)".*/\1/')
   return 1
 }
-pick_web() { # sets PROJECT from WEB, or prints NONE and exits
-  if [[ ${#WEB[@]} -le 1 ]]; then PROJECT="${WEB[0]:-}"; return; fi
-  local ui=()
-  for p in "${WEB[@]}"; do serves_screens "$p" && ui+=("$p"); done
-  if [[ ${#ui[@]} -eq 1 ]]; then
-    PROJECT="${ui[0]}"
-    echo "tf-verify-boot: ${#WEB[@]} web projects; $PROJECT serves screens (.razor/.cshtml pages or a Razor SDK reference), the other(s) do not — booting it; --project names another"
-  else
-    write_state web none "" "" "" "" "${#WEB[@]} web projects and no single one serving screens" host "$PLATFORM"
-    echo "NONE head=web reason=${#WEB[@]} web projects (${WEB[*]}) and ${#ui[@]} of them serve screens${ui[*]:+ (${ui[*]})}; name one with --project"; exit 2
-  fi
+find_hosts() { # web hosts under tests/ that draw pages (TF-098)
+  local p; while read -r p; do is_web "$p" && ! grep -q 'Microsoft.NET.Test.Sdk' "$p" && serves_screens "$p" && echo "$p"
+  done < <(find tests -maxdepth 3 -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' 2>/dev/null | sort); }
+pick_web() { # Verify:Head:Project, else the one test host, else the one web project drawing screens
+  local ui=() hosts=() p; PROJECT="$(tfset Verify:Head:Project)"; [[ -n "$PROJECT" ]] && return
+  tf_read_lines hosts < <(find_hosts)
+  if [[ ${#hosts[@]} -eq 1 ]]; then PROJECT="${hosts[0]}"; echo "tf-verify-boot: booting the test web host $PROJECT (Verify:Head:Project names another)"; return; fi
+  [[ ${#WEB[@]} -le 1 && ${#hosts[@]} -eq 0 ]] && { PROJECT="${WEB[0]:-}"; return; }
+  for p in ${WEB[@]+"${WEB[@]}"} ${hosts[@]+"${hosts[@]}"}; do serves_screens "$p" && ui+=("$p"); done
+  if [[ ${#ui[@]} -eq 1 ]]; then PROJECT="${ui[0]}"; echo "tf-verify-boot: booting $PROJECT, the one web project serving screens"
+  else local n=$(( ${#WEB[@]} + ${#hosts[@]} )); write_state web none "" "" "" "" "$n web projects and no single one serving screens" host "$PLATFORM"
+    echo "NONE head=web reason=$n web projects ($(echo ${WEB[@]+"${WEB[@]}"} ${hosts[@]+"${hosts[@]}"})) and ${#ui[@]} of them serve screens$([[ ${#ui[@]} -gt 0 ]] && printf ' (%s)' "${ui[*]}"); name one with --project or Verify:Head:Project"; exit 2; fi
 }
 if [[ -n "$PROJECT" ]]; then
   [[ -f "$PROJECT" ]] || { echo "NONE reason=--project $PROJECT does not exist"; exit 3; }
@@ -418,7 +403,7 @@ if [[ "$HEAD" == windows && -n "$PROJECT" ]] && ! is_hybrid "$PROJECT"; then
 fi
 if [[ $DRYRUN -eq 1 ]]; then echo "PICK head=${HEAD:-none} project=${PROJECT:-none}"; exit 0; fi
 # the app.s data places before a desktop head starts; `stop` says what the app wrote there (owner 30 Nov, rule c)
-case "$HEAD" in windows|maccatalyst) python3 "$HERE/tf-profile-watch.py" snapshot "${PROJECT:-}" >/dev/null 2>&1 ;; esac
+case "$HEAD" in windows|maccatalyst) python3 "$HERE/tf-profile-watch.py" snapshot "${PROJECT:-}" >/dev/null || exit 2 ;; esac
 case "$HEAD" in
   android|ios)
     write_state "$HEAD" none "" "" "" "${PROJECT:-}" "no driver for the $HEAD head ships in this framework version" no-driver "$PLATFORM"
@@ -463,7 +448,7 @@ PY
   mac_none() { # reason: a host fault found before anything was started
     write_state maccatalyst none "" "" "" "$PROJECT" "$1" host "$PLATFORM"
     echo "NONE head=maccatalyst kind=host reason=$1"; exit 2; }
-  # a fresh macOS 27 / Xcode 27 machine's set-up faults, before the build: the fix in one line (TrStudio TF-001)
+  # a fresh macOS 27 / Xcode 27 machine's set-up faults, before the build: the fix in one line (TF-001)
   hostfault="$(bash "$HERE/tf-mac-host-check.sh")" || mac_none "$hostfault"
   tf_appium_turn $$
   ready() { curl -s -m 3 "$AURL/status" 2>/dev/null | grep -q '"ready":true'; }
@@ -531,6 +516,7 @@ PY
     echo "NONE head=maccatalyst kind=host reason=another copy of $EXE is already running (pid $OLD), and mac2 would attach to either; stop it first"; exit 2
   fi
   mac_stray_refuse   # the owner's own copy is open: nothing is opened beside it (TrStudio TF-013, TF-014)
+  python3 "$HERE/tf-profile-watch.py" create ${LARGS[@]+"${LARGS[@]}"} || { stop_appium; exit 2; }
   MARK="$DIR/.launch-$APORT"; : > "$MARK"; ROOT_LOG="$PWD/$LOG"
   # opened as Finder opens it (a sandboxed app started from its binary is killed); output to the log
   # -ApplePersistenceIgnoreState: never offer to reopen the windows of an earlier run
@@ -552,6 +538,9 @@ PY
     write_state maccatalyst none "" "" "tf-build.sh build -f $TFM" "$PROJECT" "the app quit on start${crash:+ (crash report $crash)}$hint" build-error "$PLATFORM"
     echo "NONE head=maccatalyst kind=build-error reason=the app quit on start${crash:+ (crash report $crash)}$hint (log $LOG)"; exit 2
   fi; fi
+  if [[ -z "$ATTACH" ]]; then
+    python3 "$HERE/tf-profile-watch.py" bind "$APP_PID" "$APP/Contents/MacOS/$EXE" || exit 2
+  fi
   write_state maccatalyst appium "$AURL" "$APP_PID $APPIUM_PID" "$RUNG" "$PROJECT" "" "" "$PLATFORM"
   tf_appium_hold "$APP/Contents/MacOS/" $APP_PID $APPIUM_PID
   set_state bundle_id "$(json_escape "$BUNDLE")"

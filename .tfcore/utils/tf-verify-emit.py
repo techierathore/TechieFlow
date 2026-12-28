@@ -4,7 +4,7 @@
 Its inputs come from the environment tf-verify-emit.sh sets: TF_APP, TF_DIR, TF_MODE, TF_STARTED, TF_YOLO, TF_EMIT.
 Moved out of the shell file on 2026-11-14, when the verify's own start mark (Chatur) grew it past its size limit.
 """
-import datetime, json, os, subprocess
+import datetime, json, os, re, subprocess
 
 EMIT = os.environ["TF_EMIT"]; app = os.environ["TF_APP"]; d = os.environ["TF_DIR"]
 mode = os.environ["TF_MODE"] or None; started = os.environ["TF_STARTED"]; yolo = os.environ["TF_YOLO"] == "true"
@@ -125,9 +125,15 @@ for row in v["rows"]:
         misses += 1
 
 touched = [r["id"] for r in v["rows"] if r.get("emit_gate")]
-nm = [r["id"] for r in v["rows"] if r.get("verdict") == "NOT-MEASURED"]   # the sign-in failed (TfLens TF-061)
-if nm:
-    print(f"  not measured, the sign-in failed: {len(nm)} row(s) get no gate record and no miss ({', '.join(nm[:8])}{' …' if len(nm) > 8 else ''})")
+nm = [r for r in v["rows"] if r.get("verdict") == "NOT-MEASURED"]
+if nm:   # each row under its own cause (AstroLyfe TF-096: a shared mockup finding was reported as a failed sign-in)
+    print(f"  not measured: {len(nm)} row(s) get no gate record and no miss")
+    causes = {}
+    for r in nm:
+        why = re.sub(r"^\d{4}-\d\d-\d\d verify:\s*", "", (r.get("remark") or "").strip()) or "no cause recorded"
+        causes.setdefault(why[:140], []).append(r["id"])
+    for why, ids in causes.items():
+        print(f"    {why}: {', '.join(ids[:8])}{' …' if len(ids) > 8 else ''}")
 rec = {"kind": "run", "app": app, "cmd": "verify-phase", "mode": mode, "yolo": yolo, "ended": now,
        "reqs_touched": touched, "reqs_count": len(touched), "subagents": [], "files_written": 2,
        "build_result": v.get("build_result", "not-run"), **json.loads(subprocess.run(["python3", os.path.join(os.path.dirname(EMIT), "tf-checks-model.py")], capture_output=True, text=True).stdout or "{}")}  # checks_provider/_model: Chatur TF-028

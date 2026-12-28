@@ -39,9 +39,34 @@ const MEASURE = (i) => {
   const opts = [...lb.querySelectorAll('[role="option"],[role^="menuitem"]')].filter(vis);
   if (!opts.length) return null;
   const box = lb.getBoundingClientRect();
-  const short = (el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible';
+  const short = (el) => (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible')
+    || (el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible');
+  function intended() {
+    for (let el=lb; el && el!==document.body && !el.contains(trig); el=el.parentElement) {
+      const style=getComputedStyle(el);
+      const content=el.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      if (el!==lb && Math.abs(content-el.firstElementChild?.getBoundingClientRect().width)>2) break;
+      if (el.dataset.tfWidth==='set') return true;
+      const rules=[];
+      function collect(sheet) {
+        for (const rule of sheet.cssRules) {
+          if (rule.media && !matchMedia(rule.conditionText).matches) continue;
+          if (rule.selectorText && rule.style.width && el.matches(rule.selectorText)) rules.push(rule.style.width);
+          else if (rule.cssRules) collect(rule);
+        }
+      }
+      for (const sheet of document.styleSheets) {
+        if (!sheet.disabled) try { collect(sheet); } catch { /* unreadable rules prove nothing */ }
+      }
+      const w=el.style.width || rules.at(-1);
+      if (w && w!=='100%') return /^\d+(?:\.\d+)?(?:px|rem|em)$/.test(w);
+      if (['absolute','fixed'].includes(style.position) && w!=='100%') break;
+    }
+    return false;
+  }
   const txt = (o) => (o.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50);
-  const cut = opts.filter((o) => short(o) || [...o.querySelectorAll('*')].some(short) || o.getBoundingClientRect().right > box.right + 1).map(txt);
+  const cut = opts.filter((o) => short(o) || [...o.querySelectorAll('*')].some(short) || o.getBoundingClientRect().right > box.right + 1
+    || o.getBoundingClientRect().left < box.left - 1 || (getComputedStyle(lb).overflowY==='hidden' && o.getBoundingClientRect().bottom>box.bottom+1)).map(txt);
   // a text run broken across lines: the line boxes of one text node, told apart by their top edge
   const wraps = (o) => {
     const w = document.createTreeWalker(o, NodeFilter.SHOW_TEXT);
@@ -53,7 +78,7 @@ const MEASURE = (i) => {
     }
     return false;
   };
-  const wrapped = box.width < innerWidth - 32 ? opts.filter(wraps).map(txt) : [];
+  const wrapped = box.width < innerWidth - 32 && !intended() ? opts.filter(wraps).map(txt) : [];
   const off = box.left < -1 || box.top < -1 || box.right > innerWidth + 1 || box.bottom > innerHeight + 1;
   const name = trig.getAttribute('aria-label') || trig.getAttribute('data-testid') || trig.closest('[data-testid]')?.getAttribute('data-testid')
     || (trig.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);

@@ -1,8 +1,6 @@
 // TechieFlow — mockup-parity gate (verify-phase §4b2). Run tf-mockup-parity.sh, not this.
-//
-// Asks "does the built screen carry the structure its mockup draws?" at the same viewports, by structural
-// classes, never pixels. Reaching nothing is never a pass
-// (TfLens TF-008/009/011/012). FINDINGS and a per-screen verdict; verify-phase §4b2 decides what they mean.
+// Does the built screen carry its mockup's structure at the same viewports (structural classes, never pixels)?
+// Reaching nothing is never a pass. FINDINGS and a per-screen verdict; verify-phase §4b2 decides what they mean.
 
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
@@ -13,8 +11,9 @@ import { parseThemes, useTheme, surface, differs, looksDark, gradedPhase, markLa
 import { mockupMenus, walkMenus, placeholdersOnPage, reachability } from './tf-menus.mjs';
 import { listedSeeds, runSeed, reachScreens } from './tf-mockup-seed.mjs';   // Chatur TF-057
 import { pairing, adornment, sibling, measured, siteNote, movedIcon, pickIcons } from './tf-parity-pair.mjs';   // project A TF-085, TF-087
+import { closeQuietly } from './tf-close.mjs'; import { choosersOf, followChoosers } from './tf-chooser.mjs';
 
-// ---------------------------------------------------------------- arguments
+// arguments
 const argv = process.argv.slice(2);
 const arg = (name, dflt = null) => {
   const i = argv.indexOf(name);
@@ -286,7 +285,7 @@ const PROBE = (wanted = []) => {
   // The treatment one element away. A library draws the ring and the radius on the box AROUND the control
   // the mockup styles (an InputGroup around a filter input, a nav <li> around the active link), and a mockup
   // does the reverse. The neighbours one step away are kept: the parent when it is the same row (same height,
-  // its other children carrying no text) and the only child when it is, so a clause can accept the treatment there.
+  // its other children carrying no text) and the only child when it is.
   const nearOf = (el) => {
     const out = [];
     const h = el.getBoundingClientRect().height;
@@ -452,7 +451,7 @@ const PROBE = (wanted = []) => {
 
   // --- the walker: any anchored subtree by a structural path key; keys pair only when both sides make them.
   // A box the mockup marks as another state of the screen (data-tf-state="<state>", or data-state-testid="<id>")
-  // is not on the first view: neither walked nor counted when its siblings are numbered, or every row below it would move one place.
+  // is not on the first view: neither walked nor counted when its siblings are numbered.
   const stateOnly = (el) => el.matches(STATE);
   const keyOf = (el, parentKey) => {
     const tag = el.tagName.toLowerCase();
@@ -520,7 +519,7 @@ const PROBE = (wanted = []) => {
   // the viewport (not a table wrapper growing with its rows), at least 60% of its width and half its height,
   // across the viewport's centre (not a side menu or a parked drawer). Without one the document scrolls.
   // Not one either: a box that only scrolls sideways (`overflow-x: auto` alone computes overflow-y auto too,
-  // Bootstrap's .table-responsive): a box whose only child is a table, or wider inside than out with a fitting height.
+  // e.g. .table-responsive): only child a table, or wider inside than out with a fitting height.
   const scroller = [...document.querySelectorAll('body *')].find((el) => {
     const o = getComputedStyle(el).overflowY;
     if (o !== 'auto' && o !== 'scroll') return false;
@@ -554,7 +553,7 @@ const norm = (t) => (t || '').replace(/\d[\d,.]*/g, '#').replace(/\s+/g, ' ').tr
 const CLAUSES = {
   badge: (m, a) => {
     if (m.badge === null || a.badge === null) return null;
-    // the two anchors measure alike (corner, height, fill, ring): one box, whatever sits one element away (Chatur TF-045)
+    // the two anchors measure alike: one box, whatever sits one element away (Chatur TF-045)
     const L = m.look || {}, R = a.look || {};
     if (Math.abs((L.radius ?? 0) - (R.radius ?? 0)) <= 1 && Math.abs((L.h ?? 0) - (R.h ?? 0)) <= 2 && !L.fill === !R.fill && !L.ring === !R.ring) return false;
     // else one rule for both: a control on either side, or one element away, is judged as a control (Sevak TF-042)
@@ -575,7 +574,7 @@ const CLAUSES = {
   stroke: (m, a) => {
     if (!m.stroke || !a.stroke) return null;
     let ms = m.stroke, as = a.stroke;
-    // two badges: a ring is their look, the badge clause's (Chatur TF-045); only a dashed one speaks (project A, 9 Dec)
+    // two badges: a ring is their look, the badge clause's (Chatur TF-045); only a dashed one speaks
     if (m.badge === true && a.badge === true && ms.style !== 'dashed' && as.style !== 'dashed') return null;
     // A side that draws no border of its own is read at the border one element away, and
     // only when the sides disagree — two plain elements inside a ringed box still agree.
@@ -937,7 +936,7 @@ for (const s of SCREENS) {
       // The app is drawn in the mockup's theme for the comparison, not in the viewer's saved one: the
       // mockup's theme attributes on <html> and <body> are copied onto the app page and the app's own put
       // back afterwards (an attached app is left as the viewer had it). A light/dark class is carried the same
-      // way, or a class-driven dark mode (class="dark") keeps its dark colours under the mockup's light data-theme.
+      // way, or a class-driven dark mode keeps its dark colours under the mockup's light data-theme.
       const mockRead = KEEP_APP_THEME ? null : await mockPage.evaluate(READ_THEME);
       mockTheme = DECLARES_THEME(mockRead) ? mockRead : null;
       // The mockup's own theme: what it declares, or, declaring none, what it paints. A mockup
@@ -1110,7 +1109,7 @@ if (WALK_MENUS && results.length) {
       await back();
       const pages = async () => CDP ? cdpBrowser.contexts().flatMap((c) => c.pages()) : ctx.pages().filter((p) => p !== mockPage && !Object.values(tabs).some((t) => t.mock === p));
       const w = await walkMenus(page, todo, { attr: 'data-testid', settle: LOGIN_OPTS.settle, back, pages, keepWindows: !!CDP,
-        mockText: mockText[r.screen], placeholders: PLACEHOLDER_EXTRA, noClick: NO_CLICK_EXTRA });
+        mockText: mockText[r.screen], placeholders: PLACEHOLDER_EXTRA, noClick: NO_CLICK_EXTRA, elsewhere: async () => { const x = results.find((o) => o.route && o.route !== r.route && !/[{:]/.test(o.route)); return !!x && (await (CDP ? reachCdp(page, x.route) : reach(page, LOGIN_OPTS, x.route)), true); } });
       menuWalk.menus.push(...w.menus.map((m) => ({ ...m, screen: r.screen })));
       menuWalk.clicks.push(...w.clicks.map(({ ids_before, ...c }) => ({ ...c, landed: c.landed ? { url: c.landed.url, window: c.landed.window } : null, screen: r.screen })));
       allClicks.push(...w.clicks);
@@ -1118,8 +1117,9 @@ if (WALK_MENUS && results.length) {
       for (const m of todo) done.set(key(m), w.findings.filter((f) => f.popup === m.popup));
     } catch (e) { menuWalk.error = String(e.message || e).split('\n')[0]; }
   }
-  // what each screen owes: its menus' findings, placeholder text on the page, and a way in that works
-  const ways = reachability(reachScreens(LIST, results.filter((r) => r.screen in byScreen).map((r) => ({ name: r.screen, route: r.route, mockup: findMockup(r.screen), anchors: mockIds[r.screen] || [] }))), allClicks);
+  // what each screen owes: its menus' findings, placeholder text, a way in that works (a chooser: AstroLyfe TF-099)
+  const rs = reachScreens(LIST, results.filter((r) => r.screen in byScreen).map((r) => ({ name: r.screen, route: r.route, mockup: findMockup(r.screen), anchors: mockIds[r.screen] || [] }))), ways = reachability(rs, allClicks);
+  await followChoosers(ways, rs, choosersOf(fromSettings('Verify:Screens:Choosers')), (fn) => fn(page, (u) => CDP ? reachCdp(page, u) : reach(page, LOGIN_OPTS, u)));
   menuWalk.reach = ways;
   for (const r of results) {
     if (!(r.screen in byScreen)) continue;
@@ -1128,7 +1128,7 @@ if (WALK_MENUS && results.length) {
     try {
       if (CDP) await reachCdp(page, r.route); else await reach(page, LOGIN_OPTS, r.route);
       for (const p of await placeholdersOnPage(page, mockText[r.screen], PLACEHOLDER_EXTRA)) add.push({ screen: r.screen, width, class: 'placeholder', key: 'document', detail: `the screen shows placeholder text "${p}"` });
-    } catch (e) { /* the screen was compared above; a second opening that fails adds nothing */ }
+    } catch (e) { /* compared above; a second opening that fails adds nothing */ }
     const rv = ways[r.screen];
     if (rv && !rv.reached) add.unshift({ screen: r.screen, width, class: 'unreachable', key: 'document', detail: `no menu click reaches ${r.route}: ${rv.tried.join('; ')}` });
     if (rv && rv.reached) r.reached_by = rv.by;
@@ -1142,7 +1142,7 @@ if (WALK_MENUS && results.length) {
 }
 for (const r of results) delete r._menu;
 
-await browser.close();
+await closeQuietly(browser, 'browser');
 if (cdpBrowser) await cdpBrowser.close().catch(() => {});   // disconnects; the app keeps running
 
 const summary = {

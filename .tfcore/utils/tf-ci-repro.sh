@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tf-ci-repro.sh — reproduce a CI job here the way a fresh runner runs it (Lekhak TF-019, 2026-09-30).
 #
-#   bash .tfcore/utils/tf-ci-repro.sh [<workflow.yml>] [--job <id>] [--list] [--keep] [--run-setup]
+#   bash .tfcore/utils/tf-ci-repro.sh [<workflow.yml>] [--job <id>] [--list] [--keep] [--run-setup] [--output name=value]...
 #
 # Run from the repository root. A developer machine hides CI failures in its package caches and its
 # build output: Lekhak's CI failed with NETSDK1112 because the win-x64 runtime pack was never

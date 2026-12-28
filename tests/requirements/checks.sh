@@ -308,3 +308,18 @@ fr_96() { _all_hold db_reach_30a db_reach_30b db_reach_30c db_reach_30d; }
 fr_97() { _all_hold res_30a res_30b res_30c res_30d res_30e res_30f res_30g; }
 fr_98() { _all_hold guards_30; }
 fr_99() { _all_hold docs_30; }
+# FR-100 (owner, 2026-12-25): *maintain-framework in both tools, stops in an app, waits for the owner's yes.
+fr_100() { _all_hold maintain_25; }
+_named_hold() {
+  local name output
+  for name in "$@"; do
+    output="$(bash "$ROOT/tests/faults/run.sh" "$name" 2>&1)" &&
+      grep -Eq "^ok +${name}([[:space:]]|$)" <<<"$output" && ! grep -Eq '^(FAIL|skipped:)' <<<"$output" ||
+      { echo "$name did not pass" >&2; return 1; }
+  done
+}
+fr_107() { _named_hold res_26{a..p} && _all_hold tr_012; }
+fr_108() { _named_hold guard_26{a..k} && _all_hold sv_065; }
+fr_109() { _named_hold ty_26{a..h} && _all_hold ts_026; }
+fr_111() { _named_hold rows_26{a..j}; }
+fr_112() { _named_hold ut_26{a..j}; }

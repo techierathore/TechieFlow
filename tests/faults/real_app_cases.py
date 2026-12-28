@@ -222,5 +222,93 @@ def mac(d):
     print("failed login, zero openings and missing results stop CLEAN; measured differences and a real first screen count")
 
 
-if __name__ == "__main__":
+def planned(d):
+    cases=[("ProjectA",4,["REQ-FN-116","REQ-FN-121","REQ-RAG-022","REQ-UI-177"]),
+           ("Chatur",3,["REQ-UI-079"]),("TrStudio",6,["REQ-FN-171"])]
+    for app,phase,ids in cases:
+        root=d/app
+        art,stamp=fixture(root)
+        mac=app=="TrStudio"
+        put(root/f"scripts/real-app/{app}.json",json.dumps({"mac_boot":["dummy"]} if mac else {}))
+        tools=root/"source/.tfcore/utils"
+        listing=dict(rows=[dict(id=i) for i in ids],screens=[dict(name="Board",rows=ids,route="/board")])
+        put(tools/"tf-verify-list.sh","mkdir -p tests/.artifacts/verify\necho '"+json.dumps(listing)+"' > tests/.artifacts/verify/list.json\n")
+        put(tools/"tf-verify-verdict.sh","echo '"+json.dumps(dict(phase=phase,rows=[dict(id=i,verdict="PASS") for i in ids]))+"' > tests/.artifacts/verify/verdicts.json\n")
+        put(tools/"tf-verify-screens.sh",'''while [[ $# -gt 0 && $1 != --shots-dir ]]; do shift; done
+mkdir -p "$2"; echo image > "$2/board.png"
+printf '{"screens":[{"name":"Board","render":"OK","widths":[{"screenshot":"%s/board.png"}]}]}' "$2" > tests/.artifacts/verify/screens.json
+''')
+        args=["bash","scripts/tf-real-app-check.sh",app,"--phase",str(phase),*(["--head","mac"] if mac else []),"--rows",*ids]
+        print("fixture:"," ".join(args))
+        r=run(root,*args,"--from",str(root/"source"))
+        print(r.stdout[-500:])
+        assert r.returncode==(4 if mac else 0) and not stamp.exists()
+        data=json.loads(next(art.rglob("rows.json")).read_text())
+        assert [x["id"] for x in data]==ids and all(x["screenshot"] and x["app"]==app for x in data)
+
+
+def row_case(k,d):
+    # Use the old fixture and both old project scripts for the existing-option control.
+    import runpy
+    old=os.getenv("TF_OLD_PROJECT")
+    if k=="j":
+        base=Path(old) if old else ROOT
+        api=runpy.run_path(str(base/"tests/faults/real_app_cases.py"))
+        api["fixture"].__globals__["ROOT"]=ROOT
+        api["fixture"](d)
+        for file in ("tf-real-app-check.sh","tf-real-app.py"):
+            shutil.copyfile(base/"scripts"/file,d/"scripts"/file)
+        put(d/"tests/faults/run.sh","echo 'skipped: dummy — needs fixture'\necho '# full faults suite finished'\n")
+        # A controlled stop before any release decision.
+        put(d/"source/.tfcore/utils/tf-verify-list.sh","exit 2\n")
+        put(d/"source/.tfcore/utils/tf-assets.sh","exit 0\n")
+        r=api["check"](d,"--affected")
+        print(r.stdout[-600:])
+        assert "The set this proof covers" in r.stdout and not (d/"scripts/real-app/last-check.json").exists()
+        return
+    art,stamp=fixture(d)
+    if k=="a":
+        for opt in ("--affected","--full"):
+            r=check(d,"--phase","1","--rows","R",opt)
+            assert r.returncode==2 and len(r.stdout.splitlines())==1,r.stdout
+        return
+    if k in "bi":
+        if k=="b":
+            planned(d/"planned")
+        put(d/"source/.tfcore/utils/tf-verify-list.sh",'''mkdir -p tests/.artifacts/verify
+echo '{"rows":[{"id":"R"}],"screens":[{"name":"Board","route":"/board","rows":["R"]}]}' > tests/.artifacts/verify/list.json
+''')
+        put(d/"source/.tfcore/utils/tf-verify-screens.sh",'''while [[ $# -gt 0 && $1 != --shots-dir ]]; do shift; done
+mkdir -p "$2"; echo image > "$2/board.png"
+printf '{"screens":[{"name":"Board","render":"OK","widths":[{"screenshot":"%s/board.png"}]}]}' "$2" > tests/.artifacts/verify/screens.json
+''')
+        r=check(d,"--phase","1","--rows","R" if k=="b" else "MISSING")
+        print(r.stdout[-800:])
+        assert r.returncode==(0 if k=="b" else 2) and ("passed" if k=="b" else "MISSING") in r.stdout
+        assert not stamp.exists()
+        return
+    for exact in ([False,True] if k=="h" else [False]):
+        head,rid,app=("mac","REQ-FN-171","TrStudio") if k=="h" else ("web","R","Fx")
+        out=d/"named"/"current"/"output"
+        prefix="new-"+("mac-" if head=="mac" else "")+"p1"
+        shot=out/head/"board.png" if k!="f" else d/"other"/head/"board.png"
+        put(shot,"fixture")
+        if k=="e":os.utime(shot,(1,1))
+        put(out/"selection.json",json.dumps(dict(screens=[dict(name="Board",rows=[rid])])))
+        screen=dict(name="Board",render="OK",widths=[dict(screenshot=str(shot))])
+        if exact:screen["prompt"]=dict(ok=True,why="read back exact")
+        put(out/(prefix+"-screens.json"),json.dumps(dict(screens=[] if k=="d" else [screen])))
+        verdict=dict(id=rid,verdict="FAIL" if k=="c" else "PASS")
+        put(out/(prefix+"-verdicts.json"),json.dumps(dict(phase=1,rows=[] if k=="g" else [verdict])))
+        r=run(d,"python3","scripts/tf-real-app.py","rows",str(out),app,"1",head,"2",rid)
+        print(r.stdout)
+        why=dict(c="measured failure",d="never reached",e="no screenshot from this run",f="screenshot from another run",
+                 g="a screenshot alone is no pass",h="passed" if exact else "no exact long-text record")[k]
+        assert r.returncode==(1 if k=="c" else 0 if exact else 4) and why in r.stdout
+        assert not stamp.exists()
+
+
+if __name__ == "__main__" and sys.argv[1]=="row":
+    row_case(sys.argv[2],Path(sys.argv[3]).resolve())
+elif __name__ == "__main__":
     {"named": named, "skips": skips, "board": board, "mac": mac}[sys.argv[1]](Path(sys.argv[2]).resolve())

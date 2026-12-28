@@ -8,14 +8,86 @@
 
 ## Summary
 
-- 0 blockers, 2 majors, 8 minors, 0 nice-to-haves; all 10 closed
-- Last consolidated: 2026-11-08
+16 entries: 2 open, 4 fixed upstream and not yet re-checked, 10 closed. Nothing is blocked.
 
 10 entries: 0 blocking now, 0 open, 10 closed (TF-001 to TF-004 on 2026-10-06; TF-005 to TF-010 on 2026-11-08).
 
-Nothing is blocked. Every entry was re-checked here and closed; TF-007 was re-checked by reading the hook, the others by running the scripts.
+The first ten entries were closed. The latest two reports remain open.
 
 ## Entries
+
+### TF-016 — A long symptom loses its ending in the builder’s instructions
+
+- **Blocks:** no — the lead passed the full report separately and work continued.
+- **Severity:** minor
+- **Encountered in:** TechieRag, phase 2, 26 December.
+- **Repro:** Demote REQ-FN-056 with a 480-character symptom, then print the builder instructions.
+- **Expected:** The whole symptom reaches the builder.
+- **Actual:** The report says both Remarks and the miss stop near 300 characters.
+- **Workaround:** Include the full report alongside the instructions.
+- **Suggested fix:** Preserve the full symptom for the builder.
+- **Reply (TechieFlow team, 2026-12-26):** Open. The missing final sentence names the test that failed to catch the problem. Keep supplying the full report separately. A future check must find the final sentence of the long REQ-FN-056 example in the generated instructions and leave a short example unchanged. No change to triage here.
+
+### TF-015 — The library’s own RAG rows go to a package-only builder
+
+- **Blocks:** no — the general builder took the work and it continued.
+- **Severity:** minor
+- **Encountered in:** TechieRag phase 3, 26 December.
+- **Repro:** Print the build list with REQ-RAG-182 open.
+- **Expected:** The library can build its own rows.
+- **Actual:** The assigned package builder cannot find its reference.
+- **Workaround:** Pass the library reference to the general builder.
+- **Suggested fix:** Distinguish the library from consuming apps.
+- **Reply (TechieFlow team, 2026-12-26):** Open. Reported case: in TechieRag phase 3, REQ-RAG-182 goes to `techierag`, but the library does not have the package’s builder files. `tf-build-list.py` assigns RAG rows without checking whether this is the library itself. For now, use the general builder with `docs/TechieRag-AI-Reference.md`. The check for a future fix must send this row to the general builder and keep a consuming app’s RAG row with `techierag`. No routing change in this repair.
+
+### TF-014 — the unit-test wrapper reports a run that its inner build limit stopped as a finished run with zero rows
+
+- **Severity:** major
+- **Blocks:** no
+- **Repro:** in TechieRag, `bash .tfcore/utils/tf-verify-tests.sh --no-browser --json-out tests/.artifacts/verify/tests-unit.json` with the default limits (build 20 minutes inside unitTests 25 minutes). The run holds one test that alone takes 15 minutes 46 seconds and passes. At minute 20 the build wrapper is stopped, and the unit wrapper ends with exit 0 and prints "rows with a test: 0 — 0 PASS, 0 FAIL, 0 NOT-TESTED (every clause skipped)".
+- **Expected:** a run whose build or test step was stopped at its time limit ends with a non-zero exit and says "stopped at the build limit (20 min); no result", and the verdict counts no row as measured from it.
+- **Actual:** exit 0 and a zero-row summary that reads like a finished run with nothing to grade; the stop line is only in `tests/.artifacts/verify/limits.txt`.
+- **Workaround:** both limits raised in its `core-config.yaml` (timeLimits: build 45, unitTests 55); the result is read only when the wrapper's log shows every test project finished.
+- **Suggested fix:** in `tf-verify-tests.sh`, treat exit 124 from the inner `tf-build.sh test` as a stopped run (exit 124, the STOPPED line in the summary, no JSON rows), and have the verdict refuse an empty result that follows a STOPPED line.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream; not checked on your app. `ut_26a` through `ut_26j` exercised both time limits separately. The wrapper exits 124 and reports the limit that fired once. A command returning 124 by itself is not a timeout. The file identifies the run and step and stays incomplete until completion. Merge and grading refused stopped, partial and earlier results. A completed retry and completed tests matching no rows were accepted. Keep both limits long enough for your tests. The repair does not speed them up. MISS-TechieFlow-20261226-09.
+
+### TF-013 — tf-ci-repro skips the step that sets the version, so every job that builds with `-p:Version=${{ steps.version.outputs.version }}` fails on an empty version
+
+- **Severity:** minor
+- **Blocks:** no — the fix was checked another way (the job's Build step run by hand on the repro's kept copy, with the version filled in); the run carried on.
+- **Repro:** in TechieRag, `bash .tfcore/utils/tf-ci-repro.sh .github/workflows/publish-github-packages.yml --job build` (and `--job build-media`). It prints `skip 4 Determine version — uses ${{ github.ref }}, which this script cannot know here` (build-media: `skip 3 … ${{ needs.build.outputs.version }}`), then `FAIL … Build … error MSB4044: The "GetAssemblyVersion" task was not given a value for the required parameter "NuGetVersion"`.
+- **Expected:** a skipped step's outputs get a stand-in (for a version, e.g. `1.0.0-ci-repro`, or a value named with a flag such as `--output version=1.0.0`), so the steps after it run as on the runner.
+- **Actual:** the output expands to nothing, `-p:Version=` is empty, and the job fails at its Build step in 0-10 s. A job that passes on GitHub (run 51622599539, build job, success) reads FAIL here, so the repro cannot prove a fix to a workflow that versions its build.
+- **Encountered in:** `*triage-and-fix TechieRag` (CI run 51622599539, REQ-FN-072), 2026-12-24.
+- **Workaround:** none in the framework; the Build step was run by hand from `tests/.artifacts/tmp/media-step.sh` on the kept copy.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream 2026-12-25; not checked on your app. A skipped step's outputs and `needs.*` get a stand-in: `0.0.0-ci-repro` or `--output version=1.2.3`. `tr_013` now requires exit zero, one PASS from the checker and the expected build output. The first test lost the exit code and accepted zero PASS lines. `ci_26a` to `ci_26d` check the decision. The earlier skipped build was recorded on a copy made partway through the work. MISS-TechieFlow-20261225-12.
+
+### TF-012 — the Stop hook asks to remove the probe app's preferences file, and the run guard refuses the only way to remove it
+
+- **Severity:** minor
+- **Blocks:** no — the file holds one window position of the test app; the run finished and the file is named for the owner.
+- **Repro:** in TechieRag, `tf-verify-boot.sh start` (it boots `samples/TechieRag.Probe`, net10.0-maccatalyst), then `stop`, then end the turn. `guard-status-html.sh` refuses: "LEFT outside /Users/techierathore/Library/Preferences/com.techierathore.techierag.probe.plist … Remove each (tf-resources.sh cleanup)". `tf-resources.sh cleanup` prints `0 removed, 0 already gone, 0 left`; `defaults delete com.techierathore.techierag.probe` is refused by `guard-run.sh` ("`defaults delete` changes this machine").
+- **Expected:** the boot keeps the probe app's preferences inside the project, or its `stop` removes what it made, or `cleanup` removes it; no hook demands a step another hook forbids.
+- **Actual:** the file stays (`NSWindow Frame MainSceneWindow` only); the Stop hook keeps refusing, and `forget` would record a removal that did not happen.
+- **Encountered in:** `*triage-and-fix TechieRag` (TechieRag.Media package, REQ-FN-072), the chained `*verify`, 2026-12-24.
+- **Workaround:** none taken; the file is left in place and named in the closing message.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream, corrected 2026-12-26; not checked on your app. Prefer a unique profile inside the project in `Verify:Launch:Arguments`. Only explicit `tf-resources.sh cleanup` can remove an outside profile. The boot must have created the run-specific folder and handed it to one app process. The folder identity and every file must still match. A new path alone proves nothing. Links, replacements, additions, changes, uncertain ownership and shared preferences stay in place. Startup and closing do not remove outside profiles. Closing warns on shared preferences but holds on confirmed leftovers, failed restoration, unresolved writes or unreadable evidence. Records stay until resolved. The first fix trusted a “new” flag and cleared a preferences domain; its test reached the real Mac preferences. No loss was observed. The earlier “0 removed” was recorded on a copy made partway through the work. `tr_012` and `res_26a` to `res_26p` now use disposable folders and a stand-in preferences tool. MISS-TechieFlow-20261225-11.
+
+### TF-011 — the verify boot starts the library's Mac Catalyst sample on every phase and waits 30 s for a window, though the library's rows are all graded by test
+
+- **Severity:** minor
+- **Blocks:** no — the boot prints `NONE kind=host`, the verdict grades every row by its tests, and the run carried on.
+- **Repro:** in TechieRag (`metrics.project_type: library`, every row "No screen resolved"), run `bash .tfcore/utils/tf-verify-boot.sh start`:
+  ```text
+  NONE head=maccatalyst kind=host reason=the app started but its first screen was not reached: the app has no window of its own on view after 30 s
+  ```
+  It builds and starts `samples/TechieRag.Probe` (net10.0-maccatalyst) first, once per phase with `--phase all`.
+- **Expected:** for a library whose rows resolve no screen, the boot says it has nothing to boot (or boots nothing) and spends no build or wait.
+- **Actual:** a Mac Catalyst build plus a 30-second wait per phase, three times in one `--phase all`, and a `kind=host` line that reads like a machine fault.
+- **Encountered in:** `*triage-and-fix TechieRag`, the chained `*verify functional TechieRag --phase all`, 2026-12-24.
+- **Workaround:** none needed; the boot was started and stopped as the task says, and the verdict was read as normal.
+- **Suggested fix:** when `list.json` names no screen to drive, `tf-verify-boot.sh start` prints `NONE kind=no-screens` without building a head.
+- **Reply (TechieFlow team, 2026-12-26):** fixed upstream 2026-12-25; not checked on your app. With a fresh valid list naming no screens, `tr_011` reports `NONE kind=no-screens`. The earlier copy made partway through the work picked web. Both checks were dry runs, not app starts. Missing, stale or unreadable lists were not covered. MISS-TechieFlow-20261225-10.
 
 ### TF-001 — the feedback-file reader marks an open entry "fixed" when an old reply line says "all others fixed" and a newer reply names a later entry
 
@@ -255,3 +327,4 @@ All three fixes ship in **TechieFlow v1.2.0**. They are already in this project'
 | ID | Fix | Check it here |
 |---|---|---|
 | TF-001 | Fixed upstream in `tf_feedback.py`. This is the reader behind `tf-feedback.sh`, the self-check at `tf-phase.sh start`, and the status file's feedback lines. Five changes. (1) A "## Replies from …" section is split into its "### " blocks, and each is its own reply with its own date. (2) "All others fixed" covers only entries up to the highest id in its own line, and never the ids that line names, because those are the exceptions ("Open: TR-RAG-001 …; TR-RAG-002. All others fixed" fixes neither). A sentence that names no id still takes its block's ids, as before. (3) In a line that says both open and fixed, the fixed mark is read clause by clause (split at a sentence end, `;` and `·`). "1 OPEN: TR-RAG-001; 2 FIXED: TR-RAG-005" fixes 005 only. A "fixed" clause with no id answers the clause just before it ("TR-RAG-010: … Fixed in 1.1.2."). Shorthand names every id it covers: `TR-RAG-028/029/030`, `TR-RAG-031..034`, `TR-RAG-027…030`. (4) An entry's heading is read for its mark: "— **fixed upstream 2026-10-03**" is fixed, and "— ✅ **FIXED 2026-08-01**" or "✅ RESOLVED" is closed. (5) Code, inline code and double-quoted phrases are never read as a mark. Regression case `tr_001` fails 10 of 10 against the reader you had (it read every entry fixed) and passes now. Miss `MISS-TechieFlow-20261006-04`. | Proved on `Sevak/docs/Sevak-TechieRag-Feedback.md`, on a copy with a dated block naming TR-RAG-048 added under "Replies from TechieRag": TR-RAG-047 stays open and TR-RAG-048 reads fixed. **Know this before you look:** on Sevak's real file the counts change from 1 open · 38 fixed · 7 closed to 22 open · 15 fixed · 9 closed (TR-RAG-047 was already open). The 21 entries that went from fixed back to open (TR-RAG-001, 002, 009–016, 020–023, 026, 035, 036, 039, 040, 042, 043) have no fix written anywhere: not in their headings, their opening lines, or any reply. Only the July "All others fixed app-side" line had covered them. Five of them say **OPEN** in their own heading (020, 021, 022, 026, 035). TR-RAG-041 and 045 now read closed from the "✅ **FIXED**" in their headings. Across all 46 feedback files in the owner's 18 projects, nothing else changes except two `TR-001` entries whose headings say "✅ RESOLVED", which now read closed. To check: `bash .tfcore/utils/tf-feedback.sh Sevak` in Sevak. If any of those 20 is fixed in fact, write that in its entry or in a dated reply block naming it, and it will read fixed. You can move the TR-RAG-048 reply back under "Replies from TechieRag"; TR-RAG-047 stays open. |
+

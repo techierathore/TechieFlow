@@ -40,7 +40,7 @@ unset CLAUDE_PROJECT_DIR TF_METRICS_ROOT
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 UTILS="${TF_REGRESSION_UTILS:-$ROOT/.tfcore/utils}"; PP="$(ls "$UTILS/tf-parity-pair.mjs" 2>/dev/null)"; MS="$(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null)"   # pairing; the screen check's import (none in older utils)
 # tf_timeout, tf_sed_inplace, tf_date_from: the GNU-only commands, so a stock Mac runs this suite
-source "$ROOT/.tfcore/utils/tf-portable.sh"
+source "$ROOT/.tfcore/utils/tf-portable.sh"; _tfh() { ls "$UTILS"/tf-close.mjs "$UTILS"/tf-chooser.mjs "$UTILS"/tf-popup.mjs 2>/dev/null; }
 HOOKS="${TF_REGRESSION_HOOKS:-$ROOT/.tfcore/hooks}"
 TELEM="${TF_REGRESSION_TELEM:-$ROOT/.tfcore/telemetry}"
 SCRATCH="$ROOT/tests/.artifacts/regression.$$"
@@ -461,7 +461,7 @@ _pw_dir() {
   for c in "${TF_PLAYWRIGHT_DIR:-}" "$ROOT"; do
     [[ -n "$c" && -d "$c/node_modules/playwright" ]] && { printf '%s' "$c"; return; }
   done
-}; _pkit() { cp "$UTILS/tf-mockup-parity.mjs" "$1/parity.mjs"; cp $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$1/"; }   # the mockup check's files, as parity.mjs
+}; _pkit() { cp "$UTILS/tf-mockup-parity.mjs" "$1/parity.mjs"; cp $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$1/"; }   # the mockup check's files, as parity.mjs
 # a fixture's http.server is ready when it answers, not after a fixed sleep: wait up to 10 s for the port
 _wait_port() {
   python3 -c '
@@ -516,7 +516,7 @@ HTML
     > "$d/docs/mockups/late.html"
   # the shipped script, run where playwright resolves; the bytes are the shipped ones
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -1018,7 +1018,7 @@ MD
     && ok tf_024c "the phase-1 BRD is still held to the whole-project template" \
     || { bad tf_024c "the phase-1 BRD escaped the whole-project template"; note "$(grep '^FAIL' <<<"$out" | head -2)"; }
   # the same for a phase UIDesign: the library, theme, design system and flow belong to phase 1.
-  # TfLens's two phase UIDesigns drew 10 findings for leaving them out (owner, 2026-09-11)
+  # TfLens's two phase UIDesigns drew 10 findings for leaving them out
   cat > "$d/docs/Fx-P2-UIDesign.md" <<'MD'
 # Fx — UI Design — Phase 2: Reports
 
@@ -1357,7 +1357,7 @@ HTML
 <h1 data-testid="page-title">Misses</h1><div data-testid="miss-table">rows of misses</div></body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -1641,7 +1641,7 @@ HTML
 <input data-testid="login-pass" name="p" type="password"><button data-testid="login-submit" type="submit">Sign in</button></form></body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2095,7 +2095,7 @@ HTML
 </body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2531,7 +2531,7 @@ tf_036() {
 </body></html>
 HTML
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -2787,7 +2787,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$d/screens.mjs"; cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"; cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/server.py" "$port" "$d/app.html" >/dev/null 2>&1 & echo $! > "$d/srv.pid"
   sleep 1
@@ -3003,7 +3003,7 @@ am_011() {
   local d="$SCRATCH/am011"; mkdir -p "$d/docs/mockups"
   printf '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;font:14px/20px system-ui} .badge{display:inline-block;border-radius:8px;background:#2563eb;color:#fff;padding:2px 8px;height:20px}</style></head><body><div data-testid="dash-header"><h1>Dashboard</h1><span class="badge">3 open</span></div><table data-testid="dash-table"><tr><th>Name</th><th>Count</th></tr><tr><td>Alpha</td><td>12</td></tr></table></body></html>\n' > "$d/docs/mockups/dashboard.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-assets-browser.mjs" "$UTILS/tf-assets.sh" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-assets-browser.mjs" "$UTILS/tf-assets.sh" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   _inpage_server "$d" "$port"
   local out
@@ -3029,7 +3029,7 @@ am_012() {
   fi
   local d="$SCRATCH/am012"; mkdir -p "$d/tests/.artifacts/verify"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   _inpage_server "$d" "$port"
   local out
@@ -3629,7 +3629,7 @@ ch_001() {
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="this-chatur"><div class="row"><svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg>Version 1.4</div><div class="row">Up to date<div data-tf-state="newer-build"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8"/></svg> Download 1.5</div></div></div></body></html>\n' "$css" > "$d/docs/mockups/pre.html"
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="this-chatur"><div class="row"><svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg>Version 1.4</div><div class="row">Up to date</div></div></body></html>\n' "$css" > "$d/site/pre/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3699,7 +3699,7 @@ MD
   - *Acceptance:* When the owner opens Bad, then the check-ins show.
 MD
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" "$UTILS/tf-test-guard.sh" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" "$UTILS/tf-test-guard.sh" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3857,7 +3857,7 @@ ch_005() {
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><nav data-testid="recent-list"><h3>Recent</h3></nav></body></html>\n' "$css" > "$d/site/empty/index.html"
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><nav data-testid="recent-list"><h3>Recent</h3><a>Chatur</a><a>Sevak</a></nav></body></html>\n' "$css" > "$d/site/bare/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3895,7 +3895,7 @@ ch_006() {
   # the same, with an icon of the box's own that the mockup does not draw
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="history-table"><p>%s Filter</p><table><thead><tr><th>Check-in</th><th>Message</th></tr></thead><tbody>%s</tbody></table></div></body></html>\n' "$css" "$ic" "$arows" > "$d/site/extra/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -3929,7 +3929,7 @@ ch_007() {
   printf '%s<table data-testid="tools-table"><tbody data-tf-state="sample-data"><tr><td>%s</td><td>git</td></tr><tr><td>%s</td><td>dotnet</td></tr></tbody></table></body></html>\n' "$h" "$ic" "$ic" > "$d/docs/mockups/tools.html"
   printf '%s<div data-testid="tools-table"><table><tbody><tr><td>%s</td><td>node</td></tr></tbody></table></div></body></html>\n' "$h" "$ic" > "$d/site/tools/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4189,7 +4189,7 @@ sv_006() {
   local d="$SCRATCH/sv006"; mkdir -p "$d"
   bash "$ROOT/tests/regression/sv006/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4463,7 +4463,7 @@ lk_002() {
   printf '<!doctype html><html><head><meta charset="utf-8"><style>body{font:14px system-ui}</style></head><body><h1 data-testid="page-title">Home</h1><p>Signed-in home of the development head.</p></body></html>\n' > "$d/site/index.html"
   cp "$d/site/index.html" "$d/docs/mockups/home.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 - "$d" "$port" >/dev/null 2>&1 <<'PY' &
 import functools, http.server, ssl, sys
@@ -4528,7 +4528,7 @@ lk_005() {
  {"name":"Post","route":"/posts/{PostId:int}","mockup":"","rows":["REQ-UI-003"]}]}
 JS
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4577,7 +4577,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-assets-browser.mjs" "$UTILS/tf-assets.sh" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-assets-browser.mjs" "$UTILS/tf-assets.sh" "$d/"
   local port cport exe
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
@@ -4664,7 +4664,7 @@ lk_010() {
   printf '<!doctype html><html data-theme="dark"><head><meta charset="utf-8"><style>%s</style></head><body><div id="root"></div><script>function draw(){document.getElementById("root").innerHTML=location.pathname==="/dashboard"?%s:"<p>Home</p>";}window.addEventListener("popstate",draw);draw();</script></body></html>\n' \
     "$css" "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$body")" > "$d/site/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port cport exe
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
@@ -4717,7 +4717,7 @@ jobs:
   printf '%s\n      - name: Restore\n        run: |\n          test -f "$NUGET_PACKAGES/runtime.pack/marker" || { echo "error NETSDK1112: The runtime pack for win-x64 was not downloaded."; exit 1; }\n' "$head" > "$d/repo/.github/workflows/ci.yml"
   printf '%s\n      - name: Restore\n        run: mkdir -p "$NUGET_PACKAGES/runtime.pack" && touch "$NUGET_PACKAGES/runtime.pack/marker"\n      - name: Never\n        if: steps.find.outputs.path == '"'nope'"'\n        run: exit 1\n      - name: Build\n        run: |\n          test -f "$NUGET_PACKAGES/runtime.pack/marker"\n          test ! -e bin/stale.dll\n          test "${{ steps.find.outputs.path }}" = src/app\n          test "$GREETING" = hi && test "$CI" = true\n' "$head" > "$d/good.yml"
   local out rc
-  # without PyYAML, as on a stock Mac (CI's macOS job failed on exactly that, 2026-09-30)
+  # without PyYAML, as on a stock Mac
   out="$( cd "$d/repo" && NUGET_PACKAGES="$d/warm" TF_CI_REPRO_DIR="$d/work" TF_CI_REPRO_NO_PYYAML=1 bash "$UTILS/tf-ci-repro.sh" 2>&1 )"; rc=$?
   [[ $rc -eq 1 ]] && grep -q '^FAIL .*Restore.*NETSDK1112' <<<"$out" \
     && ok lk_019a "a package only the developer's warm cache holds fails the reproduction, as it fails CI" \
@@ -4827,7 +4827,7 @@ lk_022() {
   printf "$page" "Editor" > "$d/site/story/editor/index.html"
   printf '{"screens":[{"name":"Prompt Manager","route":"/admin/prompt-manager/","mockup":"docs/mockups/admin/prompt-manager.html"},{"name":"Story editor","route":"/story/editor/","mockup":"docs/mockups/story/editor.html"}]}\n' > "$d/tests/.artifacts/verify/list.json"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4932,8 +4932,8 @@ ch_011() {
   local d="$SCRATCH/ch011"; mkdir -p "$d"
   bash "$ROOT/tests/regression/ch011/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
-  [[ -f "$UTILS/tf-menus.mjs" ]] && cp "$UTILS/tf-menus.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  [[ -f "$UTILS/tf-menus.mjs" ]] && cp "$UTILS/tf-menus.mjs" $(_tfh) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -4993,7 +4993,7 @@ ch_020() {
   local d="$SCRATCH/ch020"; mkdir -p "$d"
   bash "$ROOT/tests/regression/ch020/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -5070,7 +5070,7 @@ ch_009() {
   printf "$page" "$css" '<progress data-testid="progress-bar" max="100" value="50"></progress>' > "$d/site/native/index.html"
   printf "$page" "$css" '<div class="track" data-testid="progress-bar"><div></div></div>' > "$d/site/blank/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -5104,7 +5104,7 @@ lk_024() {
   printf '<!doctype html><html><head><meta charset="utf-8"><style>%s .card{background:#f8f8f8}</style></head><body><div class="card" data-testid="plain-card"><h2>Plain</h2><p class="muted">Readable</p></div></body></html>\n' "$base" > "$d/site/plain/index.html"
   cp "$d/site/plain/index.html" "$d/docs/mockups/plain.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -5152,7 +5152,7 @@ lk_025() {
   printf '<!doctype html><html data-site-theme="minimal" data-theme="dark" class="dark"><head><meta charset="utf-8"><style>%s html.dark body{background:#111;color:#eee}</style></head><body><div id="root"></div><script>function draw(){document.getElementById("root").innerHTML=location.pathname==="/crawler"?%s:"<p>Home</p>";}window.addEventListener("popstate",draw);draw();</script></body></html>\n' \
     "$css" "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$body")" > "$d/site/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port cport exe
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
@@ -5298,7 +5298,7 @@ lk_025e() {
   sed 's|</body>|<script>new MutationObserver(() => { if (document.documentElement.dataset.theme === "dark") Element.prototype.getBoundingClientRect = () => { throw new Error("gone"); }; }).observe(document.documentElement, { attributes: true });</script></body>|' \
     "$d/docs/mockups/leaves.html" > "$d/site/leaves/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -5647,7 +5647,7 @@ lk_013() {
   printf '<!doctype html><html data-theme="dark" class="dark bg-light"><head><meta charset="utf-8"><style>%s</style></head><body><div id="root"></div><script>function draw(){document.getElementById("root").innerHTML=location.pathname==="/dashboard"?%s:"<p>Home</p>";}window.addEventListener("popstate",draw);draw();</script></body></html>\n' \
     "$css" "$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$body")" > "$d/site/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port cport exe
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   cport="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
@@ -5684,7 +5684,7 @@ lk_011() {
   # the app's first view: the database answers, so there is no alert
   printf '<!doctype html><html><head><meta charset="utf-8">%s</head><body><div data-testid="conn-card">%s</div></body></html>\n' "$css" "$row" | tee "$d/site/conn/index.html" > "$d/site/conn2/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -6200,7 +6200,7 @@ lk_035() {
   printf "$page" "$css" '<label><button type="button" class="cb" role="switch" aria-checked="false" data-testid="show-verify-notes-toggle"></button> Show verify stories</label>' > "$d/site/switch/index.html"
   printf "$page" "$css" '<label><div data-testid="show-verify-notes-toggle" style="width:16px;height:16px"></div> Show verify stories</label>' > "$d/site/blank/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -6353,7 +6353,7 @@ std_q4a() {
 _sv_parity() {
   local d="$1" pw; pw="$(_pw_dir)"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7074,7 +7074,7 @@ PY
 }
 _cdp_copy() {   # <dir>: the shipped browser scripts, run where playwright resolves
   ln -sfn "$(_pw_dir)/node_modules" "$1/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$1/"
+  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$1/"
 }
 
 # --- project L TF-037: a desktop head measured before the app had moved to the screen ----------------
@@ -7213,7 +7213,7 @@ class H(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 PY
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
+  cp "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/server.py" "$port" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7406,7 +7406,7 @@ ch_022() {
   local d="$SCRATCH/ch022"; mkdir -p "$d"
   bash "$ROOT/tests/regression/ch022/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(_free_port)"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7821,7 +7821,7 @@ sv_023() {
   printf "$page" "$css" '<div class="card" data-testid="import-card"><table><tr><td><input type="checkbox" checked data-testid="import-tick"></td><td><b>Money</b></td></tr></table><label>Keep folders <input type="checkbox" checked data-testid="keep-toggle"></label></div><p><span data-testid="plain">Folders</span></p>' > "$d/docs/mockups/import.html"
   printf "$page" "$css" "<div class=\"card\" data-testid=\"import-card\"><table><tr><td><button type=\"button\" class=\"cb\" role=\"checkbox\" aria-checked=\"true\" data-state=\"checked\" data-testid=\"import-tick\">$tick</button></td><td><b>Money</b></td></tr></table><label>Keep folders <button type=\"button\" class=\"sw\" role=\"switch\" aria-checked=\"true\" data-testid=\"keep-toggle\"><span></span></button></label></div><p><span data-testid=\"plain\">$tick Folders</span></p>" > "$d/site/import/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7857,7 +7857,7 @@ sv_024() {
   printf "$page" "$css" '<span data-testid="library-tag">Area</span>' > "$d/site/library/index.html"
   printf "$page" "$css" '<span data-testid="library-tag" style="display:inline-block;width:0;overflow:hidden">Area</span>' > "$d/site/squeezed/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   sleep 1
@@ -7970,7 +7970,7 @@ sv_018() {
   printf "$page" "$css" '<a href="#" data-testid="nav-ideas" data-tf-phase="5">Ideas</a>' '<span class="badge" data-tf-phase="5">Member</span>' > "$d/docs/mockups/today.html"
   printf "$page" "$css" '' '' > "$d/site/today/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-mockup-parity.mjs" $PP "$UTILS/tf-mockup-seed.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   _wait_port "$port"
@@ -8023,7 +8023,7 @@ sv_019() {
   printf "$page" "$css" '' '' > "$d/site/rail/index.html"
   printf "$page" "$css" '' "$clash" > "$d/site/clash/index.html"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-text-fit.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS $(ls "$UTILS/tf-menus.mjs" 2>/dev/null) "$UTILS/tf-verify-screens.mjs" "$UTILS/tf-text-fit.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & local srv=$!
   _wait_port "$port"
@@ -8192,7 +8192,7 @@ goal_guard() {
 # Chatur's screens.json held; reachability() is a pure function, so no browser is needed.
 ch_023() {
   if ! command -v node >/dev/null 2>&1; then printf 'skipped: ch_023 — needs node\n'; return; fi
-  local d="$SCRATCH/ch023"; mkdir -p "$d"; cp "$UTILS/tf-menus.mjs" "$d/"
+  local d="$SCRATCH/ch023"; mkdir -p "$d"; cp "$UTILS/tf-menus.mjs" $(_tfh) "$d/"
   local out; out="$(cd "$d" && node --input-type=module -e "
 import { reachability } from './tf-menus.mjs';
 const screens = [{ name: 'Start', route: '/start?all=1', mockup: 'docs/mockups/start.html', anchors: ['start-list'] },
@@ -8224,7 +8224,7 @@ ch_025() {
   local d="$SCRATCH/ch025"; mkdir -p "$d"
   bash "$ROOT/tests/regression/ch025/make.sh" "$d"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(_tfh) "$UTILS/tf-theme.mjs" $MS "$UTILS/tf-menus.mjs" "$UTILS/tf-verify-screens.mjs" "$d/"
   local port; port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 "$d/server.py" "$port" "$d" >/dev/null 2>&1 & local srv=$!
   _wait_port "$port"

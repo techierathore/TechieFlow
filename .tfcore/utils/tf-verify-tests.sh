@@ -6,32 +6,13 @@
 #                                         [--filter <dotnet test filter>] [--no-build] [--from-log <log>] [--json-out <json>]
 #   bash .tfcore/utils/tf-verify-tests.sh --merge <tests-a.json> <tests-b.json>… [--json-out tests/.artifacts/verify/tests.json]
 #
-# Browser tests: `npx playwright test` over tests/verify/ (JSON reporter); unit tests: `tf-build.sh test`.
-# A test belongs to a row when its name STARTS with the row's id (tf-req-ids.py); a row only named later
-# in another test's name is listed under named_only_by_other_rows_tests (Chatur TF-012).
-# A row is PASS when a test carrying its id passed and none failed, FAIL when one failed (reason and
-# screenshot recorded), NOT-TESTED when every test carrying its id was SKIPPED, absent when none carries it.
-# A skipped clause is a third outcome, never a failure: `test.skip(!SEEDED, …)` says the state does
-# not exist in the data, which is not a defect (TF-022). Writes tests/.artifacts/verify/tests.json.
-# A suite too long for one command runs in parts (AppManager TF-013): `--shard N/M` (browser only) and
-# `--spec` each write their own playwright-<part>.json and tests-<part>.json; `--merge` combines the parts
-# into one tests.json, and a later run of the same test stands for it (Lekhak TF-007).
-# When tf-verify-list.sh was given a list of ids, the browser run keeps only the tests carrying them
-# (`--grep`), and is skipped when no row has a screen and no browser test names one (Lekhak TF-017).
-# On a project with several phase checklists, `ui`, `functional` and `all` keep only the tests carrying
-# the graded phase's row ids too, and the spec files that ran are printed (Sevak TF-021). A test left
-# out because its title carries no row id is printed by name as a finding and kept in tests.json.
-# `--list` names another list.json; `--all-specs` runs every browser test whatever the scope. Set-up tests
-# (@setup) run first; @boot:<kind> tests only on that boot; no unit tests while a head is up (tf-verify-around.sh).
-# `--filter "DisplayName~REQ-RAG-150"` runs only the unit tests it selects into tests-filter-<expr>.json, to
-# be merged: a memory-heavy test that skips itself when its whole project runs (TechieRag TF-010). Chatur TF-050: a unit
-# run longer than one call: `--no-build` (after one build) goes to `dotnet test`; `--from-log <log>` only parses the log
-# a cut-off call left once dotnet has finished it (refused while it has no end-of-run line), into the same JSON.
+# Test names start with a row id; --merge combines completed parts, latest result per test.
+# --filter selects a unit test part. --from-log reads only logs with a completion line.
 # The address reaches the tests as Verify:BaseUrl (Verify:CdpUrl for a desktop head) in testsettings.Local.json,
 # put back after (tf-verify-settings.py), and for now as BASE_URL / CDP_URL too (Lekhak TF-021). A Mac Catalyst head
 # (boot.json mode=appium) reaches them as APPIUM_URL, TF_BUNDLE_ID and TF_APP_PATH. Exit 0 ran (any results) · 2 nothing ran.
 set -uo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; source "$HERE/tf-limit.sh"; case " $* " in *" --merge "*|*" --from-log "*) ;; *" --no-browser "*) tf_self_limit unitTests "$@" ;; *) tf_self_limit browserTests "$@" ;; esac   # its time limit (owner, 12 Dec 2026)
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; source "$HERE/tf-limit.sh"; ORIGINAL=("$@")
 source "$HERE/tf-portable.sh"; source "$HERE/tf-verify-around.sh"; source "$HERE/tf-test-guard.sh"   # tf_read_lines (bash 3.2); tf_setup_first …
 tf_test_guard "$PWD"; # no spec or unit test writes to the project's own git repository (Chatur TF-037)
 BASE=""; TARGET=""; BROWSER=1; UNIT=1; OUT=""; SHARD=""; SPECS=(); MERGE=(); LIST="tests/.artifacts/verify/list.json"; ALLSPECS=0; FILTER=""
@@ -73,6 +54,7 @@ mkdir -p "$(dirname "$OUT")" tests/.artifacts/verify
 
 # ---- --merge: the parts into one tests.json, no test run ------------------------------------------
 if [[ ${#MERGE[@]} -gt 0 ]]; then
+  tf_test_inputs "${MERGE[@]}" || exit 2
   TF_HERE="$HERE" TF_OUT="$OUT" python3 - "${MERGE[@]}" <<'PY'
 import json, os, re, sys
 import importlib.util
@@ -168,7 +150,17 @@ for rid, names in sorted(mentioned.items()):
     print(f"  NO TEST {rid} — only named inside another row's passing test, which does not test it: {names[0]}")
 print(f"JSON: {os.environ['TF_OUT']}")
 PY
-  exit 0
+  [[ $? == 0 ]] || exit 2
+  rm -f "$OUT.attempt"; exit 0
+fi
+if [[ "${TF_LIMITED:-}" != *":$0" ]]; then
+  step=browserTests; [[ $BROWSER == 0 ]] && step=unitTests
+  TF_TEST_RUN="$(python3 -c 'import uuid;print(uuid.uuid4())')" || exit 2
+  export TF_TEST_RUN TF_TEST_STEP="$step"
+  for file in "$OUT.attempt" "$OUT"; do
+    printf '{"run":"%s","step":"%s","complete":false}\n' "$TF_TEST_RUN" "$step" >"$file.starting" && mv "$file.starting" "$file" || exit 2
+  done
+  [[ -n "${FROMLOG:-}" ]] || tf_self_limit "$step" ${ORIGINAL[@]+"${ORIGINAL[@]}"}
 fi
 
 source "$HERE/tf-lock.sh"; tf_take_lock "verify-tests${PART:+ $PART}"   # one browser check at a time
@@ -365,7 +357,13 @@ PY
     # the stamp on the project's drive: /tmp keeps WSL's clock and /mnt/c Windows', which drift apart
     mkdir -p tests/.artifacts; STAMP="$(mktemp tests/.artifacts/.unit-stamp.XXXXXX)"
     echo "unit tests: running; if this call is cut off, dotnet still writes the newest tests/.artifacts/build/*-test-*.log: once it ends, run again with --from-log <that log>"
-    UNITLINE="$(bash "$HERE/tf-build.sh" test ${TARGET:+"$TARGET"} -- "${UARGS[@]}" 2>&1 | grep -m1 -E '^(PASS|FAIL|NOT-RUN)' || true)"
+    raw="$(bash "$HERE/tf-build.sh" test ${TARGET:+"$TARGET"} -- "${UARGS[@]}" 2>&1)"; rc=$?
+    if [[ $rc == 124 ]]; then
+      grep -m1 "^STOPPED build .*run=$TF_TEST_RUN step=$TF_TEST_STEP" <<<"$raw" || echo "unit tests: command exit 124"
+      rm -f "$STAMP"; exit 124
+    fi
+    UNITLINE="$(grep -m1 -E '^(PASS|FAIL|NOT-RUN)' <<<"$raw")"
+    [[ -n "$UNITLINE" ]] || { echo "unit tests: no result (exit $rc)"; exit 2; }
     UNITLOG="$(sed -n 's/.*log \(tests\/\.artifacts\/build\/[^ ;]*\).*/\1/p' <<<"$UNITLINE" | head -1)"
     TRX="$(find . -name '*.trx' -newer "$STAMP" -not -path '*/node_modules/*' 2>/dev/null)"; rm -f "$STAMP"
     echo "unit tests: $UNITLINE"; [[ "$UNITLINE" != NOT-RUN* && "$UNITLINE" != *"refused its arguments"* ]] && ran_any=1
@@ -374,7 +372,7 @@ PY
   fi
 fi
 
-TF_UNNUM="${UNNUM:-}" TF_HERE="$HERE" TF_LIST="$LIST" TF_PWJSON="$PWJSON" TF_UNITLOG="$UNITLOG" TF_UNITLINE="$UNITLINE" TF_TRX="${TRX:-}" TF_OUT="$OUT" python3 - <<'PY'
+TF_UNNUM="${UNNUM:-}" TF_HERE="$HERE" TF_LIST="$LIST" TF_PWJSON="$PWJSON" TF_UNITLOG="$UNITLOG" TF_UNITLINE="$UNITLINE" TF_TRX="${TRX:-}" TF_OUT="$OUT.finished" python3 - <<'PY'
 import json, os, re
 import xml.etree.ElementTree as ET
 import importlib.util
@@ -578,7 +576,7 @@ try:
     unnumbered = json.load(open(os.environ.get("TF_UNNUM", ""), encoding="utf-8"))
 except Exception:
     pass
-json.dump({"reqs": reqs, "browser": browser, "unit": unit, "ran_at": ran_at, "named_only_by_other_rows_tests": mentioned,
+json.dump({"run":os.getenv("TF_TEST_RUN"),"step":os.getenv("TF_TEST_STEP"),"complete":True,"reqs": reqs, "browser": browser, "unit": unit, "ran_at": ran_at, "named_only_by_other_rows_tests": mentioned,
            "tests_older_than_row": predates, "unnumbered_not_run": unnumbered},
           open(os.environ["TF_OUT"], "w"), indent=1)
 p = sum(1 for r in reqs.values() if r["result"] == "PASS")
@@ -595,6 +593,7 @@ for rid, names in sorted(mentioned.items()):
     print(f"  NO TEST {rid} — only named inside another row's passing test, which does not test it: {names[0]}")
 for rid, w in sorted(predates.items()):
     print(f"  WARN {rid} — logged {w['logged']}, but tests carried its id from {w['tests_from']}: they may test something else; rename them or the row")
-print(f"JSON: {os.environ['TF_OUT']}")
+print("JSON:",os.environ['TF_OUT'].removesuffix('.finished'))
 PY
+[[ $? == 0 ]] && mv "$OUT.finished" "$OUT" || exit 2
 [[ $ran_any -eq 1 ]] && exit 0 || exit 2

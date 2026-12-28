@@ -12,13 +12,16 @@
 #
 # The reading of the command is .tfcore/hooks/tf_guard.py (mode run). Wired in .claude/settings.json →
 # hooks.PreToolUse for both matchers; the OpenCode plugin runs it for bash, edit, write and apply_patch.
-# Exit 2 + stderr = BLOCK. Fails open (exit 0) when python3 or the module is missing.
+# Exit 2 + stderr = BLOCK. Require a successful, explicit answer.
 
 INPUT="$(cat)"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-command -v python3 >/dev/null 2>&1 && [[ -f "$HERE/tf_guard.py" ]] || exit 0
-OUT="$(TF_HOOK_INPUT="$INPUT" python3 "$HERE/tf_guard.py" run "${CLAUDE_PROJECT_DIR:-${TF_PROJECT_DIR:-}}" 2>/dev/null </dev/null)"
+refuse() { echo "this command could not be checked: $1" >&2; exit 2; }
+command -v python3 >/dev/null 2>&1 || refuse 'python3 missing'
+[[ -f "$HERE/tf_guard.py" ]] || refuse 'checker missing'
+OUT="$(TF_HOOK_INPUT="$INPUT" python3 "$HERE/tf_guard.py" run "${CLAUDE_PROJECT_DIR:-${TF_PROJECT_DIR:-}}" 2>/dev/null </dev/null)" || refuse 'checker crashed'
 case "$(printf '%s' "$OUT" | head -1)" in
   "BLOCK "*) printf '%s\n' "$OUT" | tail -n +2 >&2; exit 2 ;;
-  *) exit 0 ;;
+  ALLOW) exit 0 ;;
+  *) refuse 'no clear answer' ;;
 esac

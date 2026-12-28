@@ -32,9 +32,12 @@
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/.tfcore/utils/tf-limit.sh"
+ROWS=(); SHOTARGS=()
 APP="TrStudio"; FROM=""; BASEF=""; TESTS=1; PHASES=(); UNIT=1; KEEP=0; ONLY_NEW=0; ONLY_OLD=0; HEAD=""; SCREENS=(); MODE=named; CHANGED=()
 while [ $# -gt 0 ]; do
   case "$1" in
+    --rows) shift; while [[ $# -gt 0 && "$1" != --* ]]; do ROWS+=("$1"); shift; done
+      [[ ${#ROWS[@]} -gt 0 ]] || { echo "name the rows"; exit 2; } ;;
     --from) FROM="${2:-}"; shift 2 ;; --base) BASEF="${2:-}"; MODE=affected; shift 2 ;; --phase) PHASES+=("${2:-}"); shift 2 ;;
     --head) HEAD="${2:-}"; shift 2 ;; --screen) SCREENS+=("${2:-}"); shift 2 ;;
     --affected) MODE=affected; shift ;; --full) MODE=full; shift ;; --faults-only) MODE=faults; shift ;;
@@ -44,6 +47,11 @@ while [ $# -gt 0 ]; do
     *) APP="$1"; shift ;;
   esac
 done
+if [[ ${#ROWS[@]} -gt 0 ]]; then
+  [[ $MODE == named && ${#PHASES[@]} == 1 && ${PHASES[0]} =~ ^[1-9][0-9]*$ && $ONLY_OLD$ONLY_NEW == 00 ]] ||
+    { echo "real-app check: --rows needs one named phase, not a release check"; exit 2; }
+  HEAD="${HEAD:-web}"
+fi
 case "$HEAD" in ""|web|mac) ;; *) echo "real-app check: --head is web or mac"; exit 2 ;; esac
 if [ -n "$HEAD" ] || [ ${#PHASES[@]} -gt 0 ] || [ ${#SCREENS[@]} -gt 0 ] || [ "$UNIT" = 0 ]; then
   [ "$MODE" = named ] || { echo "real-app check: named parts and omitted tests cannot be combined with release proof"; exit 2; }
@@ -213,7 +221,7 @@ web_side() {   # <old|new> <phase> [list]
     fi
     SAVED_FIXTURES=1
   fi
-  step "$n-screens" bash $U/tf-verify-screens.sh --list $V/list.json --base "$BASE" ${RV[@]+"${RV[@]}"} ${LP[@]+"${LP[@]}"}
+  step "$n-screens" bash $U/tf-verify-screens.sh --list $V/list.json --base "$BASE" ${SHOTARGS[@]+"${SHOTARGS[@]}"} ${RV[@]+"${RV[@]}"} ${LP[@]+"${LP[@]}"}
   [ -f "$U/tf-mac-start.mjs" ] && [ -z "$ONLY" ] && cp $V/screens.json "$WEBL/p$P-screens.json" 2>/dev/null   # the web head's lists, for a later Mac-only run
   if [ "$ONLY" = list ]; then bash $U/tf-verify-boot.sh stop > /dev/null 2>&1; cp $V/screens.json "$OUT/$n-screens.json" 2>/dev/null; return; fi
   ARGS="$(python3 - $V/list.json "$(cfg route_values | tr '\n' ' ')" <<'PY'
@@ -251,7 +259,9 @@ mac_side() {   # <old|new> <phase>
   local S="$1" P="$2" URL MP NAV=() x START=() WL
   while IFS= read -r x; do [ -n "$x" ] && NAV+=(--nav "$x"); done < <(cfg mac_nav)
   x="$(cfg mac_sign_out)"; [ -z "$x" ] || NAV+=(--sign-out "$x")
-  if [ -f "$U/tf-mac-start.mjs" ]; then
+  if [[ ${#ROWS[@]} -gt 0 ]]; then
+    START=(--click-through)
+  elif [ -f "$U/tf-mac-start.mjs" ]; then
     WL="$OUT/$S-p$P-screens.json"   # this run's web head: its tests are what the Mac verdict reads, never an older run's
     if ! grep -q '"controls"' "$WL" 2>/dev/null; then web_side "$S" "$P" list; WL="$OUT/$S-p$P-weblist-screens.json"; fi
     for x in "$OUT"/$S-p*-screens.json "$WEBL"/p*-screens.json; do [ -f "$x" ] && [ "$x" != "$WL" ] && WL="$WL,$x"; done   # the screen on view may be another phase's
@@ -274,7 +284,7 @@ mac_side() {   # <old|new> <phase>
   fi
   local MPAR=(); while IFS= read -r x; do [ -n "$x" ] && MPAR+=(--screen "$x"); done < <(cfg mac_parity)
   [ ${#MPAR[@]} -eq 0 ] || step "$S-mac-p$P-mockup" bash $U/tf-mockup-parity.sh --appium "$URL" "${MPAR[@]}" --list $V/list.json --json-out $V/parity.json
-  step "$S-mac-p$P-screens" bash $U/tf-verify-screens.sh --appium "$URL" --list $V/list.json ${NAV[@]+"${NAV[@]}"} ${START[@]+"${START[@]}"} ${RV[@]+"${RV[@]}"}
+  step "$S-mac-p$P-screens" bash $U/tf-verify-screens.sh --appium "$URL" --list $V/list.json ${SHOTARGS[@]+"${SHOTARGS[@]}"} ${NAV[@]+"${NAV[@]}"} ${START[@]+"${START[@]}"} ${RV[@]+"${RV[@]}"}
   step "$S-mac-p$P-verdict" bash $U/tf-verify-verdict.sh "$APP" --started "$STARTED"
   cp $V/verdicts.json "$OUT/$S-mac-p$P-verdicts.json" 2>/dev/null
   for x in screens parity list; do cp $V/$x.json "$OUT/$S-mac-p$P-$x.json" 2>/dev/null; done
@@ -294,6 +304,15 @@ side() {   # <old|new>: the verify of every phase of the set on the copy, with t
     bash $U/tf-verify-boot.sh stop > /dev/null 2>&1
     rm -f $V/*.json; [ -f "$OUT/ledger-before.json" ] && cp "$OUT/ledger-before.json" docs/.last-verify.json   # each phase starts from the app's own record
     step "$S-p$P-list" bash $U/tf-verify-list.sh "$APP" all --phase "$P" || { echo "real-app check: phase $P could not be listed ($OUT/$S-p$P-list.log)"; exit 2; }
+    if [[ ${#ROWS[@]} -gt 0 ]]; then
+      python3 "$PY_" select "$V/list.json" "${ROWS[@]}" || exit 2
+      SHOTARGS=(--shots-dir "$OUT/$HEAD")
+      if [[ "$APP:$HEAD" == TrStudio:mac ]]; then
+        TF_PROMPT_SCREEN="$(python3 -c 'import json,sys; print(next((s["name"] for s in json.load(open(sys.argv[1]))["screens"] if "REQ-FN-171" in s["rows"]), ""))' "$V/list.json")"
+        export TF_PROMPT_SCREEN
+      fi
+      cp "$V/list.json" "$OUT/selection.json"
+    fi
     [ ${#SCREENS[@]} -eq 0 ] || python3 - $V/list.json ${SCREENS[@]+"${SCREENS[@]}"} <<'PY'
 import json, sys   # --screen: only the named screens are driven, and only their rows graded
 d = json.load(open(sys.argv[1])); keep = set(sys.argv[2:])
@@ -309,10 +328,14 @@ PY
 }
 
 # old: the framework the app has today. new: this framework, put into the copy exactly as it would go into the app.
-[ $ONLY_NEW -eq 1 ] || side old
+[ $ONLY_NEW -eq 1 ] || [ ${#ROWS[@]} -gt 0 ] || side old
 [ $ONLY_OLD -eq 0 ] || { echo "real-app check: old half kept in $OUT; run --only-new to compare"; exit 0; }
 step update env TF_REAL_APP_CHECK=off bash "$ROOT/update-framework.sh" "$COPY" || { echo "real-app check: update-framework.sh failed on the copy ($OUT/update.log)"; exit 2; }
 side new
+if [[ ${#ROWS[@]} -gt 0 ]]; then
+  python3 "$PY_" rows "$OUT" "$APP" "${PHASES[0]}" "$HEAD" "$T0" "${ROWS[@]}"
+  exit $?
+fi
 if [ -n "$FAULTS_PID" ]; then wait "$FAULTS_PID"; PROOF+=(--faults-exit "$?"); fi
 OLD=(); NEW=()
 for f in "$OUT"/old-p*-verdicts.json "$OUT"/old-mac-p*-verdicts.json; do [ -f "$f" ] && OLD+=("$f"); done

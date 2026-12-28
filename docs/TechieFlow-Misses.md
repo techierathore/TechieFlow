@@ -3,16 +3,39 @@
 | | |
 |---|---|
 | App | TechieFlow |
-| Count | 522 logged: 72 open, 441 fixed, 1 will not fix, 8 withdrawn |
+| Count | 545 logged: 95 open, 441 fixed, 1 will not fix, 8 withdrawn |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
-| Updated | 2026-12-14 |
+| Updated | 2026-12-26 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (72)
+## Open (95)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
+| MISS-TechieFlow-20261226-09 | 2026-12-26 by agent-review | the check was too weak | the unit-test wrapper dropped its inner build's STOPPED line and exit code and counted an empty line as a finished run. An outer stop could not mark the wrapper's result, and a step's own exit 124 can be reported as a stop (found in the last correction). This is TechieRag's open entry TF-014. |
+| MISS-TechieFlow-20261226-08 | 2026-12-26 by agent-review | the check was too weak | the closing page named `--affected` for six rows, five of them outside the configured phases. |
+| MISS-TechieFlow-20261226-07 | 2026-12-26 by agent-review | the framework never said it | no rule asks for a recorded old run behind "fails on the old code". The closing page of 25 December claimed it for all thirteen, and the close reply claimed it for a case with none recorded. The first pass sorted it as ignored. No written rule or enforcement exists to have been ignored, so the sort |
+| MISS-TechieFlow-20261226-06 | 2026-12-26 by agent-review | the check was too weak | the TechieRag version test lost the checker's exit code and accepted zero PASS lines (`tr_013`). |
+| MISS-TechieFlow-20261226-05 | 2026-12-26 by agent-review | the check was too weak | the dropdown check counted any wrap as clipping, measured the inner list rather than the panel that sets its width, and could not see a label cut at the bottom. This is TrBlazeUI's open entry TF-011. The first pass sorted it as spec; spec is for an app's own spec. |
+| MISS-TechieFlow-20261226-04 | 2026-12-26 by agent-review | the check was too weak | the Mac typing helper counted an unreadable field as success, could type twice, and its caller ignored the answer. This is the repair of TrStudio TF-026, marked fixed. |
+| MISS-TechieFlow-20261226-03 | 2026-12-26 by agent-review | the check was too weak | the chooser matched the route value anywhere in the row and clicked a lone button on a row that did not match. This is the repair of AstroLyfe TF-099, marked fixed. |
+| MISS-TechieFlow-20261226-02 | 2026-12-26 by agent-review | the check was too weak | the settings guard's value pattern did not compile; the guard and its outer shell hook let a command through when the check threw, crashed, was missing or answered oddly; and its test never reached the value check. This is the repair of Sevak TF-065, marked fixed. |
+| MISS-TechieFlow-20261226-01 | 2026-12-26 by agent-review | the check was too weak | cleanup outside the project trusted a "new" mark kept from an earlier run and the folder the entry sat in, cleared a whole preferences domain, and its test reached this Mac's real preferences. The closing check also read an unreadable watch file as "nothing written" and let the turn end (`.tfcore/ut |
+| MISS-TechieFlow-20261225-14 | 2026-12-25 by production | the app's spec | TrStudio TF-026: tf-appium.mjs type reads a web-view box before it settles, clears it without checking, and types the text a second time. |
+| MISS-TechieFlow-20261225-13 | 2026-12-25 by production | the app's spec | TrBlazeUI TF-010: the screen check treats a picker pop-up whose buttons change only the pop-up as a command menu and reports its buttons as doing nothing. |
+| MISS-TechieFlow-20261225-12 | 2026-12-25 by production | the app's spec | TechieRag TF-013: tf-ci-repro skips a step it cannot reproduce and its outputs expand to nothing, so a later build step fails on an empty version. |
+| MISS-TechieFlow-20261225-11 | 2026-12-25 by production | the app's spec | TechieRag TF-012: the closing check demands removal of a preferences file the booted app wrote outside the project, while the run guard refuses the only way to remove it. |
+| MISS-TechieFlow-20261225-10 | 2026-12-25 by production | the app's spec | TechieRag TF-011: the verify boot builds and starts a Mac Catalyst head and waits 30 s even when the verify list names no screen to drive. |
+| MISS-TechieFlow-20261225-09 | 2026-12-25 by production | the app's spec | Sevak TF-065: the database check asks to move a setting to Verify:Db:Server, the run may write the new key but is refused clearing the old one, so check 3 keeps failing. |
+| MISS-TechieFlow-20261225-08 | 2026-12-25 by production | the check was too weak | Sevak TF-064: tf-testsettings.py show prints a connection string with its password when the key's name does not look secret. |
+| MISS-TechieFlow-20261225-07 | 2026-12-25 by production | the app's spec | Chatur TF-065: tf-log-miss.sh records found_by owner by default even when a build or verify found the fault, and has no way to name the check that found it. |
+| MISS-TechieFlow-20261225-06 | 2026-12-25 by production | the app's spec | AstroLyfe TF-098: with no project named, the verify boot picks an API project under src that serves no screens instead of the test web host under tests. |
+| MISS-TechieFlow-20261225-05 | 2026-12-25 by production | the app's spec | AstroLyfe TF-096: the verify record step says the sign-in failed for rows that were not measured for another reason. |
+| MISS-TechieFlow-20261225-04 | 2026-12-25 by production | the framework never said it | AstroLyfe TF-099: the menu check cannot follow a chooser page (a list, then a row's action) before a route that needs a value, so it calls the page unreachable. |
+| MISS-TechieFlow-20261225-03 | 2026-12-25 by production | the app's spec | AstroLyfe TF-100: the menu walk calls an item 'does nothing' when its page is the one already open, and never tries it from another page. |
+| MISS-TechieFlow-20261225-02 | 2026-12-25 by production | the app's spec | AstroLyfe TF-AL-2026-12-22-a: tf-verify-screens.mjs ends with a protocol error when it closes a browser context that is already gone, so screens.json is never written and every row reads NOT-DRIVEN. |
+| MISS-TechieFlow-20261225-01 | 2026-12-25 by owner | the framework never said it | The framework has no command for changing itself: a change to TechieFlow ran as a hand-written job that copied the Maintenance contract into each prompt, so a step could be skipped and nothing stopped a change to a document the owner reviews before his yes. |
 | MISS-TechieFlow-20261212-06 | 2026-12-12 by owner | the check was too weak | The suite guard refused an edit of a test script while no suite was running: a command that only names a suite's path (bash -n tests/faults/run.sh, or a path string in a here-doc) counts as a suite start and renews its 10-second mark, and a here-doc program is assumed to write under .tfcore |
 | MISS-TechieFlow-20261212-05 | 2026-12-12 by owner | the check was too weak | The Mac compare fails Chatur's Appearance screen on a sample Run button inside an inert theme picture: the web head's control list counts controls inside inert, the Mac's accessibility tree rightly leaves them out |
 | MISS-TechieFlow-20261212-04 | 2026-12-12 by owner | said and ignored | Making a source copy of Chatur, the agent ran cp on tests/verify/test-settings.json and the secrets guard refused it; the agent also logged a test miss reading only 'x test' (MISS-TechieFlow-20261212-01) while learning the logger's options |

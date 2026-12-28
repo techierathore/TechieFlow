@@ -240,7 +240,76 @@ def last_full_line(s):
     return f"Last full run (every phase, both heads): {lf['date']} on {lf.get('app')}, {days} day(s) ago. It is the weekly library run: --full."
 
 
+def named_rows(folder, app, phase, head, start, *ids):
+    from pathlib import Path
+    out = Path(folder).resolve()
+    prefix = "new-" + ("mac-" if head == "mac" else "") + "p" + phase
+    def read(name):
+        try:
+            return json.loads((out / (name+".json")).read_text())
+        except (ValueError, OSError):
+            return {}
+    listing = read("selection")
+    results = read(prefix+"-verdicts")
+    screens = read(prefix+"-screens")
+    rows = []
+    for rid in ids:
+        names = [s["name"] for s in listing.get("screens",[]) if rid in s.get("rows",[])]
+        name = names[0] if len(names)==1 else None
+        sc = next((s for s in screens.get("screens",[]) if name and s["name"]==name),{})
+        verdict = next((v for v in results.get("rows",[]) if v["id"]==rid),{})
+        if str(results.get("phase"))!=phase or results.get("app",app)!=app:
+            verdict = {}
+        measured = verdict.get("verdict","")
+        row = dict(id=rid, app=app, phase=phase, head=head, run=out.parent.name, screen=name,
+                   verdict=measured, screenshot=None, time=None, status="not measured", reason="never reached")
+        rows.append(row)
+        reached = sc and sc.get("render") not in (None,"UNREACHABLE","NOT-MEASURED")
+        if reached:
+            row["reason"]="no screenshot from this run"
+            for w in sc.get("widths",[]):
+                if not w.get("screenshot"):
+                    continue
+                shot = Path(w["screenshot"])
+                if shot.is_symlink() or not shot.resolve().is_relative_to(out/head):
+                    row["reason"]="screenshot from another run or head"
+                    continue
+                if shot.is_file() and shot.stat().st_size and shot.stat().st_mtime>=float(start):
+                    row.update(screenshot=str(shot),time=shot.stat().st_mtime,reason="a screenshot alone is no pass")
+                    break
+        if measured=="FAIL" or measured.endswith("-FAIL"):
+            row.update(status="failed",reason="measured failure")
+        elif measured=="PASS" and row["screenshot"] and not held_by(verdict):
+            row.update(status="passed",reason="measured pass")
+        if rid=="REQ-FN-171" and app=="TrStudio" and row["status"]!="failed":
+            detail=sc.get("prompt",{}) if head=="mac" else {}
+            row["typing"]=detail.get("why","not measured")
+            if row["typing"]=="the box holds different text":
+                row.update(status="failed",reason="measured failure: different text")
+            elif not (detail.get("ok") and row["typing"]=="read back exact"):
+                row.update(status="not measured",reason="no exact long-text record")
+    rc=1 if any(r["status"]=="failed" for r in rows) else 4 if not rows or any(r["status"]!="passed" for r in rows) else 0
+    for r in rows:
+        print(r["id"],r["status"],r["reason"])
+    (out/"rows.json").write_text(json.dumps(rows,indent=2))
+    (out/"result.json").write_text(json.dumps(dict(exit=rc,release=False,rows=len(rows))))
+    return rc
+
+
 def main(argv):
+    if argv and argv[0]=="rows":
+        return named_rows(*argv[1:])
+    if argv and argv[0]=="select":
+        d=json.load(open(argv[1]))
+        want=set(argv[2:])
+        missing=want-{r["id"] for r in d["rows"]}
+        if missing:
+            print("not in this phase:",*sorted(missing))
+            return 2
+        d["rows"]=[r for r in d["rows"] if r["id"] in want]
+        d["screens"]=[s for s in d["screens"] if want.intersection(s.get("rows",[]))]
+        json.dump(d,open(argv[1],"w"))
+        return 0
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
         return 0

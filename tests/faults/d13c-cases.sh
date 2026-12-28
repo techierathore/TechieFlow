@@ -104,7 +104,7 @@ words_12() {
   printf "$p" "<div data-testid=\"bar\"><button data-testid=\"save\">${ic}Save all</button><button data-testid=\"reset\">Reset</button><button data-testid=\"help\">Help</button><button data-testid=\"export\">Export</button><table data-testid=\"grid\"><thead><tr><th>Name</th><th>Tier</th><th>Cost</th></tr></thead></table><span data-testid=\"note\">Two runs left</span><button data-testid=\"sample-btn\">Open MyProject</button><button data-testid=\"archive-x\">Archive</button></div>" > "$d/site/x/index.html"
   printf '{"screens": [{"name": "X", "route": "/x/", "mockup": "docs/mockups/x.html", "rows": ["REQ-UI-001"]}]}\n' > "$d/list.json"
   ln -sfn "$pw/node_modules" "$d/node_modules"
-  cp "$UTILS/tf-login.mjs" "$UTILS/tf-theme.mjs" "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-mockup-words.mjs" "$d/"
+  cp "$UTILS/tf-login.mjs" $(ls "$UTILS/tf-close.mjs" "$UTILS/tf-chooser.mjs" "$UTILS/tf-popup.mjs" 2>/dev/null) "$UTILS/tf-theme.mjs" "$UTILS/tf-mockup-seed.mjs" "$UTILS/tf-mockup-words.mjs" "$d/"
   port="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
   python3 -m http.server "$port" --bind 127.0.0.1 --directory "$d/site" >/dev/null 2>&1 & srv=$!
   _n30_wait_port "$port"

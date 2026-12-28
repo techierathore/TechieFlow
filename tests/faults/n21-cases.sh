@@ -75,7 +75,7 @@ tf_061() {
   out="$(_tf061_run "$d")"; got="$(_tf061_got "$d" 2>&1)"
   [[ "$got" == "001=FAIL/FAIL 078=NOT-MEASURED/Implemented 079=NOT-MEASURED/Implemented 081=NOT-MEASURED/Verified gates:001 misses:001" ]] \
     && grep -q '| REQ-UI-081 | Routing column | Verified | 100% | .*not measured — sign-in failed' "$d/docs/Fx-Checklist.md" \
-    && grep -q 'not measured, the sign-in failed: 3 row(s)' <<<"$out" \
+    && grep -q 'not measured: 3 row(s)' <<<"$out" && grep -q 'not measured — sign-in failed.*078' <<<"$out" \
     && ok tf_061a "sign-in failed: the three rows behind it are not measured and keep their status, no gate record, no miss; the Sign-in row still fails" \
     || bad tf_061a "$got // $(grep 'REQ-UI-081' "$d/docs/Fx-Checklist.md" | cut -c1-160)"
   _tf061_fx "$d"; _tf061_ev "$d" none no "$wait"
