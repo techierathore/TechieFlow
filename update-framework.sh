@@ -43,7 +43,6 @@ fi
 # Force-overwritten (framework — reference repo is source of truth):
 #   .tfcore/{tasks,templates,agents,checklists,data,utils,hooks}/ (stock workflows/agent-teams trimmed)
 #   .tfcore/{enhanced-ide-development-workflow,user-guide,working-in-the-brownfield}.md
-#   .tfcore/install-manifest.yaml
 #   .tfcore/TOKEN-GUIDE.md
 #   .claude/commands/TechieFlow/ subtree (TechieFlow agents + skills)
 #   .opencode/command/ root top-level short-form commands (e.g. /generate-html)
@@ -365,7 +364,7 @@ for dir in "${FRAMEWORK_SUBDIRS[@]}"; do
 done
 
 # Top-level .tfcore/*.md framework docs — overwrite individually
-for f in enhanced-ide-development-workflow.md user-guide.md working-in-the-brownfield.md install-manifest.yaml TOKEN-GUIDE.md; do
+for f in enhanced-ide-development-workflow.md user-guide.md working-in-the-brownfield.md TOKEN-GUIDE.md; do
   if [[ -f "$TEMPLATE/.tfcore/$f" ]]; then
     if [[ $DRY_RUN -eq 1 ]]; then
       rsync $RSYNC_FLAGS "$TEMPLATE/.tfcore/$f" ".tfcore/$f" || true

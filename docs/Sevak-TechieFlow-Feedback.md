@@ -4,15 +4,28 @@
 |---|---|
 | App | Sevak |
 | Upstream | TechieFlow |
-| Updated | 2026-12-05 (TF-062 answered as fixed upstream on 2026-11-30; TF-063 fixed upstream; in this project's `.tfcore/` from the framework update of the same day) · 2026-11-28 (TF-046 and TF-061 fixed upstream, in this project's `.tfcore/` from the framework update of 2026-11-29) · 2026-11-27 (handoff: entries sorted by severity; TF-020 merged into TF-024; missing fields filled on TF-017 to TF-020, TF-033 to TF-038 and TF-044) · 2026-11-22 (triage-and-fix: TF-046 filed) · 2026-11-12, evening (TF-031 and TF-032 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-12 (TF-026 to TF-030 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-11, evening (triage-and-fix: TF-025 re-checked and closed; TF-027 to TF-030 filed) · 2026-11-11, second run (TF-026 filed) · 2026-11-11 (triage-and-fix: TF-018 to TF-020, TF-023 and TF-024 re-checked and closed; TF-025 filed) · 2026-11-10, second run (TF-017, TF-018, TF-019 and TF-022 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-10 (TF-020, TF-021, TF-023 and TF-024 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-09 evening (TF-021 to TF-023 added in the phase 4 build: scope `all` runs every phase's specs on one boot; the boot script's head count) · 2026-11-09 (TF-018 to TF-020 added in phase 4 fix cycle 1; TF-018 blocks) · 2026-11-05 (TF-015 and TF-016 fixed upstream, ship in TechieFlow v1.3.0) |
+| Updated | 2026-12-29 (TF-066 confirmed and answered, not repaired yet) · 2026-12-05 (TF-062 answered as fixed upstream on 2026-11-30; TF-063 fixed upstream; in this project's `.tfcore/` from the framework update of the same day) · 2026-11-28 (TF-046 and TF-061 fixed upstream, in this project's `.tfcore/` from the framework update of 2026-11-29) · 2026-11-27 (handoff: entries sorted by severity; TF-020 merged into TF-024; missing fields filled on TF-017 to TF-020, TF-033 to TF-038 and TF-044) · 2026-11-22 (triage-and-fix: TF-046 filed) · 2026-11-12, evening (TF-031 and TF-032 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-12 (TF-026 to TF-030 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-11, evening (triage-and-fix: TF-025 re-checked and closed; TF-027 to TF-030 filed) · 2026-11-11, second run (TF-026 filed) · 2026-11-11 (triage-and-fix: TF-018 to TF-020, TF-023 and TF-024 re-checked and closed; TF-025 filed) · 2026-11-10, second run (TF-017, TF-018, TF-019 and TF-022 fixed upstream, in `.tfcore/`; no entry is open) · 2026-11-10 (TF-020, TF-021, TF-023 and TF-024 fixed upstream, in `.tfcore/` from the framework update of the same day) · 2026-11-09 evening (TF-021 to TF-023 added in the phase 4 build: scope `all` runs every phase's specs on one boot; the boot script's head count) · 2026-11-09 (TF-018 to TF-020 added in phase 4 fix cycle 1; TF-018 blocks) · 2026-11-05 (TF-015 and TF-016 fixed upstream, ship in TechieFlow v1.3.0) |
 
 ## Summary
 
-49 entries: 0 blocking now, 0 open, 19 fixed upstream and not yet re-checked, 30 closed.
+50 entries: 0 blocking now, 1 open (TF-066), 19 fixed upstream and not yet re-checked, 30 closed.
 
 Nothing is blocked. TF-040 to TF-044 were re-checked on the Sevak app from a separate copy on 16 to 17 Nov and closed. Entries are sorted by severity; TF-020 is merged into TF-024 (the same expected and actual) and sits under it.
 
 ## Entries
+
+### TF-066 — An entry whose fix turns out to be missing cannot be opened again: the feedback reader keeps counting it as fixed (minor, found 2026-12-29 in Sevak verify)
+
+- **Status:** open
+- **Blocks:** no — the entry's own text (TF-063) says it is open again, and this run went on.
+- **Severity:** minor
+- **Repro:** TF-063's reply says the sweep keeps a folder holding `.tf-keep`. Re-checked here on 29 Dec 2026, the fix is not in this project's `.tfcore/`, so the entry's Status line was changed to "open again 2026-12-29" with the evidence. `bash .tfcore/utils/tf-feedback.sh Sevak` still lists `TF-063 fixed 2026-12-05`, and adds a note asking for the Status line to be changed back to what the reply says. `tf-status-facts.sh` copies that count into the project status.
+- **Expected:** a project can mark an answered entry open again after a re-check, for example with `tf-feedback.sh <App> --reopen <ID> "<what you ran and what it showed>"`, and the counts follow it.
+- **Actual:** the reader takes the words `fixed upstream` anywhere in the entry's text, the reply included, as the state, and has only `--close`.
+- **Encountered in:** Sevak `*verify all --phase all`, 29 Dec 2026.
+- **Workaround:** the reopened state is written in the entry's Status line and in the project status's Known blockers; the counts stay wrong until the reader can reopen.
+- **Suggested fix:** add `--reopen <ID> "<evidence>"` beside `--close`, writing a dated reopen line that the reader ranks above the reply's words. Also ship the TF-063 sweep change (`.tf-keep`, `artifactKeep:`) in the next framework update this project takes.
+- **Reply (TechieFlow team, 2026-12-29):** Confirmed; not repaired yet. The reader has no way to open an entry again, and our own list of unanswered entries missed TF-063 for the same reason. `--reopen` beside `--close`, and a Status line "open again" with its date, are written and tested on a copy (case `sv_066`); they wait for the owner's yes, because they change files every project receives. Until then keep the entry as you wrote it, and name it in the project status. About TF-063: the change is in `.tfcore/hooks/tf_sweep.py`, which `sweep-artifacts.sh` starts, and it is in the Sevak folder on the owner's Mac. The copy your run used still held the files of 16 November, so that machine needs the framework update. After it, `tests/.artifacts/models/.tf-keep` keeps the models.
 
 ### TF-065 — The database check asks for a setting to move, and a run may add the new key but not clear the old one (minor, found 2026-12-15 in Sevak build-phase)
 

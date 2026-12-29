@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-12-26, Mac mini. 77/77 new cases passed; wider checks failed. Claude reviews next. No release clearance. |
-| Branch | Work since Session 3 is on `dev`. The owner commits. |
+| Last updated | 2026-12-29, Mac mini. The build is one command and green here in both time zones, browser cases included. GitHub's run awaits the owner's check-in. |
+| Branch | Work goes to a branch and reaches `main` through a green pull request (Release Guide §3). A release refuses a commit whose build is not green. The owner commits. |
 
 ---
 
@@ -26,7 +26,7 @@ Alongside the work the framework measures the work: five append-only streams und
 |---|---|
 | `docs/TechieFlow-How-It-Works.md` | What every command does, what surrounds it, what it costs, where the design falls short. |
 | `docs/TechieFlow-Document-Schemas.md` | The required shape, size and row rules of every document the framework produces. |
-| `docs/TechieFlow-Requirements.md` | 107 requirements, 75 graded (58 passed, 17 failed). FR-102–106 reserved. |
+| `docs/TechieFlow-Requirements.md` | 107 requirements, 75 graded, all passing. FR-102–106 reserved. |
 | `docs/TechieFlow-Telemetry-Explained.md` | The five report numbers, with real figures and the sentence to say about each. |
 | `docs/TechieFlow-Reset-Plan-2026-09-04.md` | The seven sessions that shrank the framework, one Done line each. |
 | `README.md` | How a person installs it and drives it. |
@@ -42,7 +42,7 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 2. **Day-1, stage 1.** `*day1-greenfield <App>` or `*day1-brownfield <App>` asks the stack questions and the application's size and kind, then produces the Architecture, the BRD and the mockups, linked to each other. It runs to completion in YOLO mode and stops there, because the next thing is the owner's review.
 3. **Day-1, stage 2.** On the owner's go-ahead: the checklist through `*split-brd`, then Coding Standards, PROJECT-STATUS, CLAUDE.md, AGENTS.md and the UsageGuide. The owner never types `*split-brd` by hand.
 4. **Build.** After `*estimate-phase`, `*build-phase <App>` clusters every open row, routes `REQ-UI-` to trblazeui and `REQ-RAG-` to techierag, builds the rest itself, smoke-tests each screen it touched, then chains the verifier. A pass ends when every row is at least Implemented, never with "run me again".
-5. **Verify.** `*verify ui|functional|all|<REQ list> [--phase N|all]` boots the application, drives it, and applies seven checks in a fixed order: build, acceptance, data, visual, assets, speed, standards. The first that fails is recorded. Only a verify run may write `Verified`.
+5. **Verify.** `*verify ui|functional|all|<REQ list> [--phase N|all]` boots the application, drives it, and applies eight checks in a fixed order: build, test-users, acceptance, render, assets, visual, mockup, speed. The first that fails is recorded. Only a verify run may write `Verified`.
 6. **Bugs.** `*triage-issues` analyses and never touches code. `*fix-issues` repairs. `*triage-and-fix` runs the owner's whole sequence unattended. `*owner-findings` runs amend, build, fix and verify on the owner's findings in one go. `*log-miss` records one sentence.
 7. **Ship.** `*handoff-phase`, then the owner's testing, then `*deploy-checklist <App> <pipeline-document>` after UAT.
 8. **Anytime.** `*amend-docs` for a change, `*refresh-status` after an interrupted run, `*devguide` and `*productguide` for the guides, `*metrics` for the report.
@@ -97,7 +97,7 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 | `.tfcore/routing.yaml` | Which model tier runs which command, per harness; the fallback chain each tier drops to when a model is limited; how each harness is paid for. Per project, owner-tuned. `docs/TechieFlow-Routing-Guide.md` is the plain version. |
 | `.claude/commands/TechieFlow/` | The Claude Code mirror of the personas and tasks. Byte-identical to `.tfcore/`. |
 | `opencode.jsonc`, `.opencode/` | OpenCode's registrations and its guard-bridge plugin. There is no OpenCode mirror; it reads `.tfcore/` through file references. |
-| `tests/` | The self-tests: `mirror`, `doc-check`, `bugs`, `verify`, `goal`, `routing`, `requirements`, `portability` (stock-Mac shell), and `regression` (one case per defect a project found). `tests/run-all.sh` runs them side by side. |
+| `tests/` | The self-tests: `mirror`, `doc-check`, `bugs`, `verify`, `goal`, `routing`, `requirements`, `portability` (stock-Mac shell), `regression` and `faults` (one case per defect). **`tests/run-all.sh` is the build**: every suite, both time zones, about 10 minutes; GitHub runs the same command. |
 | `scaffold-*.sh`, `update-framework.sh` | Deploy the framework into a project, or refresh it. |
 
 ---
@@ -121,10 +121,9 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | Unproved on hardware: window restore, NAT fallback, launch guards. | Maintainer |
 | Chatur and TrStudio: change tests before verifying (1 Dec replies). | Projects |
 | TfLens must read misses before quoting figures. | TfLens |
-| Published tag unresolved; comparison and release checks pending. | Owner |
+| App check: project C `--full` clean on 29 Dec (600 row results, 0 worse); the approval holds until a file under `.tfcore` changes. | Maintainer |
 | `tf-test-guard.sh` misses Windows dotnet rungs. | Maintainer |
-| Linux CI skips browser cases. | Owner decision |
-| `tests/requirements` grades single-case FRs by the whole suite. | Maintainer |
+| GitHub's browser job is new and has never run there: watch its first run on a branch. | Maintainer |
 | Drop `BASE_URL`/`CDP_URL` from `tf-verify-tests.sh` next minor release. | Maintainer |
 | TR-004: `tf-menus.mjs` works around missing `aria-disabled` and ignored Escape in menus. | TrBlazeUI |
 | **Mockup parity pairs sample rows by position** (MISS-TechieFlow-20261003-02). | Maintainer |
@@ -133,10 +132,8 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | Republish both libraries' persona fixes (TR-002, TR-RAG-002). | Owner action |
 | TechieRag: split products or adapt telemetry. | Owner decision |
 | Only Chatur's copy supports `Verify:OpenScreen` (`.tfcore/standards/open-screen.cs.txt`). Otherwise web grades subsequent Mac screens with notice. Chatur's Licence sources differ. | Projects |
-| Proposed fortnight freeze (13 Dec); TrStudio verify next. Afterwards: Thursday nights only, one run ≤3h for app blockers. | Owner decision |
-| TrStudio Mac phase 1 CLEAN with notice (14 Dec). Phases 2–4, tests, Sevak and AstroLyfe unproved. | Maintainer |
-| Inherited `TF_PROJECT_DIR` can misdirect regression records and login (14 Dec changelog). | Maintainer |
-| Chatur `--affected` (four phases, both heads): 3h49 exceeds 3h. | Maintainer |
+| TrStudio: its Architecture names TechieRag.Media before the code does, so every row reads BUILD-FAIL. Phases 2–4, Sevak and AstroLyfe unproved. | TrStudio |
+| Project C's app check takes 4 h; a kept old half of the same day halves it (`--only-old`, `--only-new`). | Maintainer |
 | Use local Mac Terminal: remote signing fails (closed keychain). | Maintainer |
 | **12 Dec late run**: closing run record and status gate outstanding. | Maintainer |
 | `--words` advisory until 90% of differences prove real. | Owner decision |
@@ -146,9 +143,9 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | Pending, not release proof: `bash scripts/tf-real-app-check.sh AstroLyfe --phase 4 --rows REQ-FN-116 REQ-FN-121 REQ-RAG-022 REQ-UI-177` | Maintainer |
 | `bash scripts/tf-real-app-check.sh Chatur --phase 3 --rows REQ-UI-079` | Pending |
 | `bash scripts/tf-real-app-check.sh TrStudio --phase 6 --head mac --rows REQ-FN-171` | Pending |
-| TrBlazeUI TF-011/012, TechieRag TF-015/016 open. Older cases ch_016b, ch_031a, res_30h conflict with repairs. See `tests/.artifacts/maintain/dec26-repairs-after-review/proof.md`. | Claude review |
-| README and How-It-Works do not name `*maintain-framework`; next job, through it. Real-app set tool reads `tf-maintain.py` as every phase. | Maintainer |
-
+| TrBlazeUI TF-011/012, TechieRag TF-015/016 open. | Maintainer |
+| README and How-It-Works do not name `*maintain-framework`. | Owner's yes |
+| Sevak TF-066, reopening a feedback entry: ready in `tests/.artifacts/maintain/2026-12-29-reopen-an-entry/`; ends the app approval. | Owner's yes |
 
 ---
 
@@ -160,8 +157,8 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 2. Wire new tasks into both task trees, both personas and `opencode.jsonc`.
 2b. **Anything that changes what a project receives goes into both delivery routes**: the shell scripts and `scripts/install.mjs`. A hook registration, a new folder under `.tfcore/`, a change to how an existing project is refreshed. `npm run test:install` compares the two routes, before a release, on a normal filesystem (a Windows mount yields one false difference).
 3. **A new rule is a script or a hook, not a paragraph.** A rule ignored twice never gets a third paragraph. Task files hold steps only; explanation and history belong in the documents of §1 and in the changelog.
-4. **Prove every script by running it.** A script not run on a real project is not done. Both harnesses. After each fix, run `tests/regression/run.sh` once in the machine's own time zone, again with `TZ=UTC` only when a script listed at its top changed; and on every fix `bash tests/portability/run.sh` and `npm run test:install` (owner, 2026-11-11). New cases go in `tests/faults/run.sh`: `tests/mirror/size-check.py` caps script and test sizes, and the regression file is over its cap.
-4b. **Measure a change on every project before a deploy or release**: `python3 scripts/measure-projects.py --base <last tag>` prints per project the rows whose verdict moves, the tests that stop running and the findings that appear or go. Its table goes in every fix reply. Then `bash scripts/tf-real-app-check.sh`: a Verified row the new checker fails stops the release.
+4. **Prove every script by running it.** A script not run on a real project is not done. Both harnesses. After a fix: the failing case by name, then `bash tests/run-all.sh` once, at the end; a case your change made stale is yours to correct. New cases go in a `tests/faults/d*-cases.sh` file: `tests/mirror/size-check.py` caps script and test sizes. A new script goes on a list in `scripts/tf_real_app_set.py`.
+4b. **Measure a change on every project before a deploy or release**: `python3 scripts/measure-projects.py --base <last tag>` prints per project the rows whose verdict moves, the tests that stop running and the findings that appear or go. Its table goes in every fix reply. Then `bash scripts/tf-real-app-check.sh <App> --affected`: a row the new checker fails stops the release, and so does a phase in which no row passes.
 5. **Log every gap as a miss** through `tf-log-miss.sh`, with its sort, before proposing the fix.
 5b. **Answer every entry.** `python3 scripts/tf-upstream-feedback.py` lists the entries every `~/MyCode` project filed and nobody answered; it runs at session start, and the Stop hook holds a run here while one is listed. Answer by a Reply line under the entry, or a row in a `## Resolution status (TechieFlow team, <date>)` table in `docs/<App>-TechieFlow-Feedback.md` here. `replies_complete` fails while a cased problem reads open there. In a project, `tf-feedback.sh <App>` reads them.
 6. **Record the work.** A maintenance session ends with one `framework-reset` run record in this repository's own metrics, a dated entry in `docs/CHANGELOG.md`, and this file's open items and date refreshed.

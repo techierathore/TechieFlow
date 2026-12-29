@@ -37,7 +37,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const skipDirectories = new Set([".git", "node_modules"]);
+const skipDirectories = new Set([".git", "node_modules", ".artifacts"]);   // .artifacts: run material, gone again while another suite cleans up
 
 function filesUnder(directory) {
   const out = [];
@@ -103,6 +103,7 @@ check("bash -n passes on every .sh file", () => {
 // ---- 3b. shell portability (tests/portability/run.sh): no GNU-only or bash-4-only construct
 // outside .tfcore/utils/tf-portable.sh, and the shim's own unit tests pass.
 check("shell scripts run on a stock Mac (tests/portability/run.sh)", () => {
+  if ((process.env.TF_BUILD_SUITES || "").split(" ").includes("portability")) return console.log("      run by tests/run-all.sh as a suite of its own");
   const result = spawnSync("bash", [join(root, "tests", "portability", "run.sh")], { cwd: root, encoding: "utf8" });
   if (result.error) throw new Error(`bash could not be started: ${result.error.message}`);
   assert(result.status === 0, `${result.stdout}${result.stderr}`.trim());

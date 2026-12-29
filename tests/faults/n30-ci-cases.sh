@@ -19,10 +19,10 @@ ci_linux_30() {
   copy="$tmp/TechieFlow"; faults="${TF_REGRESSION_FAULTS:-$ROOT/tests/faults}"
   mkdir -p "$copy/.tfcore" "$copy/tests/requirements"
   cp -R "$UTILS" "$copy/.tfcore/utils"; cp -R "$HOOKS" "$copy/.tfcore/hooks"
-  cp -R "$faults" "$copy/tests/faults"; cp "$ROOT/tests/requirements/checks.sh" "$copy/tests/requirements/"
+  cp -R "$faults" "$copy/tests/faults"; cp "$ROOT/tests/requirements/checks.sh" "$copy/tests/requirements/"; cp "$ROOT/tests/cases.sh" "$copy/tests/"
   rm -rf "$copy/.tfcore/utils/__pycache__" "$copy/.tfcore/hooks/__pycache__"
   # FR-89 and FR-90 exactly as tests/requirements/run.sh calls them: no stdin, from the copy's root, TMPDIR unset
-  out="$(cd "$copy" && env -u TMPDIR -u TF_REGRESSION_UTILS -u TF_REGRESSION_HOOKS -u TF_REGRESSION_FAULTS ROOT="$copy" \
+  out="$(cd "$copy" && env -u TMPDIR -u TF_REGRESSION_UTILS -u TF_REGRESSION_HOOKS -u TF_REGRESSION_FAULTS -u TF_CASE_QUEUE -u TF_CASE_DIR -u TF_RUN_RESULTS ROOT="$copy" \
     bash -c 'source tests/requirements/checks.sh; fr_89 && echo "FR-89 holds"; fr_90 && echo "FR-90 holds"' </dev/null 2>&1)"; rc=$?
   rm -rf "$tmp"
   grep -q '^FR-89 holds' <<<"$out" && grep -q '^FR-90 holds' <<<"$out" \

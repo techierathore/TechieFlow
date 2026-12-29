@@ -53,7 +53,7 @@ Three caveats that belong beside the figures they touch are marked below with âš
 
 ## 2. Which check caught it
 
-**What it means.** The verifier applies seven checks to every requirement, always in the same order: does it build, does its acceptance test pass, does the screen show real data, does it look right against the mockup, did the stylesheet and scripts load, is it within its speed budget, does the code follow the standards. The first check to fail is written down. Counting those first failures shows which checks do the work. A failure found by a person after every check passed is written as `escaped`.
+**What it means.** The verifier applies eight checks to every requirement, always in the same order: does it build, do its tests leave shared accounts alone, does its acceptance test pass, does its screen open and show data, did the stylesheet and scripts load, does the screen look right, does it match the mockup, is it within its speed budget. The first check to fail is written down. Counting those first failures shows which checks do the work. A failure found by a person after every check passed is written as `escaped`.
 
 **How it is worked out.** Every failed grading line names the check that failed. The distribution is the count per check over all failures, per project type, live records only. A check added after the stream started (speed, assets, mockup comparison) is also reported against the records that actually ran it, so its share is not understated.
 

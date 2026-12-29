@@ -745,7 +745,7 @@ async function install() {
 // document schemas and was missing here, so a project migrated from the old layout came out
 // without its coding standards (found by scripts/test-install.mjs, 2026-09-07).
 const frameworkSubdirs = ["agents", "tasks", "telemetry", "templates", "checklists", "data", "utils", "hooks", "standards", "workflows", "agent-teams"];
-const frameworkTopFiles = ["enhanced-ide-development-workflow.md", "user-guide.md", "working-in-the-brownfield.md", "install-manifest.yaml", "TOKEN-GUIDE.md"];
+const frameworkTopFiles = ["enhanced-ide-development-workflow.md", "user-guide.md", "working-in-the-brownfield.md", "TOKEN-GUIDE.md"];
 const legacyConfigPattern = /\.bmad-core|bmad-(master|orchestrator|analyst|architect|verifier)|BMad:/;
 
 function migrateLegacyLayout() {

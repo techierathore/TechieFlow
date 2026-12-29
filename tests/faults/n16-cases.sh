@@ -7,7 +7,6 @@
 _g() { GIT_CEILING_DIRECTORIES="$SCRATCH" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com \
        GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com "$@"; }
 _top() { _g git -C "$1" rev-parse --show-toplevel 2>/dev/null; }
-_free_port() { python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()'; }
 
 # Check only the fixture's PID. Never log the process environment. A missing PATH
 # is a measurement failure (2), not evidence that the guard came second (1).

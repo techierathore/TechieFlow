@@ -4,6 +4,7 @@
 // Moved out of tf-verify-native.mjs whole; it reaches the checker's own functions through `c`. Node stdlib only.
 import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 export function nativeReach(c) {
   const S = () => c.s();
@@ -147,7 +148,7 @@ export function nativeReach(c) {
 
   async function runSeedMac(seed) {
     if (!existsSync(seed)) return { ok: false, exit: -1, output: 'the seed script is not on disk at that path' };
-    const guard = new URL('./tf-test-guard.sh', import.meta.url).pathname;
+    const guard = fileURLToPath(new URL('./tf-test-guard.sh', import.meta.url));
     const r = await new Promise((res) => { let o = ''; const ch = spawn('bash', [guard, '--ceiling', process.cwd(), '--', 'bash', seed], { env: { ...process.env, ...bootEnv(BOOT), TF_BASE: APPIUM, TF_HEAD: 'maccatalyst' }, timeout: 120000 });
       for (const x of [ch.stdout, ch.stderr]) x.on('data', (b) => { o += b; }); ch.on('error', (error) => res({ error })); ch.on('close', (status) => res({ status, o })); });
     return { ok: r.status === 0, exit: r.status, output: r.error ? String(r.error.message) : (r.o || '').trim().split('\n').slice(-2).join(' | ').slice(0, 240) };

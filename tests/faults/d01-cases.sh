@@ -120,8 +120,8 @@ suite_01() {
   r1+="$(_s01 s1 Bash 'P=.tfcore/utils; cp docs/a.sh $P/tf-x.sh')$(_s01 s1 Bash "python3 -c \"p='.tfcore/utils/tf-x.sh'; s=open(p).read(); open(p,'w').write(s)\"")"
   r2="$(_s01 s1 Edit docs/CHANGELOG.md)$(_s01 s1 Bash 'cat .tfcore/utils/tf-x.sh; grep -c x .tfcore/utils/tf-x.sh')$(_s01 s1 Write .tfcore/.session/note.json)$(_s01 s2 Edit .tfcore/utils/tf-x.sh)"
   pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null   # its sleep too: nothing is left running
-  python3 -c 'import json,sys,time; p=sys.argv[1]; m=json.load(open(p)); m["started"]=time.time()-60; json.dump(m,open(p,"w"))' "$d/.tfcore/.session/suite-run.json" 2>/dev/null
-  r3="$(_s01 s1 Edit .tfcore/utils/tf-x.sh)$([[ -e "$d/.tfcore/.session/suite-run.json" ]] && echo kept || echo gone)"
+  python3 -c 'import os,sys,time; [os.utime(os.path.join(sys.argv[1], n), (time.time()-60,)*2) for n in os.listdir(sys.argv[1])]' "$d/.tfcore/.session/suite-run" 2>/dev/null
+  r3="$(_s01 s1 Edit .tfcore/utils/tf-x.sh)$([[ -n "$(ls "$d/.tfcore/.session/suite-run" 2>/dev/null)" ]] && echo kept || echo gone)"
   [[ "$r1" == 0222222 ]] && ok suite_01a "while a suite run this session started is going, a write under .tfcore is refused: the Edit and Write tools, perl -pi, a redirect, cp through a variable, a program fed to python" \
     || bad suite_01a "the launch and the six writes gave $r1 (want 0222222)"
   [[ "$r2" == 0000 && "$r3" == 0gone ]] && ok suite_01b "control: a document, a read, the session folder and another session pass; once the run has ended the same edit passes and the mark is gone" \

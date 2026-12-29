@@ -1,8 +1,14 @@
 # Publishes the npm package when a GitHub release is published.
 #
 # The release tag is the version. Nobody edits the version in package.json: the workflow
-# checks out the tag, writes the tag's number into package.json on the runner only, runs the
-# checks (prepublishOnly: validate + test:install) and publishes.
+# checks out the tag's commit, writes the tag's number into package.json on the runner only,
+# runs the checks (prepublishOnly: validate + test:install) and publishes.
+#
+# A red build is not published (owner, 29 Dec 2026). The first job, "green", asks GitHub how
+# the Validate workflow ended on the commit the tag points at. It waits while that build runs,
+# and stops the release when it is red, was stopped or never ran. The two jobs after it take
+# that same commit, not the tag again. Until then this file ran two of the build's checks and
+# published whatever the rest had said.
 #
 # Publishing uses npm Trusted Publishing. GitHub proves to npm which repository and workflow
 # is running, and npm hands back a credential that lives for this run only. There is no
@@ -37,13 +43,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  green:
+    name: The build of this commit is green
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read   # to read how the Validate workflow ended
+    outputs:
+      sha: ${{ steps.build.outputs.sha }}
+    steps:
+      # This workflow's own commit, not the tag: publishing an older tag again needs the script too.
+      - name: Check out the script
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22.14.0
+
+      - name: Refuse a commit whose build is not green
+        id: build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/require-green-build.mjs "$RELEASE_TAG"
+
   validate:
+    needs: green
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the release tag
+      - name: Check out the commit whose build is green
         uses: actions/checkout@v5
         with:
-          ref: ${{ env.RELEASE_TAG }}
+          ref: ${{ needs.green.outputs.sha }}
 
       - name: Set up Node
         uses: actions/setup-node@v5
@@ -75,22 +107,33 @@ jobs:
           npm pack --dry-run
 
   publish:
-    needs: validate
+    needs: [green, validate]
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read     # to read how the Validate workflow ended
       id-token: write   # lets GitHub issue the short-lived credential npm trusts
     steps:
-      - name: Check out the release tag
+      # "Re-run failed jobs" starts this job alone and hands it the first job's old answer, so it asks again.
+      - name: Check out the script
         uses: actions/checkout@v5
-        with:
-          ref: ${{ env.RELEASE_TAG }}
 
       - name: Set up Node with the npm registry
         uses: actions/setup-node@v5
         with:
           node-version: 22.14.0
           registry-url: https://registry.npmjs.org
+
+      - name: Refuse a commit whose build is no longer green
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.green.outputs.sha }}
+        run: node scripts/require-green-build.mjs "$RELEASE_TAG" "$SHA"
+
+      - name: Check out the commit whose build is green
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.green.outputs.sha }}
 
       - name: Set up npm 11.5.1 or newer (needed for trusted publishing)
         run: npm install --global npm@11

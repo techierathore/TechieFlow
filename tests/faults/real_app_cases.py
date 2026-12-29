@@ -37,7 +37,9 @@ echo '{"screens":[{"name":"Board","route":"/board","rows":["R"]}]}' > tests/.art
 if [ -f new ] && [ -f fail ]; then v=FAIL; fi
 printf '{"phase":1,"rows":[{"id":"R","verdict":"%s"}]}' "$v" > tests/.artifacts/verify/verdicts.json
 """)
-    put(d / "update-framework.sh", 'touch "$1/new"\n')
+    put(d / "update-framework.sh", """touch "$1/new"
+for f in tf-clean.sh tf-limit.sh tf-portable.sh changed; do [ ! -f .tfcore/utils/$f ] || cp .tfcore/utils/$f "$1/.tfcore/utils/$f"; done
+""")
     return d / "tests/.artifacts/real-app", scripts / "real-app/last-check.json"
 
 
@@ -52,6 +54,28 @@ def check(d, *args):
 
 def files(path):
     return {str(p.relative_to(path)): p.read_bytes() for p in path.rglob("*") if p.is_file()}
+
+
+def parts(d, *rest):
+    """the lists and coverage reports two runs with these verdict files leave, as arguments of `compare`"""
+    out, sides, heads = d / "parts", (rest[:rest.index("--")], rest[rest.index("--") + 1:]), {}
+    out.mkdir(exist_ok=True)
+    lists, cov = {"old": [], "new": []}, []
+    for side, names in zip(("old", "new"), sides):
+        ids = {}
+        for n in names:
+            v = json.loads(Path(n).read_text())
+            ids.setdefault(("mac" if "-mac-" in Path(n).name else "web", str(v["phase"])), []).extend(r["id"] for r in v["rows"])
+        for (head, p), rows in ids.items():
+            stem = f"{side}-{'mac-' if head == 'mac' else ''}p{p}"
+            put(out / f"{stem}-list.json", json.dumps({"phase": p, "rows": [{"id": i} for i in dict.fromkeys(rows)]}))
+            put(out / f"{stem}-coverage.json", json.dumps({"head": head, "ungraded": []}))
+            lists[side].append(str(out / f"{stem}-list.json"))
+            cov.append(str(out / f"{stem}-coverage.json"))
+            if p not in heads.setdefault(head, []):
+                heads[head].append(p)
+    put(out / "set.json", json.dumps({"mode": "affected", "heads": heads}))
+    print("\n".join(["--lists", *lists["new"], "--old-lists", *lists["old"], "--coverage", *cov]))
 
 
 def named(d):
@@ -89,6 +113,8 @@ echo '# 1 case(s) skipped, counted as skipped and not as passed: required'
 echo '# full faults suite finished'
 echo '# all fault cases hold'
 """)
+        base = run(root, "python3", "-c", "import json,sys; sys.path.insert(0,'scripts'); import tf_real_app_set as s; print(json.dumps(s.files('.')))").stdout
+        put(stamp, json.dumps({"framework": "before", "apps": {}, "base_date": "2026-12-12", "base_rules": 2, "base_files": json.loads(base)}))   # so only the named file changed
         result = check(root, *flags)
         status = run(root, "python3", "scripts/tf-real-app.py", "stamp-ok")
         if result.returncode != 1 or status.returncode != 1 or "1 required cases skipped" not in status.stdout:
@@ -116,6 +142,55 @@ echo '# all fault cases hold'
     before = stamp.read_bytes()
     assert check(root, "--faults-only").returncode != 0 and stamp.read_bytes() == before
     print("full and affected refuse skips; a fresh complete suite supplements only the same comparison")
+
+
+def kept(d):
+    """An old half kept for later may give an approval only while nothing it was run on has changed."""
+    art, stamp = fixture(d)
+    put(d / "tests/faults/run.sh", "echo 'ok   ordinary — ran'\necho '# full faults suite finished'\necho '# all fault cases hold'\n")
+    def new(why, *words):
+        r = check(d, "--full", "--only-new")
+        steps = (art / "Fx-run/steps.txt").read_text()
+        assert all(w in r.stdout for w in words), f"{why}: {r.stdout[-700:]}"
+        return r, steps.count("old-p1-verdict")
+    first = check(d, "--full", "--only-old")
+    assert first.returncode == 0 and not stamp.exists(), first.stdout[-600:]
+    r, ran = new("nothing changed", "the old half stands")
+    assert r.returncode == 0 and ran == 1 and "CLEAN:" in r.stdout and stamp.exists(), r.stdout[-600:]
+    put(d / "source/Page.razor", "<p>changed</p>")
+    r, ran = new("a file of the app is new", "cannot be used: 1 file(s) of the app changed: Page.razor; it is run again")
+    assert r.returncode == 0 and ran == 2, f"the old half ran {ran} time(s): {r.stdout[-300:]}"
+    r, ran = new("unchanged again", "the old half stands")
+    assert ran == 2
+    verdict = art / "Fx-run/old-p1-verdicts.json"
+    put(verdict, verdict.read_text().replace("PASS", "FAIL"))
+    r, ran = new("its result was edited", "its result files are not the ones it wrote; it is run again")
+    assert ran == 3 and r.returncode == 0
+    proof = art / "Fx-run/old-half.json"
+    was = json.loads(proof.read_text())
+    put(proof, json.dumps(dict(was, ended=was["ended"] - 25 * 3600)))
+    new("it is a day old", "it is more than a day old; it is run again")
+    proof.unlink()
+    new("no record", "no record of what it was run on; it is run again")
+    # a phase in which nothing passes with the app's own framework stops the check there; the new half is never started
+    root = d / "blind"
+    art, stamp = fixture(root)
+    put(root / "source/.tfcore/utils/tf-verify-verdict.sh", """printf '{"phase":1,"rows":[{"id":"R","verdict":"BUILD-FAIL","gate":"build"}]}' > tests/.artifacts/verify/verdicts.json\n""")
+    r = check(root, "--full")
+    assert r.returncode == 2 and "nothing to compare on the web head in phase 1" in r.stdout and "1 BUILD-FAIL" in r.stdout, r.stdout[-500:]
+    assert "new-p1" not in (art / "Fx-run/steps.txt").read_text() and not stamp.exists()
+    # a second check of the same app, and a run whose unit tests were cut off, end before anything is compared
+    root = d / "one"
+    art, stamp = fixture(root)
+    put(art / "Fx.running", str(os.getpid()))
+    r = check(root, "--full")
+    assert r.returncode == 2 and "a check of Fx is running already" in r.stdout and not (art / "Fx-run").exists(), r.stdout[-300:]
+    put(art / "Fx.running", "999999")
+    put(root / "source/.tfcore/utils/tf-verify-tests.sh", 'case "$*" in *--no-browser*) exit 124 ;; esac\n')
+    r = check(root, "--full")
+    assert r.returncode == 2 and "the unit tests of old-p1 reached their time limit" in r.stdout and not stamp.exists(), r.stdout[-300:]
+    assert not (art / "Fx.running").exists()
+    print("a kept old half is used while the app, its framework, the settings and its verdicts are unchanged and it is of the same day; else it is run again")
 
 
 def board(d):
@@ -167,9 +242,11 @@ def mac(d):
     put(stamp, "previous approval")
     put(d / "set.json", json.dumps({"mode": "named", "heads": {"mac": ["2"]}}))
     put(d / "list.json", '{"screens":[{"name":"Board"}]}')
-    verdict = '{"phase":2,"rows":[{"id":"R","verdict":"RENDER-FAIL","gate":"render"}]}'
+    # S passes on both: with no passing row there would be nothing to compare, which stops by itself (29 Dec 2026)
+    verdict = '{"phase":%s,"rows":[{"id":"R","verdict":"RENDER-FAIL","gate":"render"},{"id":"S","verdict":"PASS"}]}'
     for side in ("old", "new"):
-        put(d / f"{side}-mac-p2-verdicts.json", verdict)
+        for phase in "12":
+            put(d / f"{side}-mac-p{phase}-verdicts.json", verdict % phase)
     screen, cov = "new-mac-p2-screens.json", "new-mac-p2-coverage.json"
     compare = (*py, "compare", "Fx", "--old", "old-mac-p2-verdicts.json", "--new",
                "new-mac-p2-verdicts.json", "--set", "set.json", "--write")
@@ -211,11 +288,16 @@ def mac(d):
     put(d / "set.json", '{"mode":"full","heads":{"mac":["1","2"]}}')
     put(d / "new-mac-p1-screens.json", json.dumps(measured))
     put(d / "proof.log", "ok   control\n# full faults suite finished\n# all fault cases hold\n")
-    proof = ("--faults-log", "proof.log", "--faults-exit", "0", "--faults-hash", run(d, *py, "hash").stdout.strip())
+    now = run(d, *py, "hash").stdout.strip()
+    proof = ("--faults-log", "proof.log", "--faults-exit", "0", "--faults-hash", now, "--framework", now, now,
+             *subprocess.run(["python3", "-B", str(Path(__file__).resolve()), "parts", str(d), "old-mac-p1-verdicts.json", "old-mac-p2-verdicts.json", "--",
+                              "new-mac-p1-verdicts.json", "new-mac-p2-verdicts.json"], cwd=d, text=True, stdout=subprocess.PIPE).stdout.split("\n")[:-1])
     for evidence in (None, failed, fallback):
         if evidence:
             put(d / screen, json.dumps(evidence))
-        result = run(d, *compare, *proof, "--mac-login", "new-mac-p1-screens.json", *([screen] if evidence else []))
+        result = run(d, *py, "compare", "Fx", "--old", "old-mac-p1-verdicts.json", "old-mac-p2-verdicts.json",
+                     "--new", "new-mac-p1-verdicts.json", "new-mac-p2-verdicts.json", "--set", "set.json", "--write",
+                     *proof, "--mac-login", "new-mac-p1-screens.json", *([screen] if evidence else []))
         expected = 0 if evidence == fallback else 1
         assert result.returncode == run(d, *py, "stamp-ok").returncode == expected, result.stdout
         assert ("Mac side was not checked in phase 2" in result.stdout) == bool(expected), result.stdout
@@ -240,7 +322,15 @@ printf '{"screens":[{"name":"Board","render":"OK","widths":[{"screenshot":"%s/bo
 ''')
         args=["bash","scripts/tf-real-app-check.sh",app,"--phase",str(phase),*(["--head","mac"] if mac else []),"--rows",*ids]
         print("fixture:"," ".join(args))
-        r=run(root,*args,"--from",str(root/"source"))
+        if mac:   # the Mac branch, on Linux too: no app and no driver is started
+            put(root/"bin/uname","#!/bin/sh\necho Darwin\n")
+            (root/"bin/uname").chmod(0o755)
+        path=os.environ["PATH"]
+        os.environ["PATH"]=(str(root/"bin")+os.pathsep if mac else "")+path
+        try:
+            r=run(root,*args,"--from",str(root/"source"))
+        finally:
+            os.environ["PATH"]=path
         print(r.stdout[-500:])
         assert r.returncode==(4 if mac else 0) and not stamp.exists()
         data=json.loads(next(art.rglob("rows.json")).read_text())
@@ -310,5 +400,7 @@ printf '{"screens":[{"name":"Board","render":"OK","widths":[{"screenshot":"%s/bo
 
 if __name__ == "__main__" and sys.argv[1]=="row":
     row_case(sys.argv[2],Path(sys.argv[3]).resolve())
+elif __name__ == "__main__" and sys.argv[1] == "parts":
+    parts(Path(sys.argv[2]).resolve(), *sys.argv[3:])
 elif __name__ == "__main__":
-    {"named": named, "skips": skips, "board": board, "mac": mac}[sys.argv[1]](Path(sys.argv[2]).resolve())
+    {"named": named, "skips": skips, "board": board, "mac": mac, "kept": kept}[sys.argv[1]](Path(sys.argv[2]).resolve())

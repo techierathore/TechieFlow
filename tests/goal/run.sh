@@ -13,34 +13,26 @@
 #      than the goal start
 # Run: bash tests/goal/run.sh   (about 60 seconds; exit 0 = every check passed)
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
-source "$ROOT/.tfcore/utils/tf-portable.sh"   # tf_timeout: a stock Mac has no timeout command
-GOAL_SH="$ROOT/.tfcore/utils/tf-goal.sh"
+HERE="$(cd "$(dirname "$0")" && pwd)"; LIVE="$(cd "$HERE/../.." && pwd)"
+source "$LIVE/.tfcore/utils/tf-portable.sh"   # tf_timeout: a stock Mac has no timeout command
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/tf-goal-test.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+# The framework the suite runs is a copy that is thrown away (29 Dec 2026). On 10 Nov the suite's stand-in harness ran
+# `tf-yolo.sh done` against the live .tfcore/.session/; the guard written then compared that folder before and after,
+# so a session at work beside the suite failed it, and its put-back could undo what that session had written. In a
+# copy neither can happen. The guard stays, on the copy: a script that writes into its own framework's session folder
+# is still a failure that names the file. The suite starts without the session's variables, and outside the live tree.
+ROOT="$WORK/framework"; mkdir -p "$ROOT"
+( cd "$LIVE" && tar cf - --exclude '.tfcore/.session' --exclude '__pycache__' .tfcore .opencode/plugin opencode.jsonc ) | ( cd "$ROOT" && tar xf - ) || { echo "FAIL the copy could not be made"; exit 1; }
+[[ -f "$LIVE/.opencode/opencode.jsonc" ]] && cp -p "$LIVE/.opencode/opencode.jsonc" "$ROOT/.opencode/opencode.jsonc"
+unset CLAUDE_PROJECT_DIR TF_PROJECT_DIR TF_METRICS_ROOT TF_HARNESS
+cd "$WORK" || exit 1
+GOAL_SH="$ROOT/.tfcore/utils/tf-goal.sh"
 APP="$WORK/fakeapp"; mkdir -p "$APP/.tfcore/utils" "$APP/docs"
 cp "$ROOT/.tfcore/utils/tf-yolo.sh" "$APP/.tfcore/utils/"
-# The guard (2026-11-10). Run from inside a TechieFlow session, this suite inherited that session's
-# CLAUDE_PROJECT_DIR; its stand-in harness then ran `tf-yolo.sh done` against the framework's own
-# .tfcore/.session/: the session's YOLO flag was removed, .opencode/opencode.jsonc rewritten, a
-# goal-done.json left behind, and three checks failed. Two things stop that for good: the suite starts
-# without the session's variables, and it compares the framework's own session folder before and after.
-# A change there is a failure that names the file, and the folder is put back as it was, on every exit.
-unset CLAUDE_PROJECT_DIR TF_PROJECT_DIR TF_METRICS_ROOT
 OWN="$ROOT/.tfcore/.session"; OWN_OC="$ROOT/.opencode/opencode.jsonc"
-own_sum() { { [[ -d "$OWN" ]] && (cd "$OWN" && find . -type f ! -name 'sweep.stamp' ! -name 'claude-code.json' ! -name 'opencode.json' -exec cksum {} + | sort -k3); [[ -f "$OWN_OC" ]] && cksum < "$OWN_OC"; } 2>/dev/null; }
-[[ -d "$OWN" ]] && cp -Rp "$OWN" "$WORK/own-session"
-[[ -f "$OWN_OC" ]] && cp -p "$OWN_OC" "$WORK/own-opencode.jsonc"
+own_sum() { { [[ -d "$OWN" ]] && (cd "$OWN" && find . -type f -exec cksum {} + | sort -k3); [[ -f "$OWN_OC" ]] && cksum < "$OWN_OC"; } 2>/dev/null; }
 OWN_BEFORE="$(own_sum)"
-own_restore() {   # only when something changed: the folder and the config back as they were
-  [[ "$(own_sum)" == "$OWN_BEFORE" ]] && return 0
-  if [[ -d "$WORK/own-session" ]]; then
-    (cd "$OWN" 2>/dev/null && find . -type f ! -name 'sweep.stamp' ! -name 'claude-code.json' ! -name 'opencode.json' -exec rm -f {} +)
-    cp -Rp "$WORK/own-session/." "$OWN/" 2>/dev/null
-  fi
-  [[ -f "$WORK/own-opencode.jsonc" ]] && cp -p "$WORK/own-opencode.jsonc" "$OWN_OC"
-  return 1
-}
-trap 'own_restore; rm -rf "$WORK"' EXIT
 pass=0; fail=0
 ok()   { pass=$((pass+1)); echo "ok   $*"; }
 bad()  { fail=$((fail+1)); echo "FAIL $*"; }
@@ -214,8 +206,7 @@ rm -f "$TF_MODEL_HEALTH_FILE"
 OWN_AFTER="$(own_sum)"
 if [[ "$OWN_AFTER" == "$OWN_BEFORE" ]]; then ok "the framework's own .tfcore/.session/ and OpenCode config are as they were before the suite"
 else
-  bad "the suite changed the framework's own session files: $(diff <(printf '%s\n' "$OWN_BEFORE") <(printf '%s\n' "$OWN_AFTER") | grep '^[<>]' | awk '{print $1 $NF}' | tr '\n' ' ' | cut -c1-200)(put back as they were)"
-  own_restore || true
+  bad "the suite changed the framework's own session files: $(diff <(printf '%s\n' "$OWN_BEFORE") <(printf '%s\n' "$OWN_AFTER") | grep '^[<>]' | awk '{print $1 $NF}' | tr '\n' ' ' | cut -c1-200)"
 fi
 
 echo "tests/goal: $pass passed, $fail failed"

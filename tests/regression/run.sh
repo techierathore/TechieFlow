@@ -35,8 +35,8 @@ set -u; export TF_REAL_APP_CHECK=off   # throw-away projects: the real-app gate 
 # A case's records go to its own fixture, never this repository's docs/metrics/. tf-emit.sh takes
 # CLAUDE_PROJECT_DIR before the folder it runs in, so a suite started from a Claude Code session wrote
 # 18 fixture records into TechieFlow's own streams on 2026-10-18 and failed 17 checks. A case that needs
-# either variable sets it on its own command line, as the verify and bugs suites already do.
-unset CLAUDE_PROJECT_DIR TF_METRICS_ROOT
+# one sets it on its own command line. TF_HARNESS and TF_PROJECT_DIR, inherited, failed three more (28 Dec).
+unset CLAUDE_PROJECT_DIR TF_METRICS_ROOT TF_HARNESS TF_PROJECT_DIR
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 UTILS="${TF_REGRESSION_UTILS:-$ROOT/.tfcore/utils}"; PP="$(ls "$UTILS/tf-parity-pair.mjs" 2>/dev/null)"; MS="$(ls "$UTILS/tf-mac-start.mjs" 2>/dev/null)"   # pairing; the screen check's import (none in older utils)
 # tf_timeout, tf_sed_inplace, tf_date_from: the GNU-only commands, so a stock Mac runs this suite
@@ -45,9 +45,9 @@ HOOKS="${TF_REGRESSION_HOOKS:-$ROOT/.tfcore/hooks}"
 TELEM="${TF_REGRESSION_TELEM:-$ROOT/.tfcore/telemetry}"
 SCRATCH="$ROOT/tests/.artifacts/regression.$$"
 mkdir -p "$SCRATCH"
-trap 'rm -rf "$SCRATCH"' EXIT
+trap 'rm -rf "$SCRATCH"' EXIT; export TF_APPIUM_LOCK="$SCRATCH/appium.lock"   # the stand-ins' own turn at the screen
 fail=0
-only="${1:-}"
+[[ "${1:-}" == --jobs ]] && { export TF_CASE_JOBS="${2:-1}"; shift 2; }; only="${1:-}"
 
 ok()   { printf 'ok   %s — %s\n' "$1" "$2"; }
 bad()  { printf 'FAIL %s — %s\n' "$1" "$2"; fail=1; }
@@ -6529,11 +6529,12 @@ ch_015() {
 # head ignored --user/--password, called every screen past the first UNREACHABLE, and the verdict failed
 # them. Run against tests/maccatalyst/fake-appium.mjs (saved element trees), so no Mac is needed.
 _mac_run() {   # <dir> <fixture: opaque|signin> : screens.json from the Mac head over the stand-in Appium
-  local d="$1" v="$1/tests/.artifacts/verify" port=$((47300 + RANDOM % 500)) pid
+  local d="$1" v="$1/tests/.artifacts/verify" port pid i=0; port="$(_free_port)"
   mkdir -p "$v"; cp -r "$ROOT/tests/maccatalyst/sources/$2" "$d/src"; rm -f "$d/src/typed.txt"
   printf '%s\n' '{"screens":[{"name":"Sign in","route":"/","rows":["REQ-UI-101"]},{"name":"Settings","route":"/settings","nav":["Settings"],"rows":["REQ-UI-102"]}]}' > "$d/screens-list.json"
   printf '%s\n' '{"head":"maccatalyst","mode":"appium","webview":true,"bundle_id":"fx","url":"http://localhost:4723","rung":"dotnet","reason":"","reason_kind":""}' > "$v/boot.json"
-  node "$ROOT/tests/maccatalyst/fake-appium.mjs" "$port" "$d/src" & pid=$!; sleep 0.5
+  node "$ROOT/tests/maccatalyst/fake-appium.mjs" "$port" "$d/src" pw & pid=$!
+  until (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null || [[ $i -ge 100 ]]; do sleep 0.1; i=$((i + 1)); done
   ( cd "$d" && node "$UTILS/tf-verify-native.mjs" --appium "http://127.0.0.1:$port" --list screens-list.json --boot "$v/boot.json" \
       --json-out "$v/screens.json" --shots-dir "$d/shots" --user owner@fx --password pw --render-wait 300 --wait 50 2>&1 )
   kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
@@ -6549,7 +6550,7 @@ ch_016() {
   local e="$SCRATCH/ch016b"
   out="$(_mac_run "$e" signin)"
   s="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); r={x["name"]:x["render"] for x in d["screens"]}; print(r.get("Settings"), (d.get("login") or {}).get("driven"))' "$e/tests/.artifacts/verify/screens.json" 2>&1)"
-  [[ "$s" == "OK True" ]] && grep -q 'TextField=owner@fx' "$e/src/typed.txt" 2>/dev/null && grep -q '^SecureTextField=pw' "$e/src/typed.txt" 2>/dev/null \
+  [[ "$s" == "OK True" ]] && grep -qx 'TextField=owner@fx' "$e/src/typed.txt" 2>/dev/null && grep -qx 'SecureTextField=match' "$e/src/typed.txt" 2>/dev/null \
     && ok ch_016b "a web view the Mac head can see into: it signs in through the app's own fields and reaches the screen behind Sign in" \
     || { bad ch_016b "the Mac head did not sign in through the app's window: $s"; note "$(tr '\n' ' ' <<<"$out" | cut -c1-240)"; }
   # the verdict over the opaque run: a built row behind Sign in keeps its status, says not measured, no gate record
@@ -6933,7 +6934,6 @@ _wsl_boot() {   # <dir> <port> [VAR=value…] -> the start's output; stops it ag
     bash "$UTILS/tf-verify-boot.sh" start --project p/Fx.csproj --port "$p" 2>&1)
   ( cd "$d" && HOME="$d/home" PATH="$d/bin:/usr/bin:/bin" bash "$UTILS/tf-verify-boot.sh" stop --port "$p" ) >/dev/null 2>&1
 }
-_free_port() { python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()'; }
 
 am_030() {
   local d out
@@ -7000,7 +7000,7 @@ sv_013() {
     && ok sv_013a "start --head maccatalyst takes --env NAME=VALUE, repeatable" \
     || { bad sv_013a "--env was refused (exit $rc)"; note "$(tail -1 <<<"$out" | cut -c1-160)"; }
   printf '%s\n' '{"head":"maccatalyst","mode":"appium","env":{"SEVAK_VERIFICATION_MODE":"1","AppDb__DataDirectory":"/tmp/fx-data"}}' > "$d/tests/.artifacts/verify/boot.json"
-  local port=$((47900 + RANDOM % 80))
+  local port; port="$(_free_port)"
   cat > "$d/fake.mjs" <<'JS'
 import { createServer } from 'node:http';
 import { writeFileSync } from 'node:fs';
@@ -8178,9 +8178,9 @@ goal_guard() {
   [[ $rc -eq 0 ]] && grep -q '"outcome":"complete"' "$app/.tfcore/.session/goal-done.json" 2>/dev/null \
     && ok goal_guard_b "the run finds its own sentinel in the app's folder and completes on the first cycle" \
     || { bad goal_guard_b "the run never saw its own sentinel (exit $rc)"; note "$(tail -2 "$d/goal.log" | tr '\n' ' ' | cut -c1-200)"; }
-  # and the goal suite itself starts without the session's variables and checks the framework's own folder
-  grep -q '^unset CLAUDE_PROJECT_DIR TF_PROJECT_DIR' "$ROOT/tests/goal/run.sh" && grep -q 'own_restore' "$ROOT/tests/goal/run.sh" \
-    && ok goal_guard_c "tests/goal/run.sh drops the session's variables and compares the framework's own session folder before and after" \
+  # and the goal suite itself starts without the session's variables, in a copy whose own session folder it checks
+  grep -q '^unset CLAUDE_PROJECT_DIR TF_PROJECT_DIR' "$ROOT/tests/goal/run.sh" && grep -q '^ROOT="$WORK/framework"' "$ROOT/tests/goal/run.sh" && grep -q 'OWN_AFTER" == "$OWN_BEFORE' "$ROOT/tests/goal/run.sh" \
+    && ok goal_guard_c "tests/goal/run.sh drops the session's variables, runs in a copy, and compares that copy's session folder before and after" \
     || bad goal_guard_c "tests/goal/run.sh has no guard on the framework's own session folder"
 }
 
@@ -8288,10 +8288,6 @@ SH
 
 # --- run ----------------------------------------------------------------------------------
 echo "# tests/regression — the unhappy path, one case per defect a real project found"
-for t in tf_013 tf_014 tf_015 tf_016 tf_017 tf_018 tf_019 tf_020 tf_021 tf_022 tf_024 tf_025 tf_026 tf_027 tf_028 tf_029 tf_030 tf_031 tf_032 tf_034 tf_035 tf_036 tf_037 tf_038 tf_040 tf_041 tf_042 tf_043 tf_044 tf_045 tf_046 tf_047 tf_048 tf_049 tf_050 tf_051 tf_052 tf_053 tf_054 tf_055 tf_056 fw_001 fw_002 am_001 am_002 am_003 am_004 am_005 am_006 am_007 am_008 am_009 am_010 am_011 am_012 am_013 am_014 am_015 am_016 am_017 am_018 am_019 am_020 am_021 am_022 am_023 am_024 am_025 am_026 am_027 am_028 am_029 am_030 ch_render ch_001 ch_002 ch_003 ch_004 ch_005 ch_006 ch_007 ch_008 ch_009 ch_010 ch_011 ch_012 ch_013 ch_014 ch_015 ch_016 ch_017 ch_018 ch_019 ch_020 ch_021 ch_022 ch_023 ch_024 ch_025 sv_001 sv_002 sv_003 sv_004 sv_005 sv_006 sv_007 sv_008 sv_009 sv_010 sv_011 sv_012 sv_013 sv_014 sv_015 sv_016 sv_017 sv_018 sv_019 sv_021 sv_022 sv_023 sv_024 md_001 tb_001 tb_002 tb_003 tb_004 tb_005 tb_006 bl_001 bl_002 bl_003 bl_004 lk_001 lk_002 lk_004 lk_005 lk_006 lk_007 lk_008 lk_010 lk_011 lk_012 lk_013 lk_014 lk_015 lk_016 lk_017 lk_018 lk_019 lk_020 lk_021 lk_022 lk_023 lk_024 lk_025 lk_025e lk_026 lk_027 lk_028 lk_029 lk_030 lk_032 lk_033 lk_034 lk_035 lk_036 lk_037 lk_038 lk_039 tr_001 tr_002 tr_003 tr_004 tr_005 tr_006 tr_008 tr_009 tr_010 std_q4a owner_handoff harness_env feedback_state replies_complete status_stale gitignore_once codex_keep goal_guard dev_001 dev_002 dev_003 oc_v2 tf_void tf_overlap rm_wipe yolo_perms tfyolo tf_ledger guard_reads tf_selfcheck clock_readers; do
-  [[ -n "$only" && "$only" != "$t" ]] && continue
-  "$t" > "$SCRATCH/case.out" 2>&1; cat "$SCRATCH/case.out"; grep '^skipped:' "$SCRATCH/case.out" >> "$SCRATCH/skipped"
-done
-k="$(grep -c . "$SCRATCH/skipped" 2>/dev/null)"; [[ "${k:-0}" -gt 0 ]] && echo "# ${k} case(s) skipped, counted as skipped and not as passed: $(sed -E 's/^skipped: ([^ ]+) — needs ([^(]*[^ (]).*/\1 (\2)/' "$SCRATCH/skipped" | paste -s -d ' ' -)"
+source "$ROOT/tests/cases.sh" || exit 2; run_cases regression tf_013 tf_014 tf_015 tf_016 tf_017 tf_018 tf_019 tf_020 tf_021 tf_022 tf_024 tf_025 tf_026 tf_027 tf_028 tf_029 tf_030 tf_031 tf_032 tf_034 tf_035 tf_036 tf_037 tf_038 tf_040 tf_041 tf_042 tf_043 tf_044 tf_045 tf_046 tf_047 tf_048 tf_049 tf_050 tf_051 tf_052 tf_053 tf_054 tf_055 tf_056 fw_001 fw_002 am_001 am_002 am_003 am_004 am_005 am_006 am_007 am_008 am_009 am_010 am_011 am_012 am_013 am_014 am_015 am_016 am_017 am_018 am_019 am_020 am_021 am_022 am_023 am_024 am_025 am_026 am_027 am_028 am_029 am_030 ch_render ch_001 ch_002 ch_003 ch_004 ch_005 ch_006 ch_007 ch_008 ch_009 ch_010 ch_011 ch_012 ch_013 ch_014 ch_015 ch_016 ch_017 ch_018 ch_019 ch_020 ch_021 ch_022 ch_023 ch_024 ch_025 sv_001 sv_002 sv_003 sv_004 sv_005 sv_006 sv_007 sv_008 sv_009 sv_010 sv_011 sv_012 sv_013 sv_014 sv_015 sv_016 sv_017 sv_018 sv_019 sv_021 sv_022 sv_023 sv_024 md_001 tb_001 tb_002 tb_003 tb_004 tb_005 tb_006 bl_001 bl_002 bl_003 bl_004 lk_001 lk_002 lk_004 lk_005 lk_006 lk_007 lk_008 lk_010 lk_011 lk_012 lk_013 lk_014 lk_015 lk_016 lk_017 lk_018 lk_019 lk_020 lk_021 lk_022 lk_023 lk_024 lk_025 lk_025e lk_026 lk_027 lk_028 lk_029 lk_030 lk_032 lk_033 lk_034 lk_035 lk_036 lk_037 lk_038 lk_039 tr_001 tr_002 tr_003 tr_004 tr_005 tr_006 tr_008 tr_009 tr_010 std_q4a owner_handoff harness_env feedback_state replies_complete status_stale gitignore_once codex_keep goal_guard dev_001 dev_002 dev_003 oc_v2 tf_void tf_overlap rm_wipe yolo_perms tfyolo tf_ledger guard_reads tf_selfcheck clock_readers || exit 2
 [[ $fail -eq 0 ]] && echo "# all regression cases hold" || echo "# regression cases FAILED"
 exit $fail

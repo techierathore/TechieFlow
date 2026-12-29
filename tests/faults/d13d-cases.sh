@@ -123,8 +123,8 @@ json.dump({"login": {"driven": True, "reason": "signed in"}, "screens": [{"name"
            "start_check": {"open_screen": False, "passed": True, "screen": "Home", "web_graded": 5,
            "info": "this app cannot yet open a screen by its address on the Mac: 5 screens graded on the web head; add the lines in .tfcore/standards/open-screen.cs.txt to compare them inside the Mac app"}}, open(f"{d}/new-mac-p2-screens.json", "w"))
 PY
-  realapp_test_proof "$s/tf-real-app.py"
-  out="$(TF_REAL_APP_STAMP="$d/stamp.json" python3 "$s/tf-real-app.py" compare Fx --old "$d/old-mac-p2-verdicts.json" --new "$d/new-mac-p2-verdicts.json" --mac-login "$d/new-mac-p2-screens.json" --write "${TEST_PROOF[@]}" 2>&1)"; rc=$?
+  realapp_test_proof "$s/tf-real-app.py"; realapp_parts "$d" "$d/old-mac-p2-verdicts.json" -- "$d/new-mac-p2-verdicts.json"
+  out="$(TF_REAL_APP_STAMP="$d/stamp.json" python3 "$s/tf-real-app.py" compare Fx --old "$d/old-mac-p2-verdicts.json" --new "$d/new-mac-p2-verdicts.json" --mac-login "$d/new-mac-p2-screens.json" --write "${TEST_PARTS[@]}" --set "$d/parts/set.json" "${TEST_PROOF[@]}" 2>&1)"; rc=$?
   [ $rc = 0 ] && grep -q '^## Mac head: information, stops nothing' <<<"$out" && grep -qx -- '- Phase 2: this app cannot yet open a screen by its address on the Mac: 5 screens graded on the web head; add the lines in .tfcore/standards/open-screen.cs.txt to compare them inside the Mac app.' <<<"$out" \
     && ok realapp_open_13b "the release report says for each phase, as information that stops nothing, that the app cannot yet open a screen by its address and how many screens took the web head's grade" \
     || bad realapp_open_13b "rc=$rc // $(tr '\n' '/' <<<"$out" | cut -c1-400)"

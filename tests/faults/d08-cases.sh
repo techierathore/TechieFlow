@@ -105,11 +105,12 @@ for n, rows in (("old", old), ("bad", bad), ("good", good)):
     json.dump({"app": "Fx", "phase": 1, "rows": rows}, open(f"{d}/{n}.json", "w"))
 PY
   if [ ! -f "$py" ]; then bad real_app_08a "no $py: nothing compares a framework version with a real app's rows"; return; fi
-  out="$(TF_REAL_APP_STAMP="$d/stamp.json" python3 "$py" compare Fx --old "$d/old.json" --new "$d/bad.json" --secs 61 --write 2>&1)"; rc=$?
+  realapp_test_proof "$py"; realapp_parts "$d" "$d/old.json" -- "$d/bad.json"
+  out="$(TF_REAL_APP_STAMP="$d/stamp.json" python3 "$py" compare Fx --old "$d/old.json" --new "$d/bad.json" --secs 61 --write "${TEST_PARTS[@]}" --set "$d/parts/set.json" "${TEST_PROOF[@]}" 2>&1)"; rc=$?
   [ $rc = 1 ] && grep -q 'Only this framework fails (stops the release): 2\. Fails on both .*: 3\. Only this framework passes: 1\.' <<<"$out" \
     && grep -q '^| REQ-UI-402 | web | 1 | PASS | MOCKUP-FAIL | ' <<<"$out" && grep -q '^| REQ-UI-403 | web | 1 | PASS | NOT-DRIVEN | ' <<<"$out" && grep -q '^STOP: ' <<<"$out" \
     && [ "$(sed -n '/^## For the app/,$p' <<<"$out" | grep -c '^| REQ-UI-40[456] ')" = 3 ] && ! sed -n '/^## Stops/,/^## For the app/p' <<<"$out" | grep -q 'REQ-UI-404' \
-    && grep -q 'Not sorted (the old run did not measure the row, this one fails it): 1\.' <<<"$out" && sed -n '/^## Not sorted/,$p' <<<"$out" | grep -q '^| REQ-UI-408 ' \
+    && grep -q 'Not sorted, stops the release (the old run did not measure the row, this one fails it): 1\.' <<<"$out" && sed -n '/^## Not sorted/,$p' <<<"$out" | grep -q '^| REQ-UI-408 ' \
     && ok real_app_08a "a row that passes on the app's framework and fails on the new one stops the release (exit 1); a row that fails on both is listed for the app and stops nothing" \
     || bad real_app_08a "rc=$rc $(sed -n '3p' <<<"$out" | cut -c1-220)"
   out="$(cd "$d/app" && TF_REAL_APP_CHECK=on TF_REAL_APP_STAMP="$d/stamp.json" bash "$up" "$d/app" 2>&1)"; rc=$?
@@ -124,8 +125,8 @@ PY
     && ok real_app_08c "it also refuses when no check is on record, and when the check on record was of another framework version" \
     || bad real_app_08c "rc=$rc $(head -1 <<<"$out" | cut -c1-220)"
   printf '%s' '{"login":{"driven":true},"screens":[{"name":"Home","render":"OK"}]}' > "$d/mac-p1.json"   # signed in through the form and reached Home (TF-063)
-  realapp_test_proof "$py"
-  TF_REAL_APP_STAMP="$d/stamp.json" python3 "$py" compare Fx --old "$d/old.json" --new "$d/good.json" --write --mac-login "$d/mac-p1.json" "${TEST_PROOF[@]}" > "$d/good.out" 2>&1; rc=$?
+  realapp_parts "$d" "$d/old.json" -- "$d/good.json"
+  TF_REAL_APP_STAMP="$d/stamp.json" python3 "$py" compare Fx --old "$d/old.json" --new "$d/good.json" --write --mac-login "$d/mac-p1.json" "${TEST_PARTS[@]}" --set "$d/parts/set.json" "${TEST_PROOF[@]}" > "$d/good.out" 2>&1; rc=$?
   out="$(TF_REAL_APP_CHECK=on TF_REAL_APP_STAMP="$d/stamp.json" bash "$up" "$d/app" 2>&1)"
   [ $rc = 0 ] && grep -q '^CLEAN: ' "$d/good.out" && grep -q 'Fails on both .*: 4\.' "$d/good.out" && grep -q 'real-app check clean: Fx' <<<"$out" && ! grep -q 'Refusing to put' <<<"$out" \
     && ok real_app_08d "control: rows that fail on both stop nothing: the update goes through and says which app it was checked on" \
@@ -141,25 +142,34 @@ N30_CASES+=(real_app_08)
 # --- the suites run side by side ---------------------------------------------------------------------------------------
 # One after another the full run took about 67 minutes. tests/run-all.sh starts every suite at once, keeps the suites
 # of one lane (tests/lanes.txt: they share a fixture) one after another, and reports each suite's line and the time
-# on the clock. Here: three 3-second suites, two of them in one lane, must take 6 to 8 seconds, not 9; a failing
-# suite still fails the run. Control: --one-by-one is the old order.
+# on the clock. Here: three stand-in suites, two of them in one lane, write when they start and end. The two of the lane
+# never overlap; the third overlaps the first; a failing suite still fails the run. Control: --one-by-one, no overlap.
+_overlap() {   # <times file> <a> <b>: 0 when a and b ran at the same moment for a while
+  python3 -c '
+import sys
+t = {}
+for l in open(sys.argv[1]):
+    n, k, v = l.split(); t[(n, k)] = float(v)
+a, b = sys.argv[2:]
+sys.exit(0 if max(t[(a, "start")], t[(b, "start")]) < min(t[(a, "end")], t[(b, "end")]) else 1)' "$1" "$2" "$3"
+}
 par_08() {
-  local d="$SCRATCH/par08" run="${TF_RUN_ALL:-$ROOT/tests/run-all.sh}" out rc t
+  local d="$SCRATCH/par08" run="${TF_RUN_ALL:-$ROOT/tests/run-all.sh}" out rc n
   rm -rf "$d"; mkdir -p "$d/tests/a" "$d/tests/b" "$d/tests/c" "$d/tests/z"
   if [ ! -f "$run" ]; then bad par_08a "no $run: the suites can only be run one after another"; return; fi
   cp "$run" "$d/tests/run-all.sh"
-  for n in a b c; do printf '%s\n' '#!/bin/bash' "sleep 3; echo \"ok   $n\"" > "$d/tests/$n/run.sh"; done
+  for n in a b c; do printf '%s\n' '#!/bin/bash' "now() { python3 -c 'import time; print(time.time())'; }" "echo \"$n start \$(now)\" >> '$d/times'; sleep 2; echo \"$n end \$(now)\" >> '$d/times'; echo \"ok   $n\"" > "$d/tests/$n/run.sh"; done
   printf '%s\n' '#!/bin/bash' 'echo "FAIL z"; exit 1' > "$d/tests/z/run.sh"
   printf '%s\n' '# lanes' 'a c' > "$d/tests/lanes.txt"
-  t=$(date +%s); out="$(bash "$d/tests/run-all.sh" --only "a b c" 2>&1)"; rc=$?; t=$(( $(date +%s) - t ))
-  [ $rc = 0 ] && [ $t -ge 6 ] && [ $t -le 8 ] && [ "$(grep -c ' exit=0 fail_lines=0 ' <<<"$out")" = 3 ] && grep -q 'all suites, side by side, .* on the clock' <<<"$out" \
-    && ok par_08a "three 3-second suites, two sharing a lane, take 6 to 8 seconds side by side (not 9), each with its own line and log" \
-    || bad par_08a "rc=$rc secs=$t $(tail -1 <<<"$out" | cut -c1-160)"
+  out="$(bash "$d/tests/run-all.sh" --only "a b c" 2>&1)"; rc=$?
+  [ $rc = 0 ] && _overlap "$d/times" a b && ! _overlap "$d/times" a c && [ "$(grep -c ' exit=0 fail_lines=0 ' <<<"$out")" = 3 ] && grep -q 'all suites, side by side, .* on the clock' <<<"$out" \
+    && ok par_08a "of three suites the two that share a lane never run at the same moment and the third runs beside them, each with its own line and log" \
+    || bad par_08a "rc=$rc $(tr '\n' ' ' < "$d/times" | cut -c1-200) $(tail -1 <<<"$out" | cut -c1-160)"
   out="$(bash "$d/tests/run-all.sh" --only "a z" 2>&1)"; rc=$?
-  [ $rc = 1 ] && grep -q '^z  *exit=1 fail_lines=1 ' <<<"$out" && grep -q '^a  *exit=0 ' <<<"$out" \
-    && ok par_08b "a failing suite fails the whole run and is named; the others still report" || bad par_08b "rc=$rc $(head -2 <<<"$out" | tr '\n' ' ' | cut -c1-160)"
-  t=$(date +%s); out="$(bash "$d/tests/run-all.sh" --one-by-one --only "a b c" 2>&1)"; rc=$?; t=$(( $(date +%s) - t ))
-  [ $rc = 0 ] && [ $t -ge 9 ] && grep -q 'all suites, one by one' <<<"$out" \
-    && ok par_08c "control: --one-by-one runs them in the old order and takes the sum" || bad par_08c "rc=$rc secs=$t"
+  [ $rc = 1 ] && grep -q '^z  *exit=1 fail_lines=1 ' <<<"$out" && grep -q '^a  *exit=0 ' <<<"$out" && grep -q '^   FAIL z' <<<"$out" && grep -q '^THE BUILD IS RED' <<<"$out" \
+    && ok par_08b "a failing suite fails the whole run and is named with its failing line; the others still report" || bad par_08b "rc=$rc $(head -2 <<<"$out" | tr '\n' ' ' | cut -c1-160)"
+  rm -f "$d/times"; out="$(bash "$d/tests/run-all.sh" --one-by-one --only "a b c" 2>&1)"; rc=$?
+  [ $rc = 0 ] && ! _overlap "$d/times" a b && ! _overlap "$d/times" b c && ! _overlap "$d/times" a c && grep -q 'all suites, one by one' <<<"$out" \
+    && ok par_08c "control: --one-by-one runs them in the old order, no two at the same moment" || bad par_08c "rc=$rc $(tr '\n' ' ' < "$d/times" | cut -c1-200)"
 }
 N30_CASES+=(par_08)

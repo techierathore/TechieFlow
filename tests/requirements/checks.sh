@@ -179,7 +179,7 @@ fr_56() {
 }
 
 # --- I. Distribution ------------------------------------------------------------------------
-# FR-50: the release pipeline runs its checks BEFORE it publishes.
+# FR-50: the release pipeline runs its checks BEFORE it publishes, and publishes only a commit whose build is green.
 fr_50() {
   local wf="$ROOT/.github/workflows/release.yml"
   [[ -f $wf ]] || { echo "no release workflow" >&2; return 1; }
@@ -194,6 +194,7 @@ for needed in ("npm run validate", "npm run test:install"):
     if needed not in before:
         print(f"{needed} does not run before npm publish", file=sys.stderr); raise SystemExit(1)
 PY
+  [[ $? -eq 0 ]] && _faults_hold release_29
 }
 
 # FR-04: the two standing rules of Q11 — logs under the build output folder, and no run litter
@@ -291,7 +292,12 @@ fr_66() {
 }
 
 # FR-88 to FR-90 (owner, 2026-11-29): the three run guards, proved by their fault cases.
-_faults_hold() { local out; out="$(bash "$ROOT/tests/faults/run.sh" "$1" 2>&1)"
+# Inside a whole run (tests/run-all.sh) the faults suite has just run: the case's own output is read, not made again.
+_fault_out() {   # <case> -> its output; no result is no pass
+  if [[ -n "${TF_RUN_RESULTS:-}" ]]; then cat "$TF_RUN_RESULTS/cases/faults/$1.out" 2>/dev/null || echo "$1 left no result in this run"
+  else bash "$ROOT/tests/faults/run.sh" "$1" 2>&1; fi
+}
+_faults_hold() { local out; out="$(_fault_out "$1")"
   grep -q '^ok' <<<"$out" && ! grep -q '^FAIL' <<<"$out" && return 0
   echo "$1: $(grep -m1 '^FAIL' <<<"$out" || grep -v '^[[:space:]]*$' <<<"$out" | tail -1)" >&2; return 1; }
 fr_88() { _faults_hold guards_29; }
@@ -313,8 +319,8 @@ fr_100() { _all_hold maintain_25; }
 _named_hold() {
   local name output
   for name in "$@"; do
-    output="$(bash "$ROOT/tests/faults/run.sh" "$name" 2>&1)" &&
-      grep -Eq "^ok +${name}([[:space:]]|$)" <<<"$output" && ! grep -Eq '^(FAIL|skipped:)' <<<"$output" ||
+    output="$(_fault_out "$name")"
+    grep -Eq "^ok +${name}([[:space:]]|$)" <<<"$output" && ! grep -Eq '^(FAIL|skipped:)' <<<"$output" ||
       { echo "$name did not pass" >&2; return 1; }
   done
 }

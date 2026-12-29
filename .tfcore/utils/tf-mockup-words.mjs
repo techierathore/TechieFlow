@@ -15,9 +15,9 @@
 // as in the screen check. A REPORT: it stops nothing (exit 0 when it ran), until its measured share of real differences
 // lets it be a gate (owner, 12 Dec 2026).
 import { chromium } from 'playwright';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { signIn, reach, waitLoaded } from './tf-login.mjs';
 import { runSeed } from './tf-mockup-seed.mjs';
 import { gradedPhase, markLaterPhase } from './tf-theme.mjs';
@@ -31,7 +31,7 @@ const fromSettings = (k) => (TS ? TS.setting(k) : '') || null;
 const LOGIN_PATH = arg('--login-path') || fromSettings('Verify:Login:Path');
 const USER = arg('--user') || fromSettings('Verify:Login:User'), PASS = arg('--password') || (arg('--user') ? null : fromSettings('Verify:Login:Password'));
 const O = { base: BASE, loginPath: LOGIN_PATH, user: USER, password: PASS, settle: 1500, renderWait: parseInt(arg('--render-wait', '5000'), 10) || 5000 };
-const MAIN = !!process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname);
+const MAIN = (() => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();   // real paths: a linked folder or a space in its name
 if (MAIN && (!BASE || !LIST || !existsSync(LIST))) { console.error('tf-mockup-words: --base <url> and --list <list.json> are required'); process.exit(3); }
 const PHASE = MAIN ? gradedPhase(arg('--phase'), LIST) : 0, ONLY = new Set(args('--screen'));
 const list = MAIN ? JSON.parse(readFileSync(LIST, 'utf8')) : {};

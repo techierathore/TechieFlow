@@ -2,8 +2,8 @@
 // Run through tf-verify-screens.sh --appium <url>.
 //
 // Native counterpart of tf-verify-screens.mjs: list.json in, screens.json out.
-import { typeIntoDetail } from './tf-appium.mjs';
-const cli = process.argv[1] && resolve(process.argv[1]) === new URL(import.meta.url).pathname;
+import { isMain, typeIntoDetail } from './tf-appium.mjs';
+const cli = isMain(import.meta.url);
 // --from-source a.xml,b.xml grades saved page sources instead of a running app (one screen per
 // file, no screenshot), for the self-tests.
 // An opaque web view (mac2 sees one empty element; Chatur TF-016): a screen nothing reached there is NOT-MEASURED.
@@ -16,6 +16,7 @@ const cli = process.argv[1] && resolve(process.argv[1]) === new URL(import.meta.
 // start, sign in, grade the first screen, the rest on the web head (tf-mac-start.mjs). --click-through: the old paths.
 
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { nativeReach } from './tf-native-reach.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, normalize, resolve } from 'node:path';
@@ -156,7 +157,7 @@ if (cli && !FROM_SOURCE.length) {
     console.log(`UNREACHABLE appium ${APPIUM} (${APP_PATH || BUNDLE}): ${e.message}`);
     // the fix the runner's own output calls for, never a guessed permission (TF-073, owner, 5 Dec 2026)
     const alog = `${dirname(BOOT)}/appium-${(APPIUM.match(/:(\d+)/) || [])[1] || ''}.log`;
-    const fix = spawnSync('bash', [new URL('./tf-mac-host-check.sh', import.meta.url).pathname, '--session', e.message, 'session', alog], { encoding: 'utf8' }).stdout.trim();
+    const fix = spawnSync('bash', [fileURLToPath(new URL('./tf-mac-host-check.sh', import.meta.url)), '--session', e.message, 'session', alog], { encoding: 'utf8' }).stdout.trim();
     if (fix) console.log(`  ${fix.replace(/^;\s*/, '')}`);
     writeOut(screens.map((x) => ({ ...x, anchors: anchorsOf(x.mockup), render: 'UNREACHABLE', visual: 'n/a', widths: [{ width: 0, render: 'UNREACHABLE', visual: 'n/a', findings: [{ check: 'render', class: 'other', detail: `no Appium session: ${e.message}` }] }] })), { unreachable: true, error: e.message });
     process.exit(2);
