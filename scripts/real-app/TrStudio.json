@@ -20,5 +20,8 @@
   "--args",
   "--library test-owner-run --library-root {copy}/tests/.artifacts/test-libraries --episodes-to-movies"
  ],
- "note": "mac_boot (12 Dec 2026, late): the Mac head starts with the same test library as the web head, by its full path in the copy; TrStudio declares no Verify:OpenScreen, so its Mac screens past the first are graded on the web head."
+ "note": "mac_boot (12 Dec 2026, late): the Mac head starts with the same test library as the web head, by its full path in the copy; TrStudio declares no Verify:OpenScreen, so its Mac screens past the first are graded on the web head. copy_replace (29 Dec 2026): the Architecture names a package for work that is planned and not built (BRD-363), so with either framework every row read BUILD-FAIL and nothing could be compared; the name is taken out in the copy only. Remove the entry once the app references the package.",
+ "copy_replace": [
+  "docs/TrStudio-Architecture.md|, `TechieRag.Media` (from BRD-363, ADR-076)|"
+ ]
 }

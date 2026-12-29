@@ -22,9 +22,9 @@
 //     project it just installed into. That happens when the owner ran `npm install` on an
 //     npm that skips install hooks (npm 12 and newer) and then ran the real command.
 
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 export const packageName = "@techierathore/techieflow";
 const dependencyKeys = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
@@ -116,7 +116,8 @@ export function removeDependencyFootprint(target) {
 }
 
 // ---- standalone use: node npm-cleanup.mjs <project folder>, started detached by the install hook.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+const startedHere = (() => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
+if (startedHere) {
   const target = process.argv[2];
   if (!target || !existsSync(target)) process.exit(0);
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));

@@ -14,7 +14,7 @@
 # replaces, and the ungraded count is the honest measure of how much of this checklist still
 # rests on someone remembering.
 #
-#   bash tests/requirements/run.sh            grade and print
+#   bash tests/requirements/run.sh            grade and print (tests/run-all.sh starts it last, on the results of the others)
 #   bash tests/requirements/run.sh --emit     also append one gate record per graded line
 #
 # Exit 0 when no graded line failed.
@@ -29,33 +29,45 @@ cd "$ROOT" || exit 2
 REQ_DOC="docs/TechieFlow-Requirements.md"
 [[ -f $REQ_DOC ]] || { echo "no $REQ_DOC"; exit 2; }
 
-# ---- run each distinct artefact once, cache its exit status -----------------------------
+# ---- the result behind a line ------------------------------------------------------------
+# Inside a whole run (tests/run-all.sh) the other suites have just run: their results are read (tests/results.py), never
+# made a second time. They count only when they are of this run, of these files, and of this system, zone and browser;
+# one that is missing is a failure (owner, 29 Dec 2026: one failing case of regression had read as seventeen failing
+# requirements, and every suite ran twice). Started on its own, this suite runs what it needs, once each.
+KEPT="${TF_RUN_RESULTS:-}"
+if [[ -n "$KEPT" ]]; then
+  why="$(python3 tests/results.py match "$KEPT" "${TF_RUN_NUMBER:-}")" || { echo "FAIL  $why"; exit 1; }
+fi
+WHY=""
 # Two plain arrays, key i <-> status i (bash 3.2 on a Mac has no associative arrays).
-ARTEFACT_KEYS=(); ARTEFACT_RCS=()
-run_artefact() {
-  local key="$1" cmd="$2" i=0 rc
+ARTEFACT_KEYS=(); ARTEFACT_RCS=(); ARTEFACT_WHY=()
+run_artefact() {   # <key> <command> <suite> [case…]: 0 passed, 1 failed, 3 a named case was skipped; WHY says why
+  local key="$1" cmd="$2" suite="$3" i=0 rc out; shift 3
   while [[ $i -lt ${#ARTEFACT_KEYS[@]} ]]; do
-    [[ "${ARTEFACT_KEYS[$i]}" == "$key" ]] && return "${ARTEFACT_RCS[$i]}"
+    [[ "${ARTEFACT_KEYS[$i]}" == "$key" ]] && { WHY="${ARTEFACT_WHY[$i]}"; return "${ARTEFACT_RCS[$i]}"; }
     i=$((i + 1))
   done
-  # no stdin: the loop below reads the FR list from it, and a suite that reads stdin swallowed FR-27 to FR-72 (CI, 0c8158f)
-  if bash -c "$cmd" </dev/null >/dev/null 2>&1; then rc=0; else rc=1; fi
-  ARTEFACT_KEYS[$i]="$key"; ARTEFACT_RCS[$i]="$rc"
-  echo "  ran ${key} -> $([[ $rc -eq 0 ]] && echo pass || echo FAIL)" >&2
+  if [[ -n "$KEPT" ]]; then
+    if [[ $# -gt 0 ]]; then out="$(python3 tests/results.py case "$KEPT" "$suite" "$@")"; rc=$?
+    else out="$(python3 tests/results.py suite "$KEPT" "$suite")"; rc=$?; fi
+    [[ $rc -eq 0 || $rc -eq 3 ]] || rc=1
+  else
+    # no stdin: the loop below reads the FR list from it, and a suite that reads stdin swallowed FR-27 to FR-72 (CI, 0c8158f)
+    out="$(bash -c "$cmd" </dev/null 2>&1)" && rc=0 || rc=1
+    [[ $rc -eq 0 && $# -gt 0 ]] && grep -q '^skipped:' <<<"$out" && rc=3
+    out="$(grep -m1 -E '^(FAIL|skipped:)' <<<"$out" || grep -v '^[[:space:]]*$' <<<"$out" | tail -1)"
+    echo "  ran ${key} -> $([[ $rc -eq 0 ]] && echo pass || echo FAIL)" >&2
+  fi
+  [[ $rc -eq 0 ]] && WHY="" || WHY="$(head -1 <<<"$out" | cut -c1-240)"
+  ARTEFACT_KEYS[$i]="$key"; ARTEFACT_RCS[$i]="$rc"; ARTEFACT_WHY[$i]="$WHY"
   return "$rc"
 }
 
 # The Check column names these; each maps to the command that runs it.
 artefact_cmd() {
   case "$1" in
-    tests/mirror/run.sh)     echo "bash tests/mirror/run.sh" ;;
-    tests/doc-check/run.sh)  echo "bash tests/doc-check/run.sh" ;;
-    tests/bugs/run.sh)       echo "bash tests/bugs/run.sh" ;;
-    tests/verify/run.sh)     echo "bash tests/verify/run.sh" ;;
-    tests/goal/run.sh)       echo "bash tests/goal/run.sh" ;;
-    tests/regression/run.sh) echo "bash tests/regression/run.sh" ;;
-    tests/routing/run.sh)    echo "bash tests/routing/run.sh" ;;
-    tests/estimate/run.sh)   echo "bash tests/estimate/run.sh" ;;
+    tests/mirror/run.sh|tests/doc-check/run.sh|tests/bugs/run.sh|tests/verify/run.sh|tests/goal/run.sh|tests/regression/run.sh|tests/faults/run.sh|tests/routing/run.sh|tests/estimate/run.sh)
+                             echo "bash $1" ;;
     "npm run test:install")  echo "npm run test:install" ;;
     *)                       echo "" ;;
   esac
@@ -72,7 +84,7 @@ RUN_ID="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 # shellcheck source=/dev/null
 source "$HERE/checks.sh"
 
-while IFS=$'\t' read -r fid kind artefact; do
+while IFS=$'\t' read -r fid kind artefact cases; do
   [[ -n "$fid" ]] || continue
 
   # A purpose-built check wins: it proves the line directly.
@@ -99,17 +111,30 @@ while IFS=$'\t' read -r fid kind artefact; do
     printf '%-7s %-11s %-22s %s\n' "$fid" "ungraded" "-" "needs a normal filesystem, not a Windows mount"
     continue
   fi
+  # FR-47's check reads a list only the owner's machines have; without it nothing was checked, which is no pass
+  if [[ "$fid" == FR-47 && ! -f "$HOME/.techieflow/private-names.txt" ]]; then
+    ungraded=$((ungraded+1)); printf '%-7s %-11s %-22s %s\n' "$fid" "ungraded" "-" "needs the owner's list of private names, which is in no repository"; continue
+  fi
   if [[ -n "$artefact" ]]; then
     cmd="$(artefact_cmd "$artefact")"
     if [[ -n "$cmd" ]]; then
+      # a line whose check names its cases is graded on those cases, not on the whole suite
+      suite="npm-test-install"; [[ "$artefact" == tests/* ]] && { suite="${artefact#tests/}"; suite="${suite%/run.sh}"; }
+      if [[ -n "$cases" ]]; then cmd=""; for c in $cases; do cmd="$cmd${cmd:+ && }bash $artefact $c"; done; fi
+      # shellcheck disable=SC2086
+      run_artefact "$artefact${cases:+ $cases}" "$cmd" "$suite" $cases; rc=$?
+      if [[ $rc -eq 3 ]]; then
+        ungraded=$((ungraded+1)); printf '%-7s %-11s %-22s %s\n' "$fid" "ungraded" "$artefact $cases" "${WHY#skipped: }"; continue
+      fi
       graded=$((graded+1))
-      if run_artefact "$artefact" "$cmd"; then
+      if [[ $rc -eq 0 ]]; then
         verdict="Verified"; gate="null"; passed=$((passed+1))
       else
         verdict="FAIL"; gate='"acceptance"'; failed=$((failed+1))
       fi
-      printf '%-7s %-11s %-22s %s\n' "$fid" "$verdict" "$artefact" "$kind"
-      EMIT_LINES+=("{\"kind\":\"gate\",\"run_id\":\"$RUN_ID\",\"req_id\":\"$fid\",\"req_class\":\"FR\",\"verdict\":\"$verdict\",\"gate\":$gate,\"gates_run\":[\"acceptance\"],\"proof\":\"$artefact\"}")
+      printf '%-7s %-11s %-22s %s\n' "$fid" "$verdict" "$artefact${cases:+ $cases}" "$kind"
+      [[ "$verdict" == FAIL && -n "$WHY" ]] && printf '     %s\n' "$WHY"
+      EMIT_LINES+=("{\"kind\":\"gate\",\"run_id\":\"$RUN_ID\",\"req_id\":\"$fid\",\"req_class\":\"FR\",\"verdict\":\"$verdict\",\"gate\":$gate,\"gates_run\":[\"acceptance\"],\"proof\":\"$artefact${cases:+ $cases}\"}")
       continue
     fi
   fi
@@ -131,12 +156,19 @@ for line in open(sys.argv[1]):
     art = ""
     for cand in ("tests/mirror/run.sh", "tests/doc-check/run.sh", "tests/bugs/run.sh",
                  "tests/verify/run.sh", "tests/goal/run.sh", "tests/regression/run.sh",
-                 "tests/routing/run.sh", "tests/estimate/run.sh", "npm run test:install"):
+                 "tests/faults/run.sh", "tests/routing/run.sh", "tests/estimate/run.sh", "npm run test:install"):
         if cand in check:
             art = cand; break
-    if not art and kind == "script":
+    if "not graded by the requirements suite" in check:   # so the line says: its cases need a browser and are run by name
+        kind, art = "needs Playwright: run the cases its check names", ""
+    elif not art and kind == "script":
         kind = "script described, no runnable artefact named"
-    print(f"{m.group(1)}\t{kind}\t{art}")
+    # `bash tests/regression/run.sh tf_048`: the cases the line names, in every such command of the column
+    named = re.findall(r"`(?:bash )?" + re.escape(art) + r"((?: +[a-z][a-z0-9_]*)+)`", check) if art in ("tests/regression/run.sh", "tests/faults/run.sh") else []
+    # FR-87 names one case in its command and a second one after it; both are owed
+    named += re.findall(r"`([a-z]{2}_[0-9][a-z0-9_]*)`", check) if named else []
+    cases = " ".join(dict.fromkeys(" ".join(named).split()))
+    print(f"{m.group(1)}\t{kind}\t{art}\t{cases}")
 PY
 )
 

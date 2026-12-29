@@ -304,10 +304,11 @@ res_30h() {
   e1="$(cd "$p" && printf '{}' | TF_HOOK_INPUT='{}' bash "$UTILS/tf-resources.sh" --root "$p" stop-gate 2>&1)"; r1=$?
   (cd "$p" && bash "$UTILS/tf-resources.sh" --root "$p" forget outside "$d/Local/Fxapp" >/dev/null 2>&1; bash "$UTILS/tf-resources.sh" --root "$p" forget outside "$d/Roaming/Fxapp.Desk" >/dev/null 2>&1)
   e2="$(cd "$p" && TF_HOOK_INPUT='{}' bash "$UTILS/tf-resources.sh" --root "$p" stop-gate 2>&1)"; r2=$?
-  [[ $r1 -eq 2 && $r2 -eq 0 ]] && grep -q "OUTSIDE the app under test wrote 1 file(s) in $d/Local/Fxapp" <<<"$o1" && grep -q "in $d/Roaming/Fxapp.Desk (a folder it made)" <<<"$o1" \
-    && ! grep -q Other <<<"$o1$e1" && grep -q "LEFT outside $d/Local/Fxapp" <<<"$e1" && [[ -f "$d/Local/Fxapp/profile.db" ]] \
+  [[ $r1 -eq 2 && $r2 -eq 0 ]] && grep -q "OUTSIDE the app under test wrote 1 file(s) in $d/Local/Fxapp" <<<"$o1" && grep -q "in $d/Roaming/Fxapp.Desk (new path, creator unknown)" <<<"$o1" \
+    && ! grep -q Other <<<"$o1$e1" && grep -q "LEFT outside $d/Local/Fxapp" <<<"$e1" && grep -q "^warning: outside $d/Roaming/Fxapp.Desk" <<<"$e1" \
+    && ! grep -q "LEFT outside $d/Roaming" <<<"$e1" && [[ -f "$d/Local/Fxapp/profile.db" && -f "$d/Roaming/Fxapp.Desk/state.json" ]] \
     && grep -q 'stop)' "$UTILS/tf-verify-boot.sh" && grep -q 'tf-profile-watch.py" check' "$UTILS/tf-verify-boot.sh" && grep -q 'tf-profile-watch.py" snapshot' "$UTILS/tf-verify-boot.sh" \
-    && ok res_30h "what the app under test writes in its own data places (a file in its folder, a folder it made) is said at boot stop and listed by the closing check until forgotten, nothing deleted; another app's folder is never named" \
+    && ok res_30h "what the app under test writes in its own data places is said at boot stop; a file in its own folder holds the close until forgotten, a new folder whose maker is not known is a warning, nothing is deleted, and another app's folder is never named" \
     || bad res_30h "check: $(tr '\n' '/' <<<"$o1" | cut -c1-220) // close exit $r1: $(tr '\n' '/' <<<"$e1" | cut -c1-160) // after forget exit $r2"
 }
 

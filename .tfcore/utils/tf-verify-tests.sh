@@ -363,7 +363,7 @@ PY
       rm -f "$STAMP"; exit 124
     fi
     UNITLINE="$(grep -m1 -E '^(PASS|FAIL|NOT-RUN)' <<<"$raw")"
-    [[ -n "$UNITLINE" ]] || { echo "unit tests: no result (exit $rc)"; exit 2; }
+    [[ -n "$UNITLINE" ]] || { echo "unit tests: no result (exit $rc): $(grep -v '^[[:space:]]*$' <<<"$raw" | tail -1 | cut -c1-200)"; exit 2; }
     UNITLOG="$(sed -n 's/.*log \(tests\/\.artifacts\/build\/[^ ;]*\).*/\1/p' <<<"$UNITLINE" | head -1)"
     TRX="$(find . -name '*.trx' -newer "$STAMP" -not -path '*/node_modules/*' 2>/dev/null)"; rm -f "$STAMP"
     echo "unit tests: $UNITLINE"; [[ "$UNITLINE" != NOT-RUN* && "$UNITLINE" != *"refused its arguments"* ]] && ran_any=1

@@ -76,8 +76,8 @@ N30_CASES+=(limit_12)
 realapp_13() {
   local d="$SCRATCH/realapp13" py="$ROOT/scripts/tf-real-app.py" out rc
   rm -rf "$d"; mkdir -p "$d"
-  printf '{"phases": ["1", "2", "3", "4"]}\n' > "$d/cfg.json"
-  out="$(python3 "$py" affected "$d/cfg.json" --changed .tfcore/utils/tf-native-reach.mjs --out "$d/set.json" 2>&1)"; rc=$?
+  printf '{"phases": ["1", "2", "3", "4"]}\n' > "$d/cfg.json"; realapp_proved "$d/proved.json"
+  out="$(TF_REAL_APP_STAMP="$d/proved.json" python3 "$py" affected "$d/cfg.json" --changed .tfcore/utils/tf-native-reach.mjs --out "$d/set.json" 2>&1)"; rc=$?
   # 12 Dec evening: every Mac screen is graded inside the Mac app, so a Mac-only file is the Mac head, every phase
   [ $rc = 0 ] && grep -q '^The set this proof covers: Mac head phase(s) 1, 2, 3, 4' <<<"$out" \
     && python3 -c "import json,sys; s=json.load(open(sys.argv[1])); sys.exit(0 if s['heads']=={'mac':['1','2','3','4']} and s['screens']['mac']==[] else 1)" "$d/set.json" \
@@ -92,6 +92,7 @@ import json, sys
 d = sys.argv[1]
 lst = {"phase": 1, "after_sign_in": "/start", "screens": [{"name": "Sign in", "route": "/sign-in", "rows": ["REQ-UI-001"]},
        {"name": "Register", "route": "/register", "rows": ["REQ-UI-002"]}, {"name": "Start", "route": "/start", "rows": ["REQ-UI-003"]}]}
+lst["rows"] = [{"id": f"REQ-UI-00{n}"} for n in (1, 2, 3)]
 json.dump(lst, open(f"{d}/new-mac-p1-list.json", "w"))
 json.dump({"login": {"driven": True, "reason": "signed in"}, "screens": [{"name": "Sign in", "render": "OK"}, {"name": "Register", "render": "UNREACHABLE"}, {"name": "Start", "render": "OK"}]}, open(f"{d}/screens.json", "w"))
 json.dump({"screens": [{"name": "Sign in", "render": "OK"}, {"name": "Register", "render": "OK"}, {"name": "Start", "render": "UNREACHABLE"}]}, open(f"{d}/screens-bad.json", "w"))
@@ -107,15 +108,16 @@ PY
   # a set that names its Mac screens (12 Dec evening: an --affected Mac set is every screen; one that names screens still
   # compares those screens' rows only)
   python3 -c "import json,sys; s=json.load(open(sys.argv[1])); s['heads']={'mac':['1']}; s['screens']={'mac':['Start']}; json.dump(s,open(sys.argv[1],'w'))" "$d/set.json"
-  realapp_test_proof "$py"
+  realapp_test_proof "$py"; realapp_parts "$d" "$d/old-mac-p1-verdicts.json" --
   out="$(TF_REAL_APP_STAMP="$d/stamp.json" python3 "$py" compare Fx --old "$d/old-mac-p1-verdicts.json" --new "$d/new-mac-p1-verdicts.json" \
-        --coverage "$d/new-mac-p1-coverage.json" --mac-login "$d/screens.json" --lists "$d/new-mac-p1-list.json" --set "$d/set.json" "${TEST_PROOF[@]}" --write 2>&1)"; rc=$?
+        --coverage "$d/new-mac-p1-coverage.json" "$d/parts/old-mac-p1-coverage.json" --old-lists "$d/parts/old-mac-p1-list.json" --mac-login "$d/screens.json" --lists "$d/new-mac-p1-list.json" --set "$d/set.json" "${TEST_PROOF[@]}" --write 2>&1)"; rc=$?
   [ $rc = 0 ] && grep -q 'Rows graded: 1\.' <<<"$out" && grep -q '"proof": "affected"' "$d/stamp.json" && grep -q '"base_files"' "$d/stamp.json" \
     && TF_REAL_APP_STAMP="$d/stamp.json" python3 "$py" stamp-ok >/dev/null \
     && ok realapp_13d "the two frameworks are compared on the set's rows only (Sign in's row, outside it, stops nothing); with the faults suite passing the stamp is given and the next base recorded" \
     || bad realapp_13d "rc=$rc $(head -4 <<<"$out" | tr '\n' '/' | cut -c1-300)"
   TF_REAL_APP_STAMP="$d/stamp2.json" python3 "$py" compare Fx --old "$d/old-mac-p1-verdicts.json" --new "$d/new-mac-p1-verdicts.json" \
-     --mac-login "$d/screens.json" --lists "$d/new-mac-p1-list.json" --set "$d/set.json" --faults "fail (exit 1)" --write >/dev/null 2>&1; rc=$?
+     --coverage "$d/new-mac-p1-coverage.json" "$d/parts/old-mac-p1-coverage.json" --old-lists "$d/parts/old-mac-p1-list.json" \
+     --mac-login "$d/screens.json" --lists "$d/new-mac-p1-list.json" --set "$d/set.json" "${TEST_PROOF[@]:0:5}" 1 "${TEST_PROOF[@]:6}" --write >/dev/null 2>&1; rc=$?
   out="$(TF_REAL_APP_STAMP="$d/stamp2.json" python3 "$py" stamp-ok 2>&1)"
   python3 -c "import json,sys; s=json.load(open(sys.argv[1])); s['apps']['Fx']['proof']='named'; s['apps']['Fx']['faults']='pass'; json.dump(s,open(sys.argv[2],'w'))" "$d/stamp2.json" "$d/stamp3.json"
   local out3; out3="$(TF_REAL_APP_STAMP="$d/stamp3.json" python3 "$py" stamp-ok 2>&1)"
@@ -214,7 +216,7 @@ N30_CASES+=(long_stop_12)
 realapp_13f() {
   local d="$SCRATCH/realapp13f" py="$ROOT/scripts/tf-real-app.py" out
   rm -rf "$d"; mkdir -p "$d/base"; cp -R "$ROOT/.tfcore" "$d/base/"
-  printf '{"phases": ["1", "2", "3", "4"]}\n' > "$d/cfg.json"
+  printf '{"phases": ["1", "2", "3", "4"]}\n' > "$d/cfg.json"; realapp_proved "$d/proved.json"; local TF_REAL_APP_STAMP="$d/proved.json"; export TF_REAL_APP_STAMP
   out="$(python3 "$py" affected "$d/cfg.json" --base "$d/base" --out "$d/s0.json" 2>&1)"
   grep -q '0 file(s)' <<<"$out" && grep -q 'no head' <<<"$out" && ok realapp_13f_b "control: against a copy of the same framework nothing changed and no head is run" \
     || bad realapp_13f_b "$(tr '\n' '/' <<<"$out" | cut -c1-300)"

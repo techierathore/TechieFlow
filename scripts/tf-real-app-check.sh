@@ -27,10 +27,13 @@
 # that screen, both heads on one seeded data folder (tf-mac-start.mjs, tf-mac-open.mjs; Verify:OpenScreen). Settings: scripts/real-app/<App>.json, or scripts/real-app/private/<App>.json (git-ignored). The
 # app's own folder is only READ; the copy is tests/.artifacts/real-app/<App>. The result is recorded against the
 # framework's fingerprint in scripts/real-app/last-check.json, which update-framework.sh reads. --only-new compares with
-# the old run kept in tests/.artifacts/real-app/<App>-run; --only-old keeps the old half for a later --only-new.
+# the old run kept in tests/.artifacts/real-app/<App>-run; --only-old keeps the old half for a later --only-new. For a
+# stamp the kept half counts only while nothing it was run on has changed (tf-real-app.py old-half); else it is run again.
 # Exit 0 nothing stopped, 1 a row only the new framework fails or a screen of the set ungraded, 2 the check could not run.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# settings inherited from a session are not this check's: TF_REGRESSION_UTILS alone would prove another folder's scripts
+for v in ${!TF_@}; do case "$v" in TF_LIMIT_*|TF_PLAYWRIGHT_DIR|TF_REAL_APP_STAMP|TF_CASE_JOBS|TF_OWNER_SCREEN) ;; *) unset "$v" ;; esac; done
 source "$ROOT/.tfcore/utils/tf-limit.sh"
 ROWS=(); SHOTARGS=()
 APP="TrStudio"; FROM=""; BASEF=""; TESTS=1; PHASES=(); UNIT=1; KEEP=0; ONLY_NEW=0; ONLY_OLD=0; HEAD=""; SCREENS=(); MODE=named; CHANGED=()
@@ -69,6 +72,12 @@ PY
 LABEL="$(cfg label)"; LABEL="${LABEL:-$APP}"
 RUN="$ROOT/tests/.artifacts/real-app"
 mkdir -p "$RUN" || exit 2
+if [ "$MODE" != named ]; then   # one check of an app at a time: a second one would clear the first one's evidence
+  RUNNING="$RUN/$APP.running"; echo $$ > "$RUNNING.$$"
+  p="$(cat "$RUNNING" 2>/dev/null)"; [ -z "$p" ] || kill -0 "$p" 2>/dev/null || rm -f "$RUNNING"   # its process has ended
+  if ! ln "$RUNNING.$$" "$RUNNING" 2>/dev/null; then rm -f "$RUNNING.$$"; echo "real-app check: a check of $APP is running already (process ${p:-unknown}); this one was not started"; exit 2; fi
+  rm -f "$RUNNING.$$"; trap 'rm -f "$RUNNING"' EXIT
+fi
 if [ "$MODE" = named ]; then
   mkdir -p "$RUN/named" || exit 2
   if [ "$ONLY_OLD" = 1 ] || [ "$ONLY_NEW" = 1 ]; then
@@ -84,6 +93,7 @@ elif [ "$MODE" = faults ]; then
 fi
 COPY="$RUN/$APP"; OUT="$RUN/$APP-run"; WEBL="$RUN/$APP-weblists"
 PY_="$ROOT/scripts/tf-real-app.py"
+BEFORE="$(python3 "$PY_" hash)" || exit 2   # before anything is chosen: an edit made after the choice would be in the copy and not in the set
 T0=$(date +%s); STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; TOTAL="$(cd "$ROOT" && tf_limit_secs releaseCheck)"
 python3 "$PY_" last-full
 MACBOOT=""; [ "$(uname)" = Darwin ] && MACBOOT="$(cfg mac_boot)"
@@ -93,14 +103,19 @@ MACBOOT=""; [ "$(uname)" = Darwin ] && MACBOOT="$(cfg mac_boot)"
 WEBP=" ${PHASES[*]} "; MACP=" ${PHASES[*]} "; MSCR=""; SET="$OUT.set.json"
 [ "$HEAD" = mac ] && WEBP=" "; [ "$HEAD" = web ] && MACP=" "; [ -n "$MACBOOT" ] || MACP=" "
 if [ "$MODE" = affected ]; then
+  SET="$RUN/$APP.choosing.json"   # the last approval's set stays until this one is known to run on the app
   python3 "$PY_" affected "$CFG" --from "$FROM" ${BASEF:+--base "$BASEF"} ${CHANGED[@]+--changed "${CHANGED[@]}"} --out "$SET" || exit 2
   WEBP=" $(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["heads"].get("web", [])))' "$SET") "
   MACP=" $(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["heads"].get("mac", [])))' "$SET") "
   MSCR="$(python3 -c 'import json,sys; print("|".join(json.load(open(sys.argv[1]))["screens"].get("mac", [])))' "$SET")"
   [ -n "$MACBOOT" ] || MACP=" "
   PHASES=(); for x in $WEBP $MACP; do case " ${PHASES[*]-} " in *" $x "*) ;; *) PHASES+=("$x") ;; esac; done
+  # nothing is run on the app: the copy and the results of the last approval stay as they are, for the next comparison
+  if [ -z "${WEBP// /}" ] && [ -z "${MACP// /}" ]; then COPY="$RUN/no-head/$APP"; OUT="$RUN/no-head/$APP-run"; WEBL="$RUN/no-head/$APP-weblists"; mkdir -p "$RUN/no-head" || exit 2; export TF_CASE_JOBS="${TF_CASE_JOBS:-8}"; fi   # nothing runs beside the suite: as many parts as the build gives it
+  mv "$SET" "$OUT.set.json" && SET="$OUT.set.json" || exit 2
 elif [ "$MODE" != faults ]; then
-  python3 - "$SET" "$MODE" "$WEBP" "$MACP" ${SCREENS[@]+"${SCREENS[@]}"} <<'PY'
+  SETM="$MACP"; [ "$MODE" = full ] && [ -n "$(cfg mac_boot)" ] && SETM=" ${PHASES[*]} "   # an app with a Mac head owes it on Linux too: the check stops for want of it
+  python3 - "$SET" "$MODE" "$WEBP" "$SETM" ${SCREENS[@]+"${SCREENS[@]}"} <<'PY'
 import json, sys
 p, mode, web, mac, scr = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4].split(), sys.argv[5:]
 heads = {h: v for h, v in (("web", web), ("mac", mac)) if v}
@@ -110,7 +125,7 @@ PY
 fi
 if [ "$MODE" != faults ]; then
   echo "real-app check: $MODE — web head: phases${WEBP:- none}; Mac head: phases${MACP:- none}${MSCR:+; Mac screens: $MSCR}${SCREENS[*]:+; screens: ${SCREENS[*]}}"
-  [ "$MODE" = affected ] && [ -z "${WEBP// /}" ] && [ -z "${MACP// /}" ] && echo "real-app check: no verify reads the changed files; the faults suite is the proof"
+  [ "$MODE" = affected ] && [ -z "${WEBP// /}" ] && [ -z "${MACP// /}" ] && echo "real-app check: the changed files change nothing a verify does; the faults suite is the proof"
   if [ $ONLY_NEW -eq 1 ]; then
     bash "$ROOT/.tfcore/utils/tf-clean.sh" "$OUT"/new-* "$OUT"/update.log >/dev/null || exit 2
   else
@@ -130,11 +145,13 @@ step() { local n="$1" a rc k left; shift; a=$(date +%s); k="$(lim "$n")"
   [ $rc -eq 124 ] && echo "STOPPED $n at its time limit ($((s / 60)) min, timeLimits.$k); it was ended, with what it started" | tee -a "$OUT/$n.log" "$OUT/steps.txt"
   printf '%s exit=%s secs=%s\n' "$n" "$rc" "$(( $(date +%s) - a ))" | tee -a "$OUT/steps.txt"; return $rc; }
 
+# The suite's browser cases use the Playwright the app has; four copies of the suite share its cases (tests/cases.sh).
+[ -n "${TF_PLAYWRIGHT_DIR:-}" ] || [ ! -d "$FROM/node_modules/playwright" ] || export TF_PLAYWRIGHT_DIR="$FROM"
+export TF_CASE_JOBS="${TF_CASE_JOBS:-4}"
 # Both release routes require a complete suite. A supplement keeps the original comparison and its date.
 FAULTS_PID=""
 PROOF=()
 if [ "$MODE" != named ]; then
-  BEFORE="$(python3 "$PY_" hash)" || exit 2
   PROOF=(--faults-hash "$BEFORE" --faults-log "$OUT/faults.log")
   if [ "$MODE" = faults ]; then
     mkdir -p "$OUT" || exit 2
@@ -166,6 +183,14 @@ BOOT=(); while IFS= read -r x; do BOOT+=("$x"); done < <(cfg boot)
 RV=(); while IFS= read -r x; do [ -n "$x" ] && RV+=(--route-value "$x"); done < <(cfg route_values)
 U=.tfcore/utils; V=tests/.artifacts/verify
 unset CLAUDE_PROJECT_DIR TF_METRICS_ROOT
+HALF=("$OUT/old-half.json" "$COPY" "$FROM" "$CFG" "$SET")
+if [ "$MODE" != named ] && [ $ONLY_NEW -eq 1 ]; then
+  if why="$(python3 "$PY_" old-half check "${HALF[@]}")"; then echo "real-app check: $why"
+  else echo "real-app check: the kept old half cannot be used: $why; it is run again"; ONLY_NEW=0; bash "$ROOT/.tfcore/utils/tf-clean.sh" "$OUT"/old-* >/dev/null || exit 2; fi
+fi
+[ "$MODE" = named ] || [ $ONLY_NEW -eq 1 ] || bash "$ROOT/.tfcore/utils/tf-clean.sh" "$WEBL" >/dev/null || exit 2   # an earlier run's lists are not this one's
+mkdir -p "$WEBL"
+[ "$MODE" = named ] || [ $ONLY_NEW -eq 1 ] || python3 "$PY_" old-half start "${HALF[@]}" || exit 2
 
 # tf-clean resolves relative names from its own framework root, not the app copy.
 # Both paths must point into the copy. Never merge into a previous phase's tree.
@@ -178,6 +203,9 @@ replace_fixtures() {
   mkdir -p "$dst" && cp -R "$src/." "$dst/" && diff -qr "$src" "$dst"
 }
 
+# a run without its unit tests would be compared as if they had passed: it ends here, whichever half it is
+cut_short() { bash $U/tf-verify-boot.sh stop >/dev/null 2>&1; [ -z "$FAULTS_PID" ] || kill "$FAULTS_PID" 2>/dev/null; echo "STOP: $1; nothing was compared and no stamp is written"; exit 2; }
+
 # the web head of one phase: boot, the one call that prepares the host, browser tests, screens (only the named ones),
 # assets, mockup, verdict. "list" alone gives the Mac start check the web head's list of controls and grades nothing.
 web_side() {   # <old|new> <phase> [list]
@@ -188,7 +216,11 @@ web_side() {   # <old|new> <phase> [list]
   # own assets, mockup and verdict are not run (12 Dec 2026: without the tests every Mac row read NOT-TESTED)
   # --no-tests: no unit or browser tests, and no older run's results left for a verdict to read (rows read NOT-TESTED)
   [ $TESTS -eq 1 ] || bash $U/tf-clean.sh $V/tests.json $V/tests-unit.json > /dev/null
-  [ $UNIT -eq 1 ] && step "$n-unit" bash $U/tf-verify-tests.sh --no-browser --json-out $V/tests-unit.json
+  if [ $UNIT -eq 1 ]; then
+    step "$n-unit" bash $U/tf-verify-tests.sh --no-browser --json-out $V/tests-unit.json; f=$?
+    [ $f -ne 124 ] || cut_short "the unit tests of $n reached their time limit"
+    [ $f -eq 0 ] || [ -f $V/tests-unit.json ] || cut_short "the unit tests of $n left no result ($OUT/$n-unit.log)"
+  fi
   step "$n-boot" bash $U/tf-verify-boot.sh start ${BOOT[@]+"${BOOT[@]}"}
   BASE="$(sed -n 's/.*BOOTED .*url=\([^ ]*\).*/\1/p' "$OUT/$n-boot.log" | tail -1)"
   [ -n "$BASE" ] || { echo "real-app check: the copy's host did not boot in phase $P ($OUT/$n-boot.log)"; tail -2 "$OUT/$n-boot.log" | cut -c1-400; exit 2; }
@@ -206,7 +238,7 @@ web_side() {   # <old|new> <phase> [list]
     f="$(cfg web_fresh_save)"; [ -z "$f" ] || step "$n-fresh-save" bash -c "${f//\{dest\}/tests/.artifacts/app-data/web-fresh}"
   fi
   [ $TESTS -eq 1 ] && step "$n-tests" bash $U/tf-verify-tests.sh --base "$BASE" --no-unit
-  [ $UNIT -eq 1 ] && [ -f $V/tests-unit.json ] && step "$n-merge" bash $U/tf-verify-tests.sh --merge $V/tests-unit.json $V/tests.json
+  [ $UNIT -eq 1 ] && [ -f $V/tests-unit.json ] && { step "$n-merge" bash $U/tf-verify-tests.sh --merge $V/tests-unit.json $V/tests.json || cut_short "the unit and browser results of $n could not be put together ($OUT/$n-merge.log)"; }
   [ -z "$PREP" ] || step "$n-prepare-screens" bash -c "$PREP"
   # one seeded data folder for both heads (Chatur TF-064): the web head's data as its screen check starts is saved, the
   # Mac starts on that copy (mac_prepare) and each screen's seed runs on both, so every screen is compared on the same data
@@ -323,14 +355,25 @@ json.dump(d, open(sys.argv[1], "w"), indent=1)
 PY
     case "$WEBP" in *" $P "*) web_side "$S" "$P" ;; esac
     case "$MACP" in *" $P "*) [ -z "$MACBOOT" ] || mac_side "$S" "$P" ;; esac
+    if [ "$S" = old ] && [ "$MODE" != named ]; then   # a phase nothing passes in can show no difference: say so now, not hours later
+      for m in "$OUT/old-p$P-verdicts.json" "$OUT/old-mac-p$P-verdicts.json"; do
+        [ ! -f "$m" ] || python3 "$PY_" old-passes "$m" || { [ -z "$FAULTS_PID" ] || kill "$FAULTS_PID" 2>/dev/null; exit 2; }
+      done
+    fi
   done
   cd "$ROOT" || exit 2
 }
 
 # old: the framework the app has today. new: this framework, put into the copy exactly as it would go into the app.
-[ $ONLY_NEW -eq 1 ] || [ ${#ROWS[@]} -gt 0 ] || side old
+if [ $ONLY_NEW -eq 0 ] && [ ${#ROWS[@]} -eq 0 ]; then side old; [ "$MODE" = named ] || python3 "$PY_" old-half end "${HALF[@]}" || exit 2; fi
 [ $ONLY_OLD -eq 0 ] || { echo "real-app check: old half kept in $OUT; run --only-new to compare"; exit 0; }
 step update env TF_REAL_APP_CHECK=off bash "$ROOT/update-framework.sh" "$COPY" || { echo "real-app check: update-framework.sh failed on the copy ($OUT/update.log)"; exit 2; }
+if [ "$MODE" != named ]; then   # the copy must hold this framework, the one the check began with
+  INSTALLED="$(python3 "$PY_" installed "$COPY")" || { echo "real-app check: $INSTALLED"; exit 2; }
+  PROOF+=(--framework "$BEFORE" "$INSTALLED")
+  [ "$INSTALLED" = "$BEFORE" ] || { echo "STOP: the framework changed while the check ran (it began with $BEFORE and put in $INSTALLED); run it again and edit nothing under .tfcore meanwhile"; [ -z "$FAULTS_PID" ] || kill "$FAULTS_PID" 2>/dev/null; exit 2; }
+fi
+[ "$MODE" = named ] || { bash "$ROOT/.tfcore/utils/tf-clean.sh" "$WEBL" >/dev/null; mkdir -p "$WEBL"; }   # both halves begin without saved lists of the web head
 side new
 if [[ ${#ROWS[@]} -gt 0 ]]; then
   python3 "$PY_" rows "$OUT" "$APP" "${PHASES[0]}" "$HEAD" "$T0" "${ROWS[@]}"
@@ -343,12 +386,13 @@ for f in "$OUT"/new-p*-verdicts.json "$OUT"/new-mac-p*-verdicts.json; do [ -f "$
 [ ${#NEW[@]} -gt 0 ] || [ "$MODE" = affected ] || { echo "real-app check: no verdict was written"; exit 2; }
 [ ${#OLD[@]} -gt 0 ] || [ ${#NEW[@]} -eq 0 ] || { echo "real-app check: no run of the old framework on record to compare with; run without --only-new first"; exit 2; }
 PRIV=""; [ "$(cfg private)" = "True" ] && PRIV="--private"
-COV=(); for f in "$OUT"/new-*coverage.json; do [ -f "$f" ] && COV+=("$f"); done
+COV=(); for f in "$OUT"/old-*coverage.json "$OUT"/new-*coverage.json; do [ -f "$f" ] && COV+=("$f"); done
 MLOG=(); for f in "$OUT"/new-mac-p*-screens.json; do [ -f "$f" ] && MLOG+=("$f"); done   # signed in on the Mac? (stamp-ok asks)
+OLISTS=(); for f in "$OUT"/old-p*-list.json "$OUT"/old-mac-p*-list.json; do [ -f "$f" ] && OLISTS+=("$f"); done
 LISTS=(); for f in "$OUT"/new-p*-list.json "$OUT"/new-mac-p*-list.json; do [ -f "$f" ] && LISTS+=("$f"); done
 ACC=(); [ -f "$(dirname "$CFG")/$APP-accepted.json" ] && ACC=(--accept "$(dirname "$CFG")/$APP-accepted.json")
 python3 "$PY_" compare "$LABEL" --old ${OLD[@]+"${OLD[@]}"} --new ${NEW[@]+"${NEW[@]}"} ${COV[@]+--coverage "${COV[@]}"} ${MLOG[@]+--mac-login "${MLOG[@]}"} \
-  ${LISTS[@]+--lists "${LISTS[@]}"} ${ACC[@]+"${ACC[@]}"} --set "$OUT/set.json" ${PROOF[@]+"${PROOF[@]}"} --secs "$(( $(date +%s) - T0 ))" --write $PRIV | tee "$OUT/result.md"
+  ${LISTS[@]+--lists "${LISTS[@]}"} ${OLISTS[@]+--old-lists "${OLISTS[@]}"} ${ACC[@]+"${ACC[@]}"} --set "$OUT/set.json" ${PROOF[@]+"${PROOF[@]}"} --secs "$(( $(date +%s) - T0 ))" --write $PRIV | tee "$OUT/result.md"
 RC=${PIPESTATUS[0]}
 python3 "$PY_" last-full
 [ $KEEP -eq 1 ] || bash "$ROOT/.tfcore/utils/tf-clean.sh" "$COPY/tests/.artifacts/build" >/dev/null 2>&1

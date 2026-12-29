@@ -9,7 +9,7 @@
 | Check workflow | [`.github/workflows/validate.yml`](../.github/workflows/validate.yml) |
 | Package manifest | [`package.json`](../package.json) |
 
-After the one-time setup, nobody runs `npm publish` by hand and nobody creates a token. Publishing a GitHub release starts a workflow that runs the checks and publishes through npm Trusted Publishing. The release tag is the version.
+After the one-time setup, nobody runs `npm publish` by hand and nobody creates a token. Publishing a GitHub release starts a workflow that confirms the commit's build is green, runs the checks and publishes through npm Trusted Publishing. The release tag is the version.
 
 **Why no token.** npm Trusted Publishing lets GitHub prove to npm which repository and which workflow file is running. npm then hands the run a credential that dies when the run ends. There is nothing to copy, store, rotate or leak. npm is retiring the old long-lived publishing tokens, so this is the only route to set up now. It is the same route the Playbook already uses.
 
@@ -122,7 +122,21 @@ The first version, `1.0.0`, was published by hand in section 0. Releases start a
 
 ## 3. Commit and push
 
-Commit the changes as usual and push to `main`. Every push runs the **Validate** workflow. Wait for it to be green before you release. A red Validate means a red release.
+Commit the changes on a branch, push it and open a pull request. The **Validate** workflow runs on it; merge when it is green. After the merge it runs once more, on `main`: that is the run a release needs. The release refuses a commit whose Validate run is red, was stopped or never ran, and waits for one that is still going.
+
+### Only a green build reaches main
+
+GitHub lets anything into `main` until a rule says otherwise. Set it once, in the repository on github.com:
+
+1. **Settings**, then **Rules**, then **Rulesets**, then **New ruleset**, then **New branch ruleset**.
+2. Name it `main is green`. Set **Enforcement status** to **Active**. Leave the bypass list empty.
+3. Under **Target branches**, choose **Add target**, then **Include default branch**.
+4. Tick **Require a pull request before merging**, with 0 required approvals.
+5. Tick **Require status checks to pass**, choose **Add checks**, type `build` and pick it. GitHub offers the name only after the workflow has run once with a job of that name.
+6. Keep **Block force pushes** ticked. Choose **Create**.
+
+The one check to require is `build`: it is green only when Linux and the Mac are both green.
+
 
 `npm run validate` and `npm run test:install`, which the release runs too, check this:
 
@@ -135,7 +149,7 @@ Commit the changes as usual and push to `main`. Every push runs the **Validate**
 | Package contents | `npm pack --dry-run` works, ships every file the shell scripts deploy, and ships no local-only file. |
 | Installer test | The installer and the three shell scripts produce identical folders, for brownfield, greenfield and update. |
 
-The Validate workflow does more than the release does. It runs as two jobs, one on Linux and one on a stock Mac (Apple's bash 3.2 at `/bin/bash` and the BSD tools, with Homebrew taken off the path). Each job runs `npm run validate`, `npm run test:install` and then every `tests/*/run.sh` with the time zone set to Asia/Kolkata, and again in UTC all but the three that read no clock (`install-scripts`, `mirror`, `requirements`), so a script that mixes local and UTC time fails. The Mac job also runs the portability check on its own. All of it must be green.
+The Validate workflow does more than the release does. It runs `bash tests/run-all.sh` once on Linux, which is also what Windows has in WSL, and once on a stock Mac (Apple's bash 3.2 at `/bin/bash` and the BSD tools, with Homebrew taken off the path) with a browser: `npm run validate`, `npm run test:install` and every `tests/*/run.sh`, in Asia/Kolkata. The last job, `build`, is green only when both are.
 
 Run these two before a release, and after every fix as well (owner, 2026-11-11: main went red on 10 Nov because a fix skipped them). One checks the shell scripts against a stock Mac, the other compares the two install routes.
 
@@ -159,13 +173,13 @@ Then run the framework against a real app (owner, 2026-12-07). This copies TrStu
 bash scripts/tf-real-app-check.sh
 ```
 
-To run every suite, start them side by side. This took 23 min 51 s on the Mac mini; one after another the same suites take about 66 minutes.
+To run the whole build, the browser cases included (about 5 minutes on the Mac mini):
 
 ```bash
-bash tests/run-all.sh --tz Asia/Kolkata
+bash tests/run-all.sh
 ```
 
-After each fix, the routine is: the portability check (`bash tests/portability/run.sh`), the installer test (`npm run test:install`), and the regression suite once, in your machine's own time zone (`bash tests/regression/run.sh`), plus `bash tests/faults/run.sh` and the suite of the area the fix touched. Run the regression suite a second time with `TZ=UTC` only when the fix touched a script that reads the local clock. Those scripts are listed at the top of `tests/regression/run.sh`. The two-time-zone run stays in the Validate workflow.
+After a fix, run the failing case by its name first, for example `bash tests/faults/run.sh limit_29`. Then run the build once, at the end. Its last line says THE BUILD IS GREEN or THE BUILD IS RED; GitHub runs the same command.
 
 ---
 
@@ -177,25 +191,25 @@ Step 2. Select **Draft a new release**.
 
 Step 3. Under **Choose a tag**, type the new tag, for example `v1.0.1`, and select **Create new tag on publish**.
 
-Step 4. Target `main`, or the commit you want to ship.
+Step 4. Target `main`. A release always runs the workflow file of the commit it is made from, so a tag on a commit from before 29 December 2026 runs the older workflow, which does not ask whether the build is green.
 
 Step 5. Give the release a title and a few lines saying what changed.
 
 Step 6. Select **Publish release**.
 
-Publishing the release starts the **Publish npm package** workflow. Pushing a tag by itself does not.
+Publishing the release starts the **Publish npm package** workflow. Pushing a tag by itself does not. You need not wait for Validate on `main` to finish first: the workflow waits for it, up to 75 minutes.
 
 ---
 
 ## 5. What the workflow does
 
-1. Checks out the release tag.
-2. Installs Node 22.14.0 and npm 11.
+1. Finds the commit the tag points at and asks GitHub how the Validate workflow ended on exactly that commit (`scripts/require-green-build.mjs`). Green: it goes on. Still running: it waits. Red, stopped or never run: the run stops here and nothing is published. When a commit has more than one run, the newest decides. A pull request's own run does not count, because it tests the merge and not that commit.
+2. Checks out that commit, and installs Node 22.14.0 and npm 11.
 3. Reads the version from the tag. A tag that does not start with `v` fails the run.
 4. Writes that version into `package.json` on the build machine.
 5. Refuses to continue if that version is already on npm.
 6. Runs the checks: validate, the installer test, and a dry-run pack. Any failure stops the run here.
-7. On a second machine, checks out the tag again and runs `npm publish`. npm runs the checks once more, then publishes through Trusted Publishing with provenance, which ties the published files to this exact commit and run. A stable version goes to the npm tag `latest`. A pre-release goes to `next`.
+7. On another machine, asks once more whether that commit's build is green, because GitHub can retry this step alone at a later time. Then it checks out the same commit and runs `npm publish`. npm runs the checks once more, then publishes through Trusted Publishing with provenance, which ties the published files to this exact commit and run. A stable version goes to the npm tag `latest`. A pre-release goes to `next`.
 8. Asks npm for the new version and fails if it is not listed within ten minutes. npm can take a few minutes to list a version it has already accepted; v1.1.0 took three.
 
 ---
@@ -229,11 +243,13 @@ You should see `.tfcore`, `.claude`, `.opencode`, `opencode.jsonc`, `docs`, `src
 | Problem | What to do |
 |---|---|
 | Validate is red on `main` | Open the run, read the failing check, fix it, push again. Do not release until it is green. |
+| The release says `NOT PUBLISHED: the build … ended "failure"` | Nothing went to npm. Fix the fault, merge the fix, and publish it as the next version. |
+| The release says the build ended "cancelled" or never ran | Nothing went to npm. Open **Actions**, select **Validate**, select **Run workflow** and pick the tag. When it is green, select **Publish npm package**, **Run workflow**, and enter the same tag. |
 | The run says the version already exists | Create the next version. A published version cannot be replaced. |
 | The run says the tag must start with `v` | Delete the release and the tag, and create them again with a tag like `v1.0.1`. |
 | The workflow did not start | You pushed a tag without publishing a release. Open the Releases page and publish one for that tag. |
 | `ENEEDAUTH` or `E404` on publish | The Trusted Publisher entry on npm does not match. Check all five values in section 0.4, especially that the workflow filename is exactly `release.yml`, and that the publish job has `id-token: write`. Do not add a token. |
 | `E403` mentioning two-factor authentication | Only happens on a manual publish. Complete the two-factor prompt. The workflow never sees this. |
 | The first manual publish returns `402` | The command is missing `--access public`. |
-| The publish failed after the release was created and the cause is now fixed | Open **Actions**, select **Publish npm package**, select **Run workflow**, enter the existing tag. The run checks out that tag and publishes it. |
+| The publish failed after the release was created and the cause is now fixed | Open **Actions**, select **Publish npm package**, select **Run workflow**, enter the existing tag. The run confirms that the tag's build is green and publishes it. |
 | npm still shows the old version | Wait for the run to finish, then reload the page. |

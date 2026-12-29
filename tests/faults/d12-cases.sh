@@ -256,19 +256,20 @@ realapp_12() {
 import json, sys
 d = sys.argv[1]
 v = {"phase": 1, "rows": [{"id": "REQ-UI-001", "verdict": "PASS", "gate": None, "prior_verdict": "Implemented", "remark": "x"}]}
-for n in ("old", "new"): json.dump(v, open(f"{d}/{n}-v.json", "w"))
+for n in ("old", "new"): json.dump(v, open(f"{d}/{n}-mac-p1.json", "w")); json.dump(dict(v, phase=2), open(f"{d}/{n}-mac-p2.json", "w"))
 screens = [{"name": "Home", "render": "OK"}]
-json.dump({"login": {"driven": True, "reason": "signed in as u"}, "screens": screens}, open(f"{d}/p1.json", "w"))
-json.dump({"login": {"driven": True, "already": True}, "screens": screens}, open(f"{d}/p2.json", "w"))
+json.dump({"login": {"driven": True, "reason": "signed in as u"}, "screens": screens}, open(f"{d}/new-p1-screens.json", "w"))
+json.dump({"login": {"driven": True, "already": True}, "screens": screens}, open(f"{d}/new-p2-screens.json", "w"))
 json.dump({"screens": [{"name": "Home", "route": "/", "mockup": ""}]}, open(f"{d}/list.json", "w"))
 json.dump({"screens": [{"name": "Home", "render": "UNREACHABLE"}]}, open(f"{d}/mac.json", "w"))
 PY
   out="$(python3 "$py" coverage "$d/list.json" "$d/mac.json" --head mac --out "$d/cov.json" 2>&1)"
   grep -q 'UNGRADED mac' <<<"$out" && ok realapp_12a "on the Mac head a screen the check could not reach is ungraded, so the release stops" || bad realapp_12a "$out"
-  realapp_test_proof "$py"
-  TF_REAL_APP_STAMP="$d/s1.json" python3 "$py" compare Fx --old "$d/old-v.json" --new "$d/new-v.json" --mac-login "$d/p1.json" "$d/p2.json" --write "${TEST_PROOF[@]}" >/dev/null 2>&1
+  realapp_test_proof "$py"; realapp_parts "$d" "$d/old-mac-p1.json" "$d/old-mac-p2.json" -- "$d/new-mac-p1.json" "$d/new-mac-p2.json"
+  TF_REAL_APP_STAMP="$d/s1.json" python3 "$py" compare Fx --old "$d/old-mac-p1.json" "$d/old-mac-p2.json" --new "$d/new-mac-p1.json" "$d/new-mac-p2.json" --mac-login "$d/new-p1-screens.json" "$d/new-p2-screens.json" --write "${TEST_PARTS[@]}" --set "$d/parts/set.json" "${TEST_PROOF[@]}" >/dev/null 2>&1
   out="$(TF_REAL_APP_STAMP="$d/s1.json" python3 "$py" stamp-ok 2>&1)"; rc=$?
-  TF_REAL_APP_STAMP="$d/s2.json" python3 "$py" compare Fx --old "$d/old-v.json" --new "$d/new-v.json" --mac-login "$d/p2.json" --write "${TEST_PROOF[@]}" >/dev/null 2>&1
+  realapp_parts "$d" "$d/old-mac-p2.json" -- "$d/new-mac-p2.json"
+  TF_REAL_APP_STAMP="$d/s2.json" python3 "$py" compare Fx --old "$d/old-mac-p2.json" --new "$d/new-mac-p2.json" --mac-login "$d/new-p2-screens.json" --write "${TEST_PARTS[@]}" --set "$d/parts/set.json" "${TEST_PROOF[@]}" >/dev/null 2>&1
   local out2 rc2; out2="$(TF_REAL_APP_STAMP="$d/s2.json" python3 "$py" stamp-ok 2>&1)"; rc2=$?
   [ $rc = 0 ] && [ $rc2 = 1 ] && grep -q 'graded no Mac app behind its sign-in page' <<<"$out2" \
     && ok realapp_12b "stamp-ok passes a check whose Mac window signed in through the form (phase 1) and stayed signed in (phase 2); one never signed in through the form is refused" \
@@ -336,9 +337,8 @@ N30_CASES+=(ch_063_sub)
 # Measurements) and the settings side bar's /settings/measurements, so the menu's was graded as the settings screen.
 # Now the app is started again once, and a sibling screen's page (settings/routing) is opened first to find the link.
 # Control: a screen no control names stays unreachable after the restart.
-ch_063_back() {
-  command -v node >/dev/null 2>&1 || { printf 'skipped: ch_063_back — needs node\n'; return; }
-  local d="$SCRATCH/d12_063b" out
+_ch063b_fx() {   # <dir>: the app of ch_063_back and ch_063_close (two cases, so they can run side by side)
+  local d="$1"
   rm -rf "$d"; mkdir -p "$d"
   python3 - "$d" <<'PY'
 import json, sys
@@ -363,13 +363,20 @@ json.dump({"screens": [{"name": "Home", "route": "/", "rows": []}, {"name": "Set
                      {"from": "", "to": "places", "label": "Places list", "project": ""}],
            "menu_triggers": ["File", "Recent projects", "Project", "Tools"]}, open(f"{d}/list.json", "w"))
 PY
+}
+ch_063_back() {
+  command -v node >/dev/null 2>&1 || { printf 'skipped: ch_063_back — needs node\n'; return; }
+  local d="$SCRATCH/d12_063b" out; _ch063b_fx "$d"
   out="$(_mac2 "$d")"
   grep -q '^Start|OK|started the app again, then clicked .*"Project list"$' <<<"$out" \
     && ok ch_063l "a page with no way to the screen: the app is started again once and the screen reached from the page it opens on" || bad ch_063l "$(tr '\n' '/' <<<"$out" | cut -c1-500)"
   grep -q '^Settings / measurements|OK|.*"Routing" > "Measurements"$' <<<"$out" \
     && ok ch_063m "a label two screens share is clicked on the sibling screen's page, never picked out of the other screen's menu" || bad ch_063m "$(grep '^Settings / measurements' <<<"$out" | cut -c1-300)"
   grep -q '^Places|UNREACHABLE|' <<<"$out" && ok ch_063n "control: a screen no control names is still unreachable after the app is started again" || bad ch_063n "$(grep '^Places' <<<"$out" | cut -c1-200)"
-  # the settings pages carry their own Close (Chatur): the page is left by it, and the search never ends on a page it opened
+}
+ch_063_close() {   # the settings pages carry their own Close (Chatur): the page is left by it, and the search never ends on a page it opened
+  command -v node >/dev/null 2>&1 || { printf 'skipped: ch_063_close — needs node\n'; return; }
+  local d="$SCRATCH/d12_063c" out; _ch063b_fx "$d"
   python3 - "$d/model.json" <<'PY'
 import json, sys
 m = json.load(open(sys.argv[1]))
@@ -380,7 +387,7 @@ PY
   grep -q '^Start|OK|left the page by its Close, then clicked .*"Project list"$' <<<"$out" \
     && ok ch_063o "a page with its own Close is left by it, with no restart, and the screen reached from the page behind" || bad ch_063o "$(grep '^Start' <<<"$out" | cut -c1-300)"
 }
-N30_CASES+=(ch_063_back)
+N30_CASES+=(ch_063_back ch_063_close)
 
 # --- project A TF-093: the test-users check spun for 40 minutes on a changed test file ------------------------------
 # QUOTED let a backslash match either branch of (?:\\.|(?!q).), so an unclosed string with a long run of escaped

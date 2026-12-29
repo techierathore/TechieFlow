@@ -13,6 +13,7 @@
 // and fails its rows. An app that does not declare it is not failed for it: tf-mac-start.mjs grades its other screens
 // on the web head and says so in one plain line (owner, 12 Dec 2026, late: safe to put into an app nobody has touched).
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { bootEnv } from './tf-appium.mjs';
 
@@ -47,7 +48,7 @@ export function webLists(files) {
 
 function runSeed(seed, boot, base) {
   if (!existsSync(seed)) return Promise.resolve({ ok: false, output: 'the seed script is not on disk at that path' });
-  const guard = new URL('./tf-test-guard.sh', import.meta.url).pathname;
+  const guard = fileURLToPath(new URL('./tf-test-guard.sh', import.meta.url));
   return new Promise((res) => { let o = ''; const ch = spawn('bash', [guard, '--ceiling', process.cwd(), '--', 'bash', seed], { env: { ...process.env, ...bootEnv(boot), TF_BASE: base, TF_HEAD: 'maccatalyst' }, timeout: 120000 });
     for (const x of [ch.stdout, ch.stderr]) x.on('data', (b) => { o += b; });
     ch.on('error', (e) => res({ ok: false, output: e.message })); ch.on('close', (st) => res({ ok: st === 0, output: o.trim().split('\n').slice(-2).join(' | ').slice(0, 200) })); });

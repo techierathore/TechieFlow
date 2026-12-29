@@ -133,9 +133,11 @@ else
   echo "SKIP offline cases: node is not installed"
 fi
 
-[[ "$(uname -s)" == Darwin ]] || done_ "live part skipped: not a Mac"
-command -v appium >/dev/null 2>&1 || done_ "live part skipped: appium is not installed (§0b step 3)"
-appium driver list --installed 2>&1 | grep -q mac2 || done_ "live part skipped: the mac2 driver is not installed (§0b step 3)"
+# the lines begin with "skipped:", so the build counts them; the owner's hold on the screen is this repository's, asked before the folder changes
+[[ "$(uname -s)" == Darwin ]] || { echo "skipped: maccatalyst_live — needs a Mac"; done_ "live part skipped: not a Mac"; }
+command -v appium >/dev/null 2>&1 || { echo "skipped: maccatalyst_live — needs appium (§0b step 3)"; done_ "live part skipped: appium is not installed (§0b step 3)"; }
+appium driver list --installed 2>&1 | grep -q mac2 || { echo "skipped: maccatalyst_live — needs the mac2 driver (§0b step 3)"; done_ "live part skipped: the mac2 driver is not installed (§0b step 3)"; }
+[[ "$(cd "$ROOT" && bash .tfcore/utils/tf-screen.sh status 2>/dev/null)" != ON ]] || { echo "skipped: maccatalyst_live — needs the screen, which the owner is using"; done_ "live part skipped: the owner is using this screen"; }
 F="$ROOT/tests/.artifacts/maccatalyst-fixture"
 bash "$HERE/make-app.sh" "$F" >/dev/null || { echo "could not write the fixture"; exit 2; }
 mkdir -p "$F/.tfcore" && ln -sfn "$ROOT/.tfcore/utils" "$F/.tfcore/utils"

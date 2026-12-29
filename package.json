@@ -26,6 +26,7 @@
   "files": [
     ".tfcore",
     "!.tfcore/.session",
+    "!**/__pycache__",
     ".claude/commands",
     "!.claude/commands/trblazeui.md",
     "!.claude/commands/techierag.md",

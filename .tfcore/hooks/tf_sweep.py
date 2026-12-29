@@ -103,7 +103,9 @@ if os.path.isdir(tests_dir) and not os.path.islink(tests_dir):
                 scan_refs(os.path.join(dp, f))
 # Sevak TF-063 (30 Nov 2026): a 2.6 GB model cache under tests/.artifacts/models went in one sweep, and every test that
 # needs the model skipped. A cache a run reads is kept: any folder holding a file named .tf-keep, and every path the
-# project lists under artifactKeep: in .tfcore/core-config.yaml ("artifactKeep: [tests/.artifacts/models]").
+# project lists under artifactKeep: in .tfcore/core-config.yaml ("artifactKeep: [tests/.artifacts/cache]"). A folder named
+# models directly under either root needs neither (owner, 29 Dec 2026: marking it is not a person's work).
+keep.update(r.replace(os.sep, "/") + "/models" for r in SWEEP_ROOTS)
 for rel_root in SWEEP_ROOTS:
     for dp, dns, fns in os.walk(os.path.join(root, rel_root), followlinks=False):
         if ".tf-keep" in fns:

@@ -60,8 +60,9 @@ if k in 'abcdef':
  start=time.monotonic();r=execute('sleep');elapsed=time.monotonic()-start
  print('seconds',round(elapsed,2),'timer record',limits.read_text() if limits.exists() else 'none')
  assert 1.9<=elapsed<14 and limits.exists() and 'STOPPED '+step in limits.read_text(),'could not run: timer did not fire'
+ assert r.returncode==124,'a step that ran out of time must exit 124'
  if k in 'ab':
-  assert r.returncode==124 and r.stdout.count('STOPPED')==1 and '2 s' in r.stdout
+  assert r.stdout.count('STOPPED')==1 and '2 s' in r.stdout
   data=json.loads(out.read_text());assert data.get('complete') is False and data['run'] in limits.read_text() and not data.get('reqs')
   sys.exit()
  if k in 'cde':

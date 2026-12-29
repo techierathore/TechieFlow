@@ -882,7 +882,7 @@
     },
     "techieflow:tasks:verify-phase": {
       "template": "{file:./.tfcore/tasks/verify-phase.md}",
-      "description": "Verifies every checklist row in a scope (ui | functional | all | REQ list) of one phase's checklist, or each phase in turn with --phase all, against the running app: boots it, runs the seven checks in order through the tf-verify-* scripts, writes the verdicts into the checklist and the telemetry. YOLO by default. Driven by /verifier."
+      "description": "Verifies every checklist row in a scope (ui | functional | all | REQ list) of one phase's checklist, or each phase in turn with --phase all, against the running app: boots it, runs the eight checks in order through the tf-verify-* scripts, writes the verdicts into the checklist and the telemetry. YOLO by default. Driven by /verifier."
     },
     "techieflow:tasks:handoff-phase": {
       "template": "{file:./.tfcore/tasks/handoff-phase.md}",
@@ -926,7 +926,7 @@
     },
     "techieflow:tasks:verify": {
       "template": "{file:./.tfcore/tasks/verify-phase.md}",
-      "description": "The verifier's *verify. Boot the app, run the seven checks on every row in scope, write the verdicts."
+      "description": "The verifier's *verify. Boot the app, run the eight checks on every row in scope, write the verdicts."
     },
     "techieflow:tasks:metrics": {
       "template": "{file:./.tfcore/tasks/metrics-report.md}",

@@ -8,7 +8,11 @@
 // `await s.type(el, 'text')`, the one way a Blazor Hybrid form on a Mac took the text.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+// Is this module the program node was started with? Compared as real paths: through a linked folder, or one with a space
+// in its name, the two differ as text, and the Mac screen check then did nothing and exited 0 (26 to 28 Dec 2026).
+export const isMain = (url) => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(url)); } catch { return false; } };
 // the test settings reader, when it sits beside this file (a fixture or a test folder may copy this file alone)
 const { setting } = await import('./tf-testsettings.mjs').catch(() => ({ setting: () => '' }));
 // a native screen has no page to mask: a picture is withheld while a test-settings secret is on screen (owner, 30 Nov 2026)

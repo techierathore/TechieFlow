@@ -48,11 +48,11 @@ mark,secs,*args=sys.argv[1:]
 p=subprocess.Popen(args,start_new_session=True)
 def stop(*_):
     try: os.killpg(p.pid,signal.SIGTERM)
-    except ProcessLookupError: pass
+    except OSError: pass   # gone, or (macOS) dead and not collected yet: "not permitted"
     try: p.wait(timeout=1)
     except subprocess.TimeoutExpired: pass
     try: os.killpg(p.pid,signal.SIGKILL)
-    except ProcessLookupError: pass
+    except OSError: pass   # gone, or (macOS) dead and not collected yet: "not permitted"
     sys.exit(124)
 signal.signal(signal.SIGTERM,stop)
 try: sys.exit(p.wait(timeout=int(secs)))
@@ -61,7 +61,7 @@ except subprocess.TimeoutExpired:
     stop()
 ' "$marker" "$2" "${@:3}"
   rc=$?
-  if [[ -s "$marker" ]]; then tf_limit_say "$1" "$2" "$(basename "$3")"; fi
+  if [[ -s "$marker" ]]; then tf_limit_say "$1" "$2" "$(basename "$3")"; rc=124; fi   # it ran out of time, whatever ending it said
   rm -f "$marker"
   return "$rc"
 }

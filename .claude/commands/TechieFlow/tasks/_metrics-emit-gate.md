@@ -1,12 +1,12 @@
 # _metrics-emit-gate (shared rule — every task that emits telemetry)
 
-Every command ends by appending one `runs.jsonl` record, right after the status gate. A verify pass appends one `gates.jsonl` record per requirement it graded. Telemetry never blocks: if an emit fails, the phase still succeeded; do not retry, diagnose or report it.
+Every command leaves one `runs.jsonl` record, right after the status gate. A second one over the same window is refused. A verify pass appends one `gates.jsonl` record per requirement it graded. Telemetry never blocks: if an emit fails, the phase still succeeded; do not retry, diagnose or report it.
 
 ## Who writes what
 
 | Stream | Written by | When |
 |---|---|---|
-| `runs.jsonl` | the task itself | once, at completion, after the status gate |
+| `runs.jsonl` | the script the task names, else the task; never both | once |
 | `gates.jsonl` | `verify-phase` · `triage-issues` | one record per requirement graded or demoted |
 | `misses.jsonl` | `verify-phase` · `build-phase` · `triage-issues` · `fix-issues` · `amend-docs` · `log-miss` | `miss` when something was missed; `miss-fix` when repaired; `miss-amend` to complete a null field |
 | `misses.jsonl`, kind `review` | the run that applies an owner's corrections (`day1-greenfield --stage2`, `amend-docs`; build, verify and handoff reviews follow in 4c) | after its own run record: `phase` (`day1-review` …), `reviewed_run_id` (the `started` of the run that produced the reviewed output), `correction_run_id` (this run's `started`), `corrections` (how many the owner gave), `what` (one sentence). The emitter copies the two runs' tokens in as the cost to produce and the cost to correct (FR-36) |
@@ -15,7 +15,7 @@ Every command ends by appending one `runs.jsonl` record, right after the status 
 
 ## How to emit
 
-Step 0 of every task is `bash .tfcore/utils/tf-phase.sh start <command> {App}`: it prints the start time and marks the command running. The emitter takes `started` from that marker when the record leaves it out, and replaces an `ended` that lies in the future with the moment of writing. A start time cannot be reconstructed at the end.
+Step 0 of every task is `bash .tfcore/utils/tf-phase.sh start <command> {App}`: it prints the start time and marks the command running. The emitter takes `started` from that marker when the record leaves it out, and replaces an `ended` that lies in the future with the moment of writing.
 
 ```bash
 cat <<'JSON' | bash .tfcore/utils/tf-emit.sh runs
@@ -26,7 +26,7 @@ cat <<'JSON' | bash .tfcore/utils/tf-emit.sh runs
 JSON
 ```
 
-The script fills in everything else (harness, model, tokens, cost, app, time stamp) and refuses a record with a field the schema does not define, a miss without an id, or a value outside a vocabulary. It prints the reason. Fields: `.tfcore/telemetry/SCHEMA.md`.
+The script fills in everything else (harness, model, tokens, cost, app, time stamp) and refuses a record with a field the schema does not define, a miss without an id, or a value outside a vocabulary. Fields: `.tfcore/telemetry/SCHEMA.md`.
 
 ## Misses
 

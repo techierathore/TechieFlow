@@ -39,12 +39,11 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BROWSER_SIDE = ["tf-verify-screens.mjs", "tf-mockup-parity.mjs", "tf-menus.mjs", "tf-login.mjs", "tf-theme.mjs",
-                "tf-assets.sh", "tf-assets-browser.mjs", "tf-verify-native.mjs", "tf-verify-boot.sh", "tf-verify-tests.sh", "tf-dropdowns.mjs", "tf-text-fit.mjs",
-                "tf-build.sh", "tf-mac-host-check.sh"]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tf_real_app_set as proof_set  # noqa: E402  one list of what each script touches (29 Dec 2026: this file had its own, seven scripts behind)
+BROWSER_SIDE = sorted(proof_set.BROWSER_SIDE)
 # the scripts that measure a screen: what they wrote is in the saved records, and only a running app renews it
-SCREEN_SIDE = ["tf-verify-screens.mjs", "tf-mockup-parity.mjs", "tf-menus.mjs", "tf-login.mjs", "tf-theme.mjs",
-               "tf-verify-native.mjs", "tf-dropdowns.mjs", "tf-text-fit.mjs"]
+SCREEN_SIDE = sorted(proof_set.SCREEN_SIDE)
 DOC_KEEP = (".md", ".json", ".jsonl", ".yaml", ".yml")
 SKIP_DIRS = {"node_modules", ".artifacts", "bin", "obj", "test-results", "playwright-report", ".git", "__pycache__"}
 ENV = {k: v for k, v in os.environ.items()

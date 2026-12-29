@@ -311,14 +311,16 @@ N30_CASES+=(upstream_04 blocked_first_04)
 # an old file beside them still goes.
 sv_063() {
   local d="$SCRATCH/d04_sv063"
-  rm -rf "$d"; mkdir -p "$d/.tfcore/.session" "$d/tests/.artifacts/models/phi" "$d/tests/.artifacts/cache/onnx" "$d/tests/.artifacts/old"
-  printf 'w\n' > "$d/tests/.artifacts/models/phi/model.onnx"; : > "$d/tests/.artifacts/models/.tf-keep"
+  rm -rf "$d"; mkdir -p "$d/.tfcore/.session" "$d/tests/.artifacts/models/phi" "$d/.verify/models/bge" "$d/tests/.artifacts/marked/phi" "$d/tests/.artifacts/cache/onnx" "$d/tests/.artifacts/old" "$d/tests/.artifacts/old/models"
+  printf 'w\n' > "$d/tests/.artifacts/marked/phi/model.onnx"; : > "$d/tests/.artifacts/marked/.tf-keep"
+  printf 'w\n' > "$d/tests/.artifacts/models/phi/model.onnx"; printf 'w\n' > "$d/.verify/models/bge/model.onnx"; printf 'x\n' > "$d/tests/.artifacts/old/models/stale.log"
   printf 'w\n' > "$d/tests/.artifacts/cache/onnx/weights.bin"; printf 'x\n' > "$d/tests/.artifacts/old/stale.log"
   printf 'appSize: S\nartifactKeep:\n  - tests/.artifacts/cache\n' > "$d/.tfcore/core-config.yaml"
-  touch -t 202611010000 "$d/tests/.artifacts/models/phi/model.onnx" "$d/tests/.artifacts/models/.tf-keep" "$d/tests/.artifacts/cache/onnx/weights.bin" "$d/tests/.artifacts/old/stale.log"
+  touch -t 202611010000 "$d/tests/.artifacts/models/phi/model.onnx" "$d/.verify/models/bge/model.onnx" "$d/tests/.artifacts/old/models/stale.log" "$d/tests/.artifacts/marked/phi/model.onnx" "$d/tests/.artifacts/marked/.tf-keep" "$d/tests/.artifacts/cache/onnx/weights.bin" "$d/tests/.artifacts/old/stale.log"
   printf '{}' | CLAUDE_PROJECT_DIR="$d" TF_SWEEP_FORCE=1 bash "${TF_REGRESSION_HOOKS:-$ROOT/.tfcore/hooks}/sweep-artifacts.sh" >/dev/null 2>&1
-  [[ -f "$d/tests/.artifacts/models/phi/model.onnx" && -f "$d/tests/.artifacts/cache/onnx/weights.bin" && ! -f "$d/tests/.artifacts/old/stale.log" ]] \
-    && ok sv_063 "an old model cache marked .tf-keep, and one listed under artifactKeep:, survive the sweep; an old file beside them still goes" \
-    || bad sv_063 "marked: $([[ -f "$d/tests/.artifacts/models/phi/model.onnx" ]] && echo kept || echo DELETED); listed: $([[ -f "$d/tests/.artifacts/cache/onnx/weights.bin" ]] && echo kept || echo DELETED); stale: $([[ -f "$d/tests/.artifacts/old/stale.log" ]] && echo KEPT || echo removed)"
+  local left; left="$(cd "$d" && find tests/.artifacts .verify -type f | sort | tr '\n' ' ')"
+  [[ "$left" == *".verify/models/bge/model.onnx"*"tests/.artifacts/cache/onnx/weights.bin"*"tests/.artifacts/marked/phi/model.onnx"*"tests/.artifacts/models/phi/model.onnx"* && "$left" != *stale.log* ]] \
+    && ok sv_063 "an old model cache under tests/.artifacts/models or .verify/models survives the sweep with no mark, and so do a folder marked .tf-keep and one listed under artifactKeep:; an old file beside them still goes" \
+    || bad sv_063 "left after the sweep: $left"
 }
 N30_CASES+=(sv_063)

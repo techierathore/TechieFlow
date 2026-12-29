@@ -255,9 +255,9 @@ PY
   [ $rc = 1 ] && grep -q 'left 1 screen check(s) ungraded' <<<"$out" \
     && ok realapp_11c "update-framework.sh's stamp check refuses a version whose check left a screen ungraded" \
     || bad realapp_11c "rc=$rc $out"
-  printf '{"REQ-UI-002": "measured: the app draws no border where the mockup draws one", "REQ-UI-009": "x"}\n' > "$d/acc.json"
-  realapp_test_proof "$py"
-  out="$(TF_REAL_APP_STAMP="$d/stamp2.json" python3 "$py" compare Fx --old "$d/old-p1-verdicts.json" --new "$d/new-p1-verdicts.json" --accept "$d/acc.json" --write "${TEST_PROOF[@]}" 2>&1)"; rc=$?
+  printf '{"REQ-UI-002 web 1 PASS (TF-087)": "measured: the app draws no border where the mockup draws one", "REQ-UI-009": "x"}\n' > "$d/acc.json"
+  realapp_test_proof "$py"; realapp_parts "$d" "$d/old-p1-verdicts.json" -- "$d/new-p1-verdicts.json"
+  out="$(TF_REAL_APP_STAMP="$d/stamp2.json" python3 "$py" compare Fx --old "$d/old-p1-verdicts.json" --new "$d/new-p1-verdicts.json" --accept "$d/acc.json" --write "${TEST_PARTS[@]}" --set "$d/parts/set.json" "${TEST_PROOF[@]}" 2>&1)"; rc=$?
   [ $rc = 0 ] && grep -q '^| REQ-UI-002 | web | 1 | PASS | PASS (TF-087) | measured: the app draws no border' <<<"$out" \
     && grep -q 'take them out of the list): REQ-UI-009$' <<<"$out" && grep -q '"accepted": \[' "$d/stamp2.json" \
     && ok realapp_11d "a row only the new framework fails, measured as the app's (--accept), is listed with the measurement, stamped, and stops nothing; a stale entry is said" \

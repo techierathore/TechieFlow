@@ -1,19 +1,38 @@
-# Runs on every push and every pull request.
-# Two commands, the same two that `npm publish` runs before it uploads anything:
-#   npm run validate       mirror parity, OpenCode references, bash -n on every script, shell
-#                          portability (tests/portability/run.sh), npm pack --dry-run
-#   npm run test:install   the installer against the three shell scripts in a temporary folder
-# The second job runs them on a stock Mac: Apple's bash 3.2 at /bin/bash and the BSD tools,
-# with Homebrew taken off PATH, plus every tests/*/run.sh under /bin/bash. Both jobs run every
-# tests/*/run.sh in Asia/Kolkata (UTC+5:30), and again in UTC all but the three that read no clock (2 Dec 2026). tests/install-scripts runs the three
-# install scripts and setup-machine.sh the way an owner types them, from zsh, sh and bash.
+# Runs on every push to main, on every pull request, and by hand from the Actions tab (on any branch).
+#
+# It runs one command, the same one a person or an agent runs before a check-in:
+#   bash tests/run-all.sh
+# which is `npm run validate`, `npm run test:install` and every tests/*/run.sh, side by side. What runs, in which time
+# zone, and how a failure is reported is in that script, not here. Until 29 Dec 2026 this file held four copies of the
+# same loop, ran every suite one after another, took an hour and was once stopped by its own time limit.
+#
+# Two jobs, one for each system the framework is used on (owner, 29 Dec 2026: five were too many): Linux, which is also what
+# Windows has in WSL, and a stock Mac (Apple's bash 3.2 at /bin/bash and the BSD tools, with Homebrew taken off PATH). The
+# Mac has a browser too, so nothing is skipped there but what needs an app on the screen. One time zone: tests/run-all.sh.
+#
+# The last job, "build", is green only when both are. It is the one check to require on `main`
+# (docs/TechieFlow-Release-Guide.md, "Only a green build reaches main").
 name: Validate
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# a newer push to the same pull request stops the older run
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
 
 jobs:
-  validate:
+  linux:
+    name: Linux
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Check out the repository
         uses: actions/checkout@v5
@@ -34,80 +53,16 @@ jobs:
           npm --version
           bash --version | head -1
           python3 --version
-          echo "::notice title=Runner::$( (. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME") || echo "macOS $(sw_vers -productVersion)" ), $(bash --version | head -1 | cut -c1-40), $(python3 --version)"
           rsync --version | head -1
+          echo "::notice title=Runner::$( . /etc/os-release && echo "$PRETTY_NAME" ), $(nproc) processors, $(bash --version | head -1 | cut -c1-40), $(python3 --version)"
 
-      - name: Validate the repository
-        run: npm run validate
+      - name: The build
+        run: bash tests/run-all.sh
 
-      - name: Test the installer against the shell scripts
-        run: npm run test:install
-
-      # In UTC, the runner's own zone (all but the suites that read no clock), and in Asia/Kolkata (UTC+5:30), where
-      # an owner's Mac found a case that UTC hides. A script that mixes local and UTC time fails
-      # the second run only.
-      - name: Every tests/*/run.sh that reads the clock, again (TZ=UTC)
-        if: always()
-        env:
-          TZ: UTC
-        run: |
-          failed=""
-          # run once, in Asia/Kolkata only: these read no clock of their own (requirements runs the other suites
-          # again inside itself). tests/faults case zone_once fails when a suite listed here names a clock-reading script.
-          once=" install-scripts mirror requirements "
-          for suite in tests/*/run.sh; do
-            case "$once" in *" $(basename "$(dirname "$suite")") "*) echo "SKIP $suite (runs once, in Asia/Kolkata)"; continue ;; esac
-            echo "::group::$suite"
-            rc=0; bash "$suite" > "$RUNNER_TEMP/suite.out" 2>&1 || rc=$?; cat "$RUNNER_TEMP/suite.out"
-            if [ "$rc" -eq 0 ]; then echo "PASS $suite"; else echo "FAIL $suite (exit $rc)"; failed="$failed $suite"
-              # the failing cases on the run page itself: a log needs a sign-in, an annotation does not.
-              # Each FAIL carries the indented note line under it (tf_043c's "order: …" was the one
-              # line that said what went wrong, and the annotation left it out). tests/requirements
-              # prints "FR-48   FAIL …", which ^FAIL never matched: the Mac job of 8bd1909 failed
-              # with no annotation at all (FW-2026-11-08).
-              awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; next}
-                   l != "" && /^     [^ ]/ {sub(/^ +/, ""); print l " | " $0; l = ""; next}
-                   {if (l != "") print l; l = ""}
-                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 > "$RUNNER_TEMP/fails.txt"
-              # a suite that stops without a FAIL line (set -u on an unset variable, 30 Nov 2026) still names itself
-              [ -s "$RUNNER_TEMP/fails.txt" ] || printf 'exit %s with no FAIL line; last line: %s\n' "$rc" "$(grep -v '^[[:space:]]*$' "$RUNNER_TEMP/suite.out" | tail -1 | cut -c1-200)" > "$RUNNER_TEMP/fails.txt"
-              while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done < "$RUNNER_TEMP/fails.txt"; fi
-            echo "::endgroup::"
-          done
-          if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi
-          echo "every suite passed"
-
-      - name: Every tests/*/run.sh (TZ=Asia/Kolkata)
-        if: always()
-        env:
-          TZ: Asia/Kolkata
-        run: |
-          failed=""
-          for suite in tests/*/run.sh; do
-            echo "::group::$suite"
-            rc=0; bash "$suite" > "$RUNNER_TEMP/suite.out" 2>&1 || rc=$?; cat "$RUNNER_TEMP/suite.out"
-            if [ "$rc" -eq 0 ]; then echo "PASS $suite"; else echo "FAIL $suite (exit $rc)"; failed="$failed $suite"
-              # the failing cases on the run page itself: a log needs a sign-in, an annotation does not.
-              # Each FAIL carries the indented note line under it (tf_043c's "order: …" was the one
-              # line that said what went wrong, and the annotation left it out). tests/requirements
-              # prints "FR-48   FAIL …", which ^FAIL never matched: the Mac job of 8bd1909 failed
-              # with no annotation at all (FW-2026-11-08).
-              awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; next}
-                   l != "" && /^     [^ ]/ {sub(/^ +/, ""); print l " | " $0; l = ""; next}
-                   {if (l != "") print l; l = ""}
-                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 > "$RUNNER_TEMP/fails.txt"
-              # a suite that stops without a FAIL line (set -u on an unset variable, 30 Nov 2026) still names itself
-              [ -s "$RUNNER_TEMP/fails.txt" ] || printf 'exit %s with no FAIL line; last line: %s\n' "$rc" "$(grep -v '^[[:space:]]*$' "$RUNNER_TEMP/suite.out" | tail -1 | cut -c1-200)" > "$RUNNER_TEMP/fails.txt"
-              while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done < "$RUNNER_TEMP/fails.txt"; fi
-            echo "::endgroup::"
-          done
-          if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi
-          echo "every suite passed"
-
-  macos-stock:
-    name: validate (stock macOS, /bin/bash 3.2)
+  macos:
+    name: Mac
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     defaults:
       run:
         # Apple's own bash, never the Homebrew one the runner image also has.
@@ -140,79 +95,31 @@ jobs:
           npm --version
           python3 --version
           perl -e 'print "perl $^V\n"'
-          echo "::notice title=Runner::$( (. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME") || echo "macOS $(sw_vers -productVersion)" ), $(bash --version | head -1 | cut -c1-40), $(python3 --version)"
           rsync --version 2>&1 | head -1 || true
           for tool in timeout gtimeout setsid realpath mapfile; do
             if command -v "$tool" >/dev/null 2>&1; then echo "$tool: $(command -v "$tool")"; else echo "$tool: not on PATH"; fi
           done
           if sed --version >/dev/null 2>&1; then echo "sed: GNU"; else echo "sed: BSD"; fi
           if date -d @0 >/dev/null 2>&1; then echo "date: GNU"; else echo "date: BSD"; fi
+          echo "::notice title=Runner::macOS $(sw_vers -productVersion), $(sysctl -n hw.ncpu) processors, $(bash --version | head -1 | cut -c1-40), $(python3 --version)"
 
-      - name: Validate the repository
-        run: npm run validate
-
-      - name: Test the installer against the shell scripts
-        if: always()
-        run: npm run test:install
-
-      - name: Shell portability check and shim tests
-        if: always()
-        run: /bin/bash tests/portability/run.sh
-
-      - name: Every tests/*/run.sh that reads the clock, again, under /bin/bash (TZ=UTC)
-        if: always()
-        env:
-          TZ: UTC
+      - name: Install a browser
         run: |
-          failed=""
-          # run once, in Asia/Kolkata only: these read no clock of their own (requirements runs the other suites
-          # again inside itself). tests/faults case zone_once fails when a suite listed here names a clock-reading script.
-          once=" install-scripts mirror requirements "
-          for suite in tests/*/run.sh; do
-            case "$once" in *" $(basename "$(dirname "$suite")") "*) echo "SKIP $suite (runs once, in Asia/Kolkata)"; continue ;; esac
-            echo "::group::$suite"
-            rc=0; /bin/bash "$suite" > "$RUNNER_TEMP/suite.out" 2>&1 || rc=$?; cat "$RUNNER_TEMP/suite.out"
-            if [ "$rc" -eq 0 ]; then echo "PASS $suite"; else echo "FAIL $suite (exit $rc)"; failed="$failed $suite"
-              # the failing cases on the run page itself: a log needs a sign-in, an annotation does not.
-              # Each FAIL carries the indented note line under it (tf_043c's "order: …" was the one
-              # line that said what went wrong, and the annotation left it out). tests/requirements
-              # prints "FR-48   FAIL …", which ^FAIL never matched: the Mac job of 8bd1909 failed
-              # with no annotation at all (FW-2026-11-08).
-              awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; next}
-                   l != "" && /^     [^ ]/ {sub(/^ +/, ""); print l " | " $0; l = ""; next}
-                   {if (l != "") print l; l = ""}
-                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 > "$RUNNER_TEMP/fails.txt"
-              # a suite that stops without a FAIL line (set -u on an unset variable, 30 Nov 2026) still names itself
-              [ -s "$RUNNER_TEMP/fails.txt" ] || printf 'exit %s with no FAIL line; last line: %s\n' "$rc" "$(grep -v '^[[:space:]]*$' "$RUNNER_TEMP/suite.out" | tail -1 | cut -c1-200)" > "$RUNNER_TEMP/fails.txt"
-              while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done < "$RUNNER_TEMP/fails.txt"; fi
-            echo "::endgroup::"
-          done
-          if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi
-          echo "every suite passed"
+          mkdir -p "$RUNNER_TEMP/playwright" && cd "$RUNNER_TEMP/playwright" && npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.65.2 @playwright/test@1.65.2
+          npx playwright install chromium
+          echo "TF_PLAYWRIGHT_DIR=$RUNNER_TEMP/playwright" >> "$GITHUB_ENV"
 
-      - name: Every tests/*/run.sh under /bin/bash (TZ=Asia/Kolkata)
-        if: always()
-        env:
-          TZ: Asia/Kolkata
+      - name: The build, not started without a browser
+        run: /bin/bash tests/run-all.sh --need-browser
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    needs: [linux, macos]
+    if: always()
+    steps:
+      - name: Both are green
         run: |
-          failed=""
-          for suite in tests/*/run.sh; do
-            echo "::group::$suite"
-            rc=0; /bin/bash "$suite" > "$RUNNER_TEMP/suite.out" 2>&1 || rc=$?; cat "$RUNNER_TEMP/suite.out"
-            if [ "$rc" -eq 0 ]; then echo "PASS $suite"; else echo "FAIL $suite (exit $rc)"; failed="$failed $suite"
-              # the failing cases on the run page itself: a log needs a sign-in, an annotation does not.
-              # Each FAIL carries the indented note line under it (tf_043c's "order: …" was the one
-              # line that said what went wrong, and the annotation left it out). tests/requirements
-              # prints "FR-48   FAIL …", which ^FAIL never matched: the Mac job of 8bd1909 failed
-              # with no annotation at all (FW-2026-11-08).
-              awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; next}
-                   l != "" && /^     [^ ]/ {sub(/^ +/, ""); print l " | " $0; l = ""; next}
-                   {if (l != "") print l; l = ""}
-                   END {if (l != "") print l}' "$RUNNER_TEMP/suite.out" | head -8 > "$RUNNER_TEMP/fails.txt"
-              # a suite that stops without a FAIL line (set -u on an unset variable, 30 Nov 2026) still names itself
-              [ -s "$RUNNER_TEMP/fails.txt" ] || printf 'exit %s with no FAIL line; last line: %s\n' "$rc" "$(grep -v '^[[:space:]]*$' "$RUNNER_TEMP/suite.out" | tail -1 | cut -c1-200)" > "$RUNNER_TEMP/fails.txt"
-              while IFS= read -r l; do echo "::error title=$suite ($TZ)::$l"; done < "$RUNNER_TEMP/fails.txt"; fi
-            echo "::endgroup::"
-          done
-          if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi
-          echo "every suite passed"
+          echo "Linux: ${{ needs.linux.result }}; Mac: ${{ needs.macos.result }}"
+          [ "${{ needs.linux.result }}" = success ] && [ "${{ needs.macos.result }}" = success ]
