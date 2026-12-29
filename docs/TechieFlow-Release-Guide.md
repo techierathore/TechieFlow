@@ -135,7 +135,7 @@ GitHub lets anything into `main` until a rule says otherwise. Set it once, in th
 5. Tick **Require status checks to pass**, choose **Add checks**, type `build` and pick it. GitHub offers the name only after the workflow has run once with a job of that name.
 6. Keep **Block force pushes** ticked. Choose **Create**.
 
-The one check to require is `build`: it is green only when Linux and the stock Mac are green in both time zones and the browser cases are green.
+The one check to require is `build`: it is green only when Linux and the Mac are both green.
 
 
 `npm run validate` and `npm run test:install`, which the release runs too, check this:
@@ -149,7 +149,7 @@ The one check to require is `build`: it is green only when Linux and the stock M
 | Package contents | `npm pack --dry-run` works, ships every file the shell scripts deploy, and ships no local-only file. |
 | Installer test | The installer and the three shell scripts produce identical folders, for brownfield, greenfield and update. |
 
-The Validate workflow does more than the release does. It runs `bash tests/run-all.sh`, one time zone per job, on Linux and on a stock Mac (Apple's bash 3.2 at `/bin/bash` and the BSD tools, with Homebrew taken off the path): `npm run validate`, `npm run test:install` and every `tests/*/run.sh` in Asia/Kolkata, and in UTC all but those that read no clock, so a script that mixes local and UTC time fails. A fifth job runs the cases that open a browser. The last job, `build`, is green only when all five are.
+The Validate workflow does more than the release does. It runs `bash tests/run-all.sh` once on Linux, which is also what Windows has in WSL, and once on a stock Mac (Apple's bash 3.2 at `/bin/bash` and the BSD tools, with Homebrew taken off the path) with a browser: `npm run validate`, `npm run test:install` and every `tests/*/run.sh`, in Asia/Kolkata. The last job, `build`, is green only when both are.
 
 Run these two before a release, and after every fix as well (owner, 2026-11-11: main went red on 10 Nov because a fix skipped them). One checks the shell scripts against a stock Mac, the other compares the two install routes.
 
@@ -173,7 +173,7 @@ Then run the framework against a real app (owner, 2026-12-07). This copies TrStu
 bash scripts/tf-real-app-check.sh
 ```
 
-To run the whole build, both time zones and the browser cases included (about 10 minutes on the Mac mini):
+To run the whole build, the browser cases included (about 5 minutes on the Mac mini):
 
 ```bash
 bash tests/run-all.sh

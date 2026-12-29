@@ -17,18 +17,8 @@
 #                                           # one, against the copy a project has deployed
 #
 # After each fix, on the machine it was made on (Windows/WSL, the Mac, any developer's machine):
-# run this suite once, in that machine's own time zone. Run it a second time with TZ=UTC only when
-# the change touches one of the scripts below, which read the local clock (today's date, a local
-# reset time, a local wait window):
-#   .tfcore/utils/tf-goal.sh            .tfcore/utils/tf-portable.sh (tf_date_from without -u)
-#   .tfcore/utils/tf_feedback.py        .tfcore/utils/tf-day1-files.py
-#   .tfcore/utils/tf-verify-verdict.py  .tfcore/utils/tf-status-facts.py
-#   .tfcore/utils/tf-render-html.py     .tfcore/utils/tf-checklist-edit.py
-#   .tfcore/utils/tf-brd-status.py  .tfcore/hooks/guard-verify.sh  .tfcore/utils/tf-develop-watch.py  .tfcore/utils/tf_cause.py
-# A new script that reads the local clock is added to this list. CI (validate.yml) runs every
-# tests/*/run.sh in Asia/Kolkata, and in UTC all but three. The portability check (tests/portability) and the
-# install-route comparison (npm run test:install) also run after every fix (owner, 2026-11-11;
-# docs/TechieFlow-Release-Guide.md).
+# run `bash tests/run-all.sh`: this suite, the portability check and the comparison of the install routes are in it
+# (owner, 2026-11-11 and 2026-12-29; docs/TechieFlow-Release-Guide.md).
 #
 # Exit 0 all held, 1 a case failed. Python 3 standard library only. Never runs git.
 set -u; export TF_REAL_APP_CHECK=off   # throw-away projects: the real-app gate is for real ones (faults: real_app_08)
@@ -7566,33 +7556,6 @@ PY
     || { bad bl_004c "the report has no discovery-beside-fix line"; note "$(grep -A5 'DISCOVERY' <<<"$rep" | head -6 | cut -c1-160)"; }
 }
 
-# --- the per-fix routine: every script that reads the local clock is named at the top of this file ----
-# A fix to one of them is the only kind that needs this suite a second time with TZ=UTC, so the list
-# must be whole: a script that reads today's date or a local time and is not in it fails here.
-clock_readers() {
-  local got; got="$(python3 - "$ROOT" "$ROOT/tests/regression/run.sh" <<'PY'
-import os, re, sys
-root, me = sys.argv[1], sys.argv[2]
-head = open(me, encoding="utf-8").read().split("\nset -u", 1)[0]
-listed = set(re.findall(r"\.tfcore/[\w./-]+", head))
-local = re.compile(r"datetime\.date\.today\(\)|datetime\.datetime\.now\(\)(?!\.timestamp)|datetime\.now\(\)(?!\.timestamp)|time\.localtime|\.astimezone\(\)"
-                   r"|\btf_date_from +(?!-u)|(?<![\w-])date +['\"]?\+%[^s]")
-found = set()
-for d in (".tfcore/utils", ".tfcore/hooks", ".tfcore/telemetry"):
-    for n in sorted(os.listdir(os.path.join(root, d))):
-        p = os.path.join(root, d, n)
-        if not os.path.isfile(p) or not n.endswith((".sh", ".py", ".mjs")): continue
-        for line in open(p, encoding="utf-8", errors="replace"):
-            if line.lstrip().startswith("#") or "date -u" in line: continue
-            if local.search(line): found.add(f"{d}/{n}"); break
-print(" ".join(sorted(found - listed)) or "none")
-PY
-)"
-  [[ "$got" == "none" ]] \
-    && ok clock_readers "every script that reads the local clock is listed at the top of tests/regression/run.sh" \
-    || bad clock_readers "read the local clock but are not listed at the top of tests/regression/run.sh: $got"
-}
-
 # --- TechieRag TF-009: a Blocked row raised to Verified, and a row Verified with tests skipped -----------
 # REQ-RAG-146 was Blocked (its GPU half waits on the owner); one test of its built half passed and the verify
 # wrote Verified 100% and a PASS gate record. REQ-RAG-155 was Verified on stand-in tests while its three live
@@ -8288,6 +8251,6 @@ SH
 
 # --- run ----------------------------------------------------------------------------------
 echo "# tests/regression — the unhappy path, one case per defect a real project found"
-source "$ROOT/tests/cases.sh" || exit 2; run_cases regression tf_013 tf_014 tf_015 tf_016 tf_017 tf_018 tf_019 tf_020 tf_021 tf_022 tf_024 tf_025 tf_026 tf_027 tf_028 tf_029 tf_030 tf_031 tf_032 tf_034 tf_035 tf_036 tf_037 tf_038 tf_040 tf_041 tf_042 tf_043 tf_044 tf_045 tf_046 tf_047 tf_048 tf_049 tf_050 tf_051 tf_052 tf_053 tf_054 tf_055 tf_056 fw_001 fw_002 am_001 am_002 am_003 am_004 am_005 am_006 am_007 am_008 am_009 am_010 am_011 am_012 am_013 am_014 am_015 am_016 am_017 am_018 am_019 am_020 am_021 am_022 am_023 am_024 am_025 am_026 am_027 am_028 am_029 am_030 ch_render ch_001 ch_002 ch_003 ch_004 ch_005 ch_006 ch_007 ch_008 ch_009 ch_010 ch_011 ch_012 ch_013 ch_014 ch_015 ch_016 ch_017 ch_018 ch_019 ch_020 ch_021 ch_022 ch_023 ch_024 ch_025 sv_001 sv_002 sv_003 sv_004 sv_005 sv_006 sv_007 sv_008 sv_009 sv_010 sv_011 sv_012 sv_013 sv_014 sv_015 sv_016 sv_017 sv_018 sv_019 sv_021 sv_022 sv_023 sv_024 md_001 tb_001 tb_002 tb_003 tb_004 tb_005 tb_006 bl_001 bl_002 bl_003 bl_004 lk_001 lk_002 lk_004 lk_005 lk_006 lk_007 lk_008 lk_010 lk_011 lk_012 lk_013 lk_014 lk_015 lk_016 lk_017 lk_018 lk_019 lk_020 lk_021 lk_022 lk_023 lk_024 lk_025 lk_025e lk_026 lk_027 lk_028 lk_029 lk_030 lk_032 lk_033 lk_034 lk_035 lk_036 lk_037 lk_038 lk_039 tr_001 tr_002 tr_003 tr_004 tr_005 tr_006 tr_008 tr_009 tr_010 std_q4a owner_handoff harness_env feedback_state replies_complete status_stale gitignore_once codex_keep goal_guard dev_001 dev_002 dev_003 oc_v2 tf_void tf_overlap rm_wipe yolo_perms tfyolo tf_ledger guard_reads tf_selfcheck clock_readers || exit 2
+source "$ROOT/tests/cases.sh" || exit 2; run_cases regression tf_013 tf_014 tf_015 tf_016 tf_017 tf_018 tf_019 tf_020 tf_021 tf_022 tf_024 tf_025 tf_026 tf_027 tf_028 tf_029 tf_030 tf_031 tf_032 tf_034 tf_035 tf_036 tf_037 tf_038 tf_040 tf_041 tf_042 tf_043 tf_044 tf_045 tf_046 tf_047 tf_048 tf_049 tf_050 tf_051 tf_052 tf_053 tf_054 tf_055 tf_056 fw_001 fw_002 am_001 am_002 am_003 am_004 am_005 am_006 am_007 am_008 am_009 am_010 am_011 am_012 am_013 am_014 am_015 am_016 am_017 am_018 am_019 am_020 am_021 am_022 am_023 am_024 am_025 am_026 am_027 am_028 am_029 am_030 ch_render ch_001 ch_002 ch_003 ch_004 ch_005 ch_006 ch_007 ch_008 ch_009 ch_010 ch_011 ch_012 ch_013 ch_014 ch_015 ch_016 ch_017 ch_018 ch_019 ch_020 ch_021 ch_022 ch_023 ch_024 ch_025 sv_001 sv_002 sv_003 sv_004 sv_005 sv_006 sv_007 sv_008 sv_009 sv_010 sv_011 sv_012 sv_013 sv_014 sv_015 sv_016 sv_017 sv_018 sv_019 sv_021 sv_022 sv_023 sv_024 md_001 tb_001 tb_002 tb_003 tb_004 tb_005 tb_006 bl_001 bl_002 bl_003 bl_004 lk_001 lk_002 lk_004 lk_005 lk_006 lk_007 lk_008 lk_010 lk_011 lk_012 lk_013 lk_014 lk_015 lk_016 lk_017 lk_018 lk_019 lk_020 lk_021 lk_022 lk_023 lk_024 lk_025 lk_025e lk_026 lk_027 lk_028 lk_029 lk_030 lk_032 lk_033 lk_034 lk_035 lk_036 lk_037 lk_038 lk_039 tr_001 tr_002 tr_003 tr_004 tr_005 tr_006 tr_008 tr_009 tr_010 std_q4a owner_handoff harness_env feedback_state replies_complete status_stale gitignore_once codex_keep goal_guard dev_001 dev_002 dev_003 oc_v2 tf_void tf_overlap rm_wipe yolo_perms tfyolo tf_ledger guard_reads tf_selfcheck || exit 2
 [[ $fail -eq 0 ]] && echo "# all regression cases hold" || echo "# regression cases FAILED"
 exit $fail

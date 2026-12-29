@@ -245,8 +245,8 @@ PY
 }
 
 # --- the build says green only for what ran --------------------------------------------------------------------------------
-# tests/run-all.sh went by the suites' exit codes and took any zone and any suite name. A FAIL line under exit 0, a skip
-# this machine does not explain, a mistyped zone or suite, a second run in the same folder: none may end green.
+# tests/run-all.sh went by the suites' exit codes and took any suite name. A FAIL line under exit 0, a skip
+# this machine does not explain, a mistyped suite, a second run in the same folder: none may end green.
 green_29() {
   local d="$SCRATCH/green29" out rc said="" run="$ROOT/tests/run-all.sh" k
   rm -rf "$d"; mkdir -p "$d/tests/a" "$d/tests/liar" "$d/tests/skips"; cp "$run" "$d/tests/"
@@ -255,13 +255,13 @@ green_29() {
   _g29() { out="$(cd "$d" && TF_REGRESSION_UTILS=/elsewhere TF_HARNESS=opencode "$BASH" tests/run-all.sh "$@" 2>&1)"; rc=$?; }
   _g29 --only liar;  [[ $rc -eq 1 && "$out" == *"THE BUILD IS RED"* && "$out" == *"FAIL x — broken"* ]] || said="$said a FAIL line under exit 0 gave $rc;"
   _g29 --only skips; [[ $rc -eq 1 && "$out" == *"does not explain it: skipped: x"* ]] || said="$said an unexplained skip gave $rc;"
-  for k in "--tz Asia/Kolkatta" "--tz Mars" "--only nosuch" "--jobs none"; do _g29 $k; [[ $rc -eq 2 ]] || said="$said $k gave $rc;"; done
+  for k in "--tz UTC" "--only nosuch" "--jobs none"; do _g29 $k; [[ $rc -eq 2 ]] || said="$said $k gave $rc;"; done
   _g29 --only ""; [[ $rc -eq 2 ]] || said="$said --only with no name gave $rc;"
-  [[ -z "$said" ]] && ok green_29a "a FAIL line under exit 0 and a skip nobody can explain are red; a mistyped zone, suite or number is refused" || bad green_29a "$said"
+  [[ -z "$said" ]] && ok green_29a "a FAIL line under exit 0 and a skip nobody can explain are red; an unknown option, suite or number is refused" || bad green_29a "$said"
   mkdir -p "$d/tests/.artifacts"; echo $$ > "$d/tests/.artifacts/build-running"; _g29 --only a
   [[ $rc -eq 2 && "$out" == *"another build is running in this folder"* ]] && ok green_29b "a second run in the same folder is refused while the first one goes" || bad green_29b "exit $rc $(tail -1 <<<"$out")"
   echo 999999 > "$d/tests/.artifacts/build-running"; _g29 --only a
-  [[ $rc -eq 0 && "$out" == *"GREEN, BUT ONLY A PART OF THE BUILD: a, "* && ! -e "$d/tests/.artifacts/build-running" ]] && grep -q '^own none none$' "$d/tests/.artifacts/suites/Asia_Kolkata/a.log" \
+  [[ $rc -eq 0 && "$out" == *"GREEN, BUT ONLY A PART OF THE BUILD: a, "* && ! -e "$d/tests/.artifacts/build-running" ]] && grep -q '^own none none$' "$d/tests/.artifacts/suites/a.log" \
     && ok green_29c "control: after a run that was killed the next one starts; it says it was a part, and a setting that points at other scripts is dropped" || bad green_29c "exit $rc $(tail -1 <<<"$out")"
 }
 

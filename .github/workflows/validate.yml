@@ -6,11 +6,11 @@
 # zone, and how a failure is reported is in that script, not here. Until 29 Dec 2026 this file held four copies of the
 # same loop, ran every suite one after another, took an hour and was once stopped by its own time limit.
 #
-# Two systems, two time zones, each on a machine of its own: Linux, and a stock Mac (Apple's bash 3.2 at /bin/bash and
-# the BSD tools, with Homebrew taken off PATH). Asia/Kolkata (UTC+5:30) runs everything: an owner's Mac found a case
-# there that UTC hides. UTC runs all but the suites that read no clock.
+# Two jobs, one for each system the framework is used on (owner, 29 Dec 2026: five were too many): Linux, which is also what
+# Windows has in WSL, and a stock Mac (Apple's bash 3.2 at /bin/bash and the BSD tools, with Homebrew taken off PATH). The
+# Mac has a browser too, so nothing is skipped there but what needs an app on the screen. One time zone: tests/run-all.sh.
 #
-# A fifth job runs the two suites that open pages, with a browser. The last job, "build", is green only when all five are. It is the one check to require on `main`
+# The last job, "build", is green only when both are. It is the one check to require on `main`
 # (docs/TechieFlow-Release-Guide.md, "Only a green build reaches main").
 name: Validate
 
@@ -30,15 +30,9 @@ permissions:
 
 jobs:
   linux:
-    name: Linux (${{ matrix.zone }})
+    name: Linux
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        zone: [Asia/Kolkata, UTC]
-    env:
-      ZONE: ${{ matrix.zone }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v5
@@ -63,18 +57,12 @@ jobs:
           echo "::notice title=Runner::$( . /etc/os-release && echo "$PRETTY_NAME" ), $(nproc) processors, $(bash --version | head -1 | cut -c1-40), $(python3 --version)"
 
       - name: The build
-        run: bash tests/run-all.sh --tz "$ZONE"
+        run: bash tests/run-all.sh
 
   macos:
-    name: Stock Mac (${{ matrix.zone }})
+    name: Mac
     runs-on: macos-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        zone: [Asia/Kolkata, UTC]
-    env:
-      ZONE: ${{ matrix.zone }}
     defaults:
       run:
         # Apple's own bash, never the Homebrew one the runner image also has.
@@ -115,37 +103,6 @@ jobs:
           if date -d @0 >/dev/null 2>&1; then echo "date: GNU"; else echo "date: BSD"; fi
           echo "::notice title=Runner::macOS $(sw_vers -productVersion), $(sysctl -n hw.ncpu) processors, $(bash --version | head -1 | cut -c1-40), $(python3 --version)"
 
-      - name: The build
-        run: /bin/bash tests/run-all.sh --tz "$ZONE"
-
-  # The cases that open a browser: the four jobs above skip them, and one stood broken from 26 to 28 Dec 2026 unseen.
-  # New on 29 Dec 2026. It is not started without a browser, so it cannot be green by skipping.
-  browser:
-    name: Browser cases (Mac)
-    runs-on: macos-latest
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: /bin/bash --noprofile --norc -eo pipefail {0}
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v5
-
-      - name: Set up Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: 22
-
-      - name: Keep only the stock tools on PATH
-        # The runner image has Homebrew (GNU coreutils, a newer bash) in /opt/homebrew and
-        # /usr/local. A stock Mac has neither, so PATH keeps Node, /bin/bash (linked in first, so a
-        # plain `bash` is 3.2) and the system folders only. Nothing is installed with brew.
-        run: |
-          mkdir -p "$RUNNER_TEMP/stock-bin"
-          ln -sf /bin/bash "$RUNNER_TEMP/stock-bin/bash"
-          node_dir="$(dirname "$(command -v node)")"
-          echo "PATH=$RUNNER_TEMP/stock-bin:$node_dir:/usr/bin:/bin:/usr/sbin:/sbin" >> "$GITHUB_ENV"
-
       - name: Install a browser
         run: |
           mkdir -p "$RUNNER_TEMP/playwright" && cd "$RUNNER_TEMP/playwright" && npm init -y > /dev/null
@@ -153,16 +110,16 @@ jobs:
           npx playwright install chromium
           echo "TF_PLAYWRIGHT_DIR=$RUNNER_TEMP/playwright" >> "$GITHUB_ENV"
 
-      - name: The two suites that open pages
-        run: /bin/bash tests/run-all.sh --tz Asia/Kolkata --need-browser --only "faults regression"
+      - name: The build, not started without a browser
+        run: /bin/bash tests/run-all.sh --need-browser
 
   build:
     name: build
     runs-on: ubuntu-latest
-    needs: [linux, macos, browser]
+    needs: [linux, macos]
     if: always()
     steps:
-      - name: All five are green
+      - name: Both are green
         run: |
-          echo "Linux: ${{ needs.linux.result }}; stock Mac: ${{ needs.macos.result }}; browser: ${{ needs.browser.result }}"
-          [ "${{ needs.linux.result }}" = success ] && [ "${{ needs.macos.result }}" = success ] && [ "${{ needs.browser.result }}" = success ]
+          echo "Linux: ${{ needs.linux.result }}; Mac: ${{ needs.macos.result }}"
+          [ "${{ needs.linux.result }}" = success ] && [ "${{ needs.macos.result }}" = success ]

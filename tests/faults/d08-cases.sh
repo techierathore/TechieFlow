@@ -162,7 +162,7 @@ par_08() {
   printf '%s\n' '#!/bin/bash' 'echo "FAIL z"; exit 1' > "$d/tests/z/run.sh"
   printf '%s\n' '# lanes' 'a c' > "$d/tests/lanes.txt"
   out="$(bash "$d/tests/run-all.sh" --only "a b c" 2>&1)"; rc=$?
-  [ $rc = 0 ] && _overlap "$d/times" a b && ! _overlap "$d/times" a c && [ "$(grep -c ' exit=0 fail_lines=0 ' <<<"$out")" = 3 ] && grep -q 'all suites, side by side, .* on the clock' <<<"$out" \
+  [ $rc = 0 ] && _overlap "$d/times" a b && ! _overlap "$d/times" a c && [ "$(grep -c ' exit=0 fail_lines=0 ' <<<"$out")" = 3 ] && grep -q 'all suites, side by side: .* on the clock' <<<"$out" \
     && ok par_08a "of three suites the two that share a lane never run at the same moment and the third runs beside them, each with its own line and log" \
     || bad par_08a "rc=$rc $(tr '\n' ' ' < "$d/times" | cut -c1-200) $(tail -1 <<<"$out" | cut -c1-160)"
   out="$(bash "$d/tests/run-all.sh" --only "a z" 2>&1)"; rc=$?

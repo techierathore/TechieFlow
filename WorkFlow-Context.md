@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-12-29, Mac mini. The build is one command and green here in both time zones, browser cases included. GitHub's run awaits the owner's check-in. |
+| Last updated | 2026-12-29, Mac mini. The build is one command, one time zone, about 5 minutes here. GitHub runs it in two jobs, Linux and Mac. |
 | Branch | Work goes to a branch and reaches `main` through a green pull request (Release Guide §3). A release refuses a commit whose build is not green. The owner commits. |
 
 ---
@@ -97,7 +97,7 @@ Four personas: **analyst** (documents), **flow-master** (build, bugs, guides, st
 | `.tfcore/routing.yaml` | Which model tier runs which command, per harness; the fallback chain each tier drops to when a model is limited; how each harness is paid for. Per project, owner-tuned. `docs/TechieFlow-Routing-Guide.md` is the plain version. |
 | `.claude/commands/TechieFlow/` | The Claude Code mirror of the personas and tasks. Byte-identical to `.tfcore/`. |
 | `opencode.jsonc`, `.opencode/` | OpenCode's registrations and its guard-bridge plugin. There is no OpenCode mirror; it reads `.tfcore/` through file references. |
-| `tests/` | The self-tests: `mirror`, `doc-check`, `bugs`, `verify`, `goal`, `routing`, `requirements`, `portability` (stock-Mac shell), `regression` and `faults` (one case per defect). **`tests/run-all.sh` is the build**: every suite, both time zones, about 10 minutes; GitHub runs the same command. |
+| `tests/` | The self-tests: `mirror`, `doc-check`, `bugs`, `verify`, `goal`, `routing`, `requirements`, `portability` (stock-Mac shell), `regression` and `faults` (one case per defect). **`tests/run-all.sh` is the build**: every suite, about 5 minutes; GitHub runs the same command on Linux and on a Mac. |
 | `scaffold-*.sh`, `update-framework.sh` | Deploy the framework into a project, or refresh it. |
 
 ---
@@ -123,7 +123,7 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | TfLens must read misses before quoting figures. | TfLens |
 | App check: project C `--full` clean on 29 Dec (600 row results, 0 worse); the approval holds until a file under `.tfcore` changes. | Maintainer |
 | `tf-test-guard.sh` misses Windows dotnet rungs. | Maintainer |
-| GitHub's browser job is new and has never run there: watch its first run on a branch. | Maintainer |
+| The browser cases have never run on GitHub: watch the Mac job's first run with a browser. | Maintainer |
 | Drop `BASE_URL`/`CDP_URL` from `tf-verify-tests.sh` next minor release. | Maintainer |
 | TR-004: `tf-menus.mjs` works around missing `aria-disabled` and ignored Escape in menus. | TrBlazeUI |
 | **Mockup parity pairs sample rows by position** (MISS-TechieFlow-20261003-02). | Maintainer |

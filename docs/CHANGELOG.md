@@ -10,6 +10,8 @@
 
 ## Not yet tagged (since v1.3.2)
 
+- **2026-12-29 (evening) — One time zone and two jobs (owner: "you are creating too many build jobs").** The build ran every suite in Asia/Kolkata and again in UTC, and GitHub had five jobs, three of them on Macs it did not have free. `tests/run-all.sh` now runs once, in Asia/Kolkata: half the time. GitHub runs it on Linux, which is also what Windows has in WSL, and on a stock Mac with a browser. `--tz`, the list of suites left out of the second zone and the rule to run a suite twice are gone. The few cases that compare two zones still do. Case `two_jobs`; `zone_once` and `clock_readers` are removed with what they guarded.
+
 - **2026-12-29 (evening) — GitHub's first run of the side-by-side build was red on Linux; both causes were in the build itself (reviewed by GPT-Astra).** A case and a suite were taken with `mkdir`, and the `mkdir` of Ubuntu 26.04 tells both of two that race for a folder that they made it, so a case ran twice. The shell now makes the file itself, which only one can do (`cases_29h`). The installer test compared the shell script, run from the packed copy, with the installer, run from the live repository, where another suite left a `__pycache__` meanwhile; both now run from the packed copy. A Python cache folder is no longer packed. A failure on GitHub now shows up to three lines of what differed.
 - **2026-12-29 (evening) — The session-start sweep never takes a model cache (Sevak TF-063, owner).** `tests/.artifacts/models` and `.verify/models` are kept in every project with no marker file and no setting. `.tf-keep` and `artifactKeep:` go on working for other folders. Case `sv_063`.
 
