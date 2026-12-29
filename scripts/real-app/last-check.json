@@ -1,51 +1,84 @@
 {
- "framework": "33eccf6e2518a92f",
+ "framework": "1ff4ea5f086a2b4f",
  "apps": {
   "project C (a Mac app that opens on Sign in)": {
    "rules": 2,
    "framework": [
-    "33eccf6e2518a92f",
-    "33eccf6e2518a92f"
+    "1ff4ea5f086a2b4f",
+    "1ff4ea5f086a2b4f"
    ],
    "date": "2026-12-29",
-   "rows": 600,
-   "passed_old": 384,
-   "passed_new": 384,
+   "rows": 0,
+   "passed_old": 0,
+   "passed_new": 0,
    "stops": [],
    "one_side": [],
    "nothing_to_compare": [],
-   "fails_on_both": 82,
+   "fails_on_both": 0,
    "not_sorted": 0,
    "held": 0,
    "ungraded": 0,
-   "mac_signed_in": true,
+   "mac_signed_in": false,
    "accepted": 0,
-   "secs": 7205,
-   "proof": "full",
+   "secs": 248,
+   "proof": "affected",
    "set": {
-    "heads": {
-     "web": [
-      "1",
-      "2",
-      "3",
-      "4"
-     ],
-     "mac": [
-      "1",
-      "2",
-      "3",
-      "4"
-     ]
-    },
-    "screens": {}
+    "heads": {},
+    "screens": {
+     "mac": []
+    }
    },
-   "changed": [],
+   "changed": [
+    ".tfcore/utils/tf-feedback.sh",
+    ".tfcore/utils/tf-selfcheck.sh",
+    ".tfcore/utils/tf_feedback.py"
+   ],
    "faults": "pass",
    "blockers": [],
+   "reads": {
+    "same": true,
+    "old": "810c2cede5253efb",
+    "new": "8f54e7c004882a50",
+    "count": 8,
+    "files": [
+     {
+      "input": "0f16597d7d78a97b",
+      "entries": 29
+     },
+     {
+      "input": "d59715678bb9c48b",
+      "entries": 10
+     },
+     {
+      "input": "63b917001f082b63",
+      "entries": 20
+     },
+     {
+      "input": "733298cb53999c92",
+      "entries": 6
+     },
+     {
+      "input": "4d7046ef73aae4b0",
+      "entries": 21
+     },
+     {
+      "input": "5d8a922c991b89e4",
+      "entries": 7
+     },
+     {
+      "input": "a435549a4a0225bf",
+      "entries": 22
+     },
+     {
+      "input": "0f16597d7d78a97b",
+      "entries": 29
+     }
+    ]
+   },
    "faults_proof": {
-    "framework": "33eccf6e2518a92f",
+    "framework": "1ff4ea5f086a2b4f",
     "date": "2026-12-29",
-    "passed": 636,
+    "passed": 647,
     "failed": 0,
     "skipped": 0,
     "exit": 0,
@@ -163,7 +196,7 @@
   ".tfcore/utils/tf-dropdowns.mjs": "b34cf690baee2128",
   ".tfcore/utils/tf-emit.sh": "72848ad4aea254ec",
   ".tfcore/utils/tf-feedback-gate.py": "844d1f7aa8385914",
-  ".tfcore/utils/tf-feedback.sh": "7bd040fa46cecd40",
+  ".tfcore/utils/tf-feedback.sh": "a4d803587a688c0c",
   ".tfcore/utils/tf-fix-close.sh": "50838e1417f17463",
   ".tfcore/utils/tf-gitignore-audit.sh": "6aa512f752fc0c4b",
   ".tfcore/utils/tf-gitignore-blocks.sh": "68adbd40ece2947f",
@@ -225,7 +258,7 @@
   ".tfcore/utils/tf-secret.py": "ecbb97b5ac9bb3d3",
   ".tfcore/utils/tf-secret.sh": "317dd4da2cb01f3c",
   ".tfcore/utils/tf-seed-settle.mjs": "c5a803a60a3b40ed",
-  ".tfcore/utils/tf-selfcheck.sh": "5b1674b5ada59611",
+  ".tfcore/utils/tf-selfcheck.sh": "3f43188b7598d667",
   ".tfcore/utils/tf-split-brd.py": "1b87a7ef3e5d9d76",
   ".tfcore/utils/tf-split-brd.sh": "26b171b892b1b5ab",
   ".tfcore/utils/tf-stack-check.sh": "70a16430eb2f2535",
@@ -266,7 +299,7 @@
   ".tfcore/utils/tf_defect.py": "81d48e9a6e15d568",
   ".tfcore/utils/tf_dispute.py": "f9d0fba6851105d7",
   ".tfcore/utils/tf_doc_schema.py": "974be3306b65e2d6",
-  ".tfcore/utils/tf_feedback.py": "810c2cede5253efb",
+  ".tfcore/utils/tf_feedback.py": "8f54e7c004882a50",
   ".tfcore/utils/tf_looks.py": "a06738e4af10321e",
   ".tfcore/utils/tf_mockup_base.py": "92cf26cb5c1b7b5c",
   ".tfcore/utils/tf_mockup_counts.py": "35b011f06da813b6",
@@ -311,11 +344,11 @@
   ".tfcore/telemetry/tf-metrics.sh": "1f42601e4913fcc6"
  },
  "base_date": "2026-12-29",
+ "base_rules": 2,
  "last_full": {
   "date": "2026-12-29",
   "app": "project C (a Mac app that opens on Sign in)",
   "framework": "33eccf6e2518a92f"
  },
- "date": "2026-12-29",
- "base_rules": 2
+ "date": "2026-12-29"
 }

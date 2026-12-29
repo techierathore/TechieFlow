@@ -145,7 +145,6 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | `bash scripts/tf-real-app-check.sh TrStudio --phase 6 --head mac --rows REQ-FN-171` | Pending |
 | TrBlazeUI TF-011/012, TechieRag TF-015/016 open. | Maintainer |
 | README and How-It-Works do not name `*maintain-framework`. | Owner's yes |
-| Sevak TF-066, reopening a feedback entry: ready in `tests/.artifacts/maintain/2026-12-29-reopen-an-entry/`; ends the app approval. | Owner's yes |
 
 ---
 

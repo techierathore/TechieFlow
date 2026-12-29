@@ -329,7 +329,7 @@ if waiting:
     for rid, since, f in waiting:
         print("  %-12s fixed %-10s %s" % (rid, since or "", f))
     print("Re-check each with its entry's \"Verify from here\" step, then close it:")
-    print('  bash .tfcore/utils/tf-feedback.sh <App> --close <ID> "<what you ran and what it showed>"')
+    print('  bash .tfcore/utils/tf-feedback.sh <App> --close <ID> "<what you ran and what it showed>"   (--reopen when the fix is not here)')
     print()
 if not findings:
     print("Every framework script works on this project. Nothing to file.")

@@ -70,6 +70,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tf_real_app_set as proof_set  # noqa: E402  which part of an app a change can touch (12 Dec 2026)
+import tf_real_app_reads as reads  # noqa: E402  whether a file only the grading reads tells it anything new (29 Dec 2026)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STAMP = os.environ.get("TF_REAL_APP_STAMP") or os.path.join(ROOT, "scripts", "real-app", "last-check.json")
@@ -371,6 +372,13 @@ def sort_rows(old, new):
     return stops, both, better, unsorted, held
 
 
+def grading_reads(st, paths, source=""):
+    """what the grading is told by the approved tf_feedback.py and by this one, for every app here"""
+    trusted = st.get("base_files") if st.get("base_rules") == RULES else None
+    return reads.compare(ROOT, trusted, paths, os.environ.get("TF_PROJECTS_ROOT") or os.path.dirname(ROOT),
+                         os.path.join(ROOT, "tests", ".artifacts", "real-app", "reads"), source)
+
+
 def read_stamp():
     try:
         s = json.load(open(STAMP, encoding="utf-8"))
@@ -527,6 +535,10 @@ def refusal(s, now, faults_later=False):
     lack = [(a, r) for a, r in s["apps"].items() if r.get("blockers")]
     if lack:   # the comparison itself refused the approval: its reasons stay on the record (29 Dec 2026)
         return f"the real-app check of {lack[0][1].get('date')} on {lack[0][0]} gave no approval: " + "; ".join(lack[0][1]["blockers"][:4])
+    for app, record in s["apps"].items():
+        why = reads.lacking(record, reads.sha(os.path.join(ROOT, reads.COMPARED))) if os.path.isfile(os.path.join(ROOT, reads.COMPARED)) else ""
+        if why:
+            return f"the real-app check of {record.get('date')} on {app}: {why}; run it again"
     if faults_later:
         return ""
     for app, record in s["apps"].items():
@@ -645,7 +657,23 @@ def main(argv):
             print("real-app check: not listed in scripts/tf_real_app_set.py, so what it can change is not known: " + ", ".join(lost)
                   + ". Add it to the list of the head that runs it (or to NO_VERIFY), then run this again.")
             return 2
-        a = proof_set.affected(paths, phases, start, "@start")
+        spared, seen = [], None
+        had = next((r["reads"] for r in (st.get("apps") or {}).values() if r.get("reads") and st.get("framework") == fingerprint()), None)
+        if had and reads.COMPARED not in (real or []):   # a second check of the same framework: compared again with what the first one was, on the files of now
+            paths, st = sorted(set(paths) | {reads.COMPARED}), dict(st, base_files=dict(st["base_files"], **{reads.COMPARED: had["old"]}))
+        both = len(proof_set.affected([p for p in paths if p != reads.COMPARED], phases, start, "@start")["heads"]) == 2   # owed anyway: nothing to spare
+        if reads.COMPARED in paths and real is not None and not both:
+            seen = grading_reads(st, paths, frm)
+            if not seen["same"]:   # never hours of both heads by itself: somebody asks for those by name
+                print("real-app check: STOP: tf_feedback.py changed, and " + (f"with it the grading would be told something else in {seen['differs']}. Look whether the new reader is right about them, and write down what you found (scripts/tf_real_app_reads.py says where)"
+                      if seen["differs"] else f"that the grading is told the same by it cannot be shown: {seen['why']}") + ". A run of everything, for hours, is --full.")
+                return 2
+            spared = [reads.COMPARED]
+        a = proof_set.affected([p for p in paths if p not in spared], phases, start, "@start")
+        if seen:
+            a.update(reads=seen, source=frm, approved=st["base_files"])
+            a["why"].append(f"{reads.COMPARED}: only the grading reads it, and it tells it the same as the approved one for each of {len(seen['files'])} feedback file(s), "
+                            f"{sum(f['entries'] for f in seen['files'])} entries: no head")
         a.update(mode="affected", changed=paths, base=base_said, unproved_base=real is None)
         json.dump(a, open(argv[argv.index("--out") + 1], "w", encoding="utf-8"), indent=1)
         print(f"Changed since {base_said}: {len(paths)} file(s).")
@@ -765,6 +793,19 @@ def main(argv):
             lacks.append("what changed was named by hand, with no proved framework to compare with")
         if started != [now, now]:
             lacks.append(f"the framework changed while the check ran, or was not recorded (now {now}, at the start and in the copy: {', '.join(started) or 'not said'})")
+        if pset.get("reads") and pset["reads"].get("same") and "--write" in rest:   # a feedback file may have changed since the set was chosen
+            again = grading_reads(dict(read_stamp(), base_files=pset.get("approved")), pset.get("changed") or [], pset.get("source") or "")
+            if (again["same"], again["old"], again["new"], again["files"]) != tuple(pset["reads"].get(k) for k in ("same", "old", "new", "files")):
+                lacks.append("what the grading reads from tf_feedback.py is not what it was when the check began" + (f" ({again['why']})" if again["why"] else ""))
+        st = read_stamp()
+        if mode != "named" and "--write" in rest and not pset.get("reads") and st.get("base_files") and st["base_files"].get(reads.COMPARED) != proof_set.files(ROOT).get(reads.COMPARED):
+            far = grading_reads(st, [], "")   # both heads ran on this app; another app may still be told something else
+            if far.get("error"):
+                lacks.append("whether the grading is told the same by this tf_feedback.py in every app could not be read")
+                print(far["why"], file=sys.stderr)
+            if far["differs"]:
+                lacks.append(f"with this tf_feedback.py the grading would be told something else in {far['differs'] if '--private' not in rest else 'an app here (named in the line above)'}")
+                print(f"The grading would be told something else in {far['differs']}. scripts/tf_real_app_reads.py says where to write down what you found.", file=sys.stderr)
         blockers = list(lacks)   # kept on the record; only the faults suite can be made up for later
         if faults != "pass":
             lacks.append("the faults suite did not pass in full")
@@ -848,7 +889,8 @@ def main(argv):
                               "one_side": [f["id"] for f in lone], "nothing_to_compare": [f"{h} head phase {p}: " + why.split(":")[0] for h, p, why in blind],
                               "fails_on_both": len(both) if "--private" in rest else [f["id"] for f in both], "not_sorted": len(unsorted) if "--private" in rest else [f["id"] for f in unsorted],
                               "held": len(held), "ungraded": len(gaps), "mac_signed_in": mac_in, "accepted": len(accepted) if "--private" in rest else [f["id"] for f in accepted], "secs": secs,
-                              "proof": mode, "set": {"heads": pset.get("heads"), "screens": pset.get("screens")}, "changed": pset.get("changed", []), "faults": faults, "blockers": blockers}
+                              "proof": mode, "set": {"heads": pset.get("heads"), "screens": pset.get("screens")}, "changed": pset.get("changed", []), "faults": faults, "blockers": blockers,
+                              **({"reads": {k: pset["reads"].get(k) for k in ("same", "old", "new", "count", "files")}} if pset.get("reads") else {})}
             if mode == "named":
                 result = os.path.join(os.path.dirname(rest[rest.index("--set") + 1]), "result.json")
                 with open(result, "w", encoding="utf-8") as fh:

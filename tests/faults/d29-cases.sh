@@ -406,4 +406,140 @@ PY
   [[ "$out" == "good 3" ]] && ok release_29c "in release.yml the test and the publish job both need the green build and take its commit, and the publish job asks again first" || bad release_29c "$out"
 }
 
-N30_CASES+=(link_29 limit_29 name_29 cases_29 kept_29 pairs_29 kept_half_29 set_29 green_29 suite_29 release_29)
+# --- Sevak TF-066: a fix that turns out to be missing could not be opened again -----------------------------------------
+# The reader took the reply's words as the state for good, so TF-063 went on counting as fixed after Sevak's re-check
+# showed it was not there, and this repository's list of unanswered entries never showed it: the old reply answered it.
+# Each line below is one order of events; the last event decides (GPT-Astra's review found three orders that did not).
+sv_066() {
+  local d="$SCRATCH/sv066" u="${TF_OLD_TREE:+$TF_OLD_TREE/.tfcore/utils}" r="${TF_OLD_TREE:-$ROOT}" f out said="" today later rc copy fence='```'; u="${u:-$UTILS}"
+  today="$(date +%Y-%m-%d)"; later="$(tf_date_from '+2 days' +%Y-%m-%d)"
+  rm -rf "$d"; mkdir -p "$d/my/Fx/docs" "$d/my/TechieFlow/docs" "$d/run/scripts" "$d/run/.tfcore"; f="$d/my/Fx/docs/Fx-TechieFlow-Feedback.md"
+  _e66() { printf '# TechieFlow feedback\n\n## Entries\n\n'   # <Status> <more lines> <date of the table>
+    printf '### TF-001 — The sweep\n\n%s\n- **Status:** %s\n- **Blocks:** no\n- **Reply (TechieFlow team, 2026-12-05):** Fixed upstream in `x.sh`.\n%s\n' "${4:-}" "$1" "${2:-}"
+    printf '### TF-002 — Another\n\n- **Status:** fixed upstream 2026-12-05\n- **Blocks:** no\n\n## Resolution status (TechieFlow team, %s)\n\n| ID | Fix |\n|---|---|\n| TF-001 | kept |\n' "${3:-2026-12-05}"; }
+  _s66() { (cd "$d/my/Fx" && bash "$u/tf-feedback.sh" Fx "$@" 2>&1); }
+  _is66() { _s66 | grep -q "^  $1 *$2 " || said="$said $3: $(_s66 | grep "^  $1" | tr -s ' ' | cut -c1-60);"; }
+  _e66 "fixed upstream 2026-12-05" > "$f"; _is66 TF-001 fixed "before"
+  _s66 --reopen TF-001 "" > /dev/null; _is66 TF-001 fixed "with no evidence"
+  _s66 --reopen TF-001 "ran the sweep; the file was gone" > /dev/null; _is66 TF-001 open "after --reopen"; _is66 TF-002 fixed "the entry beside it"
+  out="$(_s66)"; [[ "$out" == *"1 open · 1 fixed upstream"* && "$(_s66 --waiting)" != *TF-001* ]] || said="$said the counts did not follow;"
+  _s66 --close TF-001 "ran it again; the file stays" > /dev/null; _is66 TF-001 closed "after --close on the same day"
+  _s66 --reopen TF-001 "gone again" > /dev/null; _is66 TF-001 open "opened a second time"
+  _e66 "open again $today: the fix is not here" > "$f"; _is66 TF-001 open "written by hand in the Status line"
+  _e66 "open again $today: the fix is not here" "" "$today" > "$f"; _is66 TF-001 open "a table of the same day"
+  [[ -z "$said" ]] && ok sv_066a "an entry whose fix is missing opens again, by --reopen with evidence or by its Status line, and the counts follow; a new --close closes it" || bad sv_066a "$said"
+  said=""; local up="> ↩ **Reopened $today** — re-checked here: gone" was="> ✅ **Closed 2026-12-06** — re-checked here: fine"
+  _e66 "fixed upstream 2026-12-05" "- **Reply (TechieFlow team, $later):** Fixed upstream in \`y.sh\`." "" "$up"$'\n\n'"$was" > "$f"; _is66 TF-001 fixed "closed, opened again, then fixed"
+  [[ "$(_s66 --waiting)" == *"TF-001  fixed upstream $later"* ]] || said="$said the new fix does not wait for a re-check;"
+  _s66 --close TF-001 "ran it" > /dev/null; sed "s/Closed $today/Closed $later/" "$f" > "$d/f2" && cp "$d/f2" "$f"; _is66 TF-001 closed "re-checked on the day of the new fix"
+  _e66 "open again $today: gone" "- **Reply (TechieFlow team, $later):** It is not fixed upstream yet." > "$f"; _is66 TF-001 open "a later reply that denies the fix"
+  _e66 "open again $today: gone" "- **Reply (TechieFlow team, $today):** Fixed upstream in \`y.sh\`." > "$f"; _is66 TF-001 open "a reply of the same day that names no reopening"
+  _e66 "open again $today: gone" "- **Reply (TechieFlow team, $today, to the reopening):** Fixed upstream in \`y.sh\`." > "$f"; _is66 TF-001 fixed "the same, headed to the reopening"
+  _s66 --close TF-001 "ran it" > /dev/null; _is66 TF-001 closed "and closed that same day"
+  _s66 --reopen TF-001 "gone again" > /dev/null; _is66 TF-001 open "and opened a second time that day: the first answer is not the second"
+  _e66 "open again $today: gone" "- **Reply (TechieFlow team, $later):** It was never fixed upstream." > "$f"; _is66 TF-001 open "a later reply: never fixed"
+  _e66 "open again $today: gone" "It was \"closed $later\" somebody wrote."$'\n'"$fence"$'\n'"> ✅ **Closed $later** — an example"$'\n'"$fence" > "$f"; _is66 TF-001 open "a quoted closing and one in an example"
+  [[ -z "$said" ]] && ok sv_066c "the last event decides: a later fix waits for a new re-check although an old closing stands there; a denial, a quotation, an example and a reply of the same day that names no reopening change nothing" || bad sv_066c "$said"
+  said=""; cp "$r/scripts/tf-upstream-feedback.py" "$d/run/scripts/"; ln -s "$u" "$d/run/.tfcore/utils"; copy="$d/my/TechieFlow/docs/Fx-TechieFlow-Feedback.md"
+  _up66() { out="$(python3 -B "$d/run/scripts/tf-upstream-feedback.py" --projects "$d/my" --repo "$d/my/TechieFlow" 2>&1)"; rc=$?; }
+  _e66 "fixed upstream 2026-12-05" > "$f"; cp "$f" "$copy"; _up66; [[ $rc -eq 0 ]] || said="$said an answered one is listed;"
+  _e66 "open again $today: the fix is not here" > "$f"; _up66; [[ $rc -eq 1 && "$out" == *"Fx TF-001"* && "$out" != *TF-002* ]] || said="$said opened again, it is not listed (exit $rc);"
+  _e66 "fixed upstream 2026-12-05" "- **Reply (TechieFlow team, $today):** the morning's." "$today" > "$copy"; _up66; [[ $rc -eq 1 ]] || said="$said the morning's reply and table answer the afternoon's reopening;"
+  _e66 "fixed upstream 2026-12-05" "- **Reply (TechieFlow team, $today, to the reopening):** update the project." > "$copy"; _up66; [[ $rc -eq 0 ]] || said="$said answered to the reopening, it is still listed;"
+  _e66 "fixed upstream 2026-12-05" "We wrote **Reply (TechieFlow team, $later):** soon."$'\n'"$fence"$'\n'"- **Reply (TechieFlow team, $later):** an example"$'\n'"$fence" > "$copy"; _up66; [[ $rc -eq 1 ]] || said="$said a quoted reply or an example answers it;"
+  _e66 "open again $today: gone" "" "" "$up" > "$f"; _e66 "fixed upstream 2026-12-05" "- **Reply (TechieFlow team, $today, to the reopening):** update the project." > "$copy"; _up66; [[ $rc -eq 1 && "$out" == *"to reopening 2"* ]] || said="$said the first answer answers the second reopening;"
+  _e66 "fixed upstream 2026-12-05" "- **Reply (TechieFlow team, $later, to the reopening):** update the project." > "$copy"; _up66; [[ $rc -eq 1 ]] || said="$said a later answer to the first one answers the second;"
+  _e66 "fixed upstream 2026-12-05" "- **Reply (TechieFlow team, $today, to reopening 2):** update the project." > "$copy"; _up66; [[ $rc -eq 0 ]] || said="$said the second reopening, answered, is still listed;"
+  _e66 "fixed upstream 2026-12-05" "- **Reply (TechieFlow team, $later):** update the project." > "$copy"; _up66; [[ $rc -eq 0 ]] || said="$said answered on a later day, it is still listed;"
+  [[ -z "$said" ]] && ok sv_066b "an entry a project opened again is listed here until that reopening is answered; the reply it found wrong, or one of that morning, does not count" || bad sv_066b "$said"
+}
+
+# --- four hours of app check for a file the app never runs ----------------------------------------------------------------
+# tf_feedback.py changed; of a whole verify only the grading reads it, for a second per phase, yet both heads were owed
+# (29 Dec 2026, the owner: "why the hell is that"). Now what the grading is told is compared, old with new, in every app.
+reads_29() {
+  local d="$SCRATCH/reads29" said="" out rc p="$ROOT/scripts/tf-real-app.py"
+  [[ -f "$ROOT/scripts/tf_real_app_reads.py" ]] || { bad reads_29 "nothing compares what the grading reads"; return; }
+  rm -rf "$d"; mkdir -p "$d/my/Fx/docs" "$d/my/Fx/.tfcore/utils" "$d/fw/scripts" "$d/fw/.tfcore"
+  cp "$ROOT/scripts/tf-real-app.py" "$ROOT/scripts/tf_real_app_set.py" "$ROOT/scripts/tf_real_app_reads.py" "$d/fw/scripts/"; cp -R "$UTILS" "$d/fw/.tfcore/utils"; rm -rf "$d/fw/.tfcore/utils/__pycache__"
+  p="$d/fw/scripts/tf-real-app.py"; printf '{"phases": ["1"], "mac_boot": ["x"]}\n' > "$d/cfg.json"
+  printf '# F\n\n## Entries\n\n### TF-001 — The screen check is wrong\n\n- **Status:** open\n- **Blocks:** no\n- REQ-UI-001\n\n### TF-002 — The mockup check is wrong\n\n- **Status:** open\n- **Blocks:** no\n- REQ-UI-002\n' > "$d/my/Fx/docs/Fx-TechieFlow-Feedback.md"
+  _r29s() {   # <what the approved reader had at its end> [more to add to --changed]: the approved pair is the app's, the record holds its hashes
+    cp "$UTILS/tf_dispute.py" "$d/my/Fx/.tfcore/utils/"; { cat "$UTILS/tf_feedback.py"; printf '%s\n' "$1"; } > "$d/my/Fx/.tfcore/utils/tf_feedback.py"
+    python3 -B - "$d" <<'PY'
+import json, sys
+d = sys.argv[1]; sys.path.insert(0, d + "/fw/scripts")
+import tf_real_app_set as s, tf_real_app_reads as r
+b = s.files(d + "/fw"); b[r.COMPARED] = r.sha(d + "/my/Fx/" + r.COMPARED)
+json.dump({"framework": "x", "apps": {}, "base_date": "2026-12-29", "base_rules": 2, "base_files": b}, open(d + "/stamp.json", "w"))
+PY
+    shift; [[ -z "${BREAK:-}" ]] || eval "$BREAK"
+    out="$(cd "$d" && TF_REAL_APP_STAMP="$d/stamp.json" TF_PROJECTS_ROOT="$d/my" python3 -B "$p" affected cfg.json ${1+--changed "$@"} --out set.json 2>&1)"; rc=$?; }
+  _r29s "# as approved"; [[ $rc -eq 0 && "$out" == *"covers: no head"* && "$out" == *"1 feedback file(s), 2 entries: no head"* ]] || said="$said the same answer: exit $rc $(tail -1 <<<"$out" | cut -c1-160);"
+  _r29s "# as approved" tf-close.mjs; [[ $rc -eq 0 && "$out" == *"covers: web head phase(s) 1, and"* ]] || said="$said with a web script: $(tail -1 <<<"$out" | cut -c1-160);"
+  _r29s "_e = entries
+def entries(p): return _e(p)[::-1]"; [[ $rc -eq 2 && "$out" == *"STOP"*"Fx: the same entries in another order"* ]] || said="$said another order: exit $rc $(tail -1 <<<"$out" | cut -c1-160);"
+  _r29s "_e = entries
+def entries(p): return [dict(x, id=x['id'].replace('TF-001', 'TF-009')) for x in _e(p)]"; [[ $rc -eq 2 && "$out" == *"Fx: TF-009, TF-001"* ]] || said="$said other ids, as many: exit $rc $(tail -1 <<<"$out" | cut -c1-160);"
+  [[ -z "$said" ]] && ok reads_29a "the reader of the feedback files costs no head while it tells the grading the same as the approved one in every app; another order or other ids stop the check and name the app; a web script beside it still costs the web head" || bad reads_29a "$said"
+  said=""
+  for BREAK in 'echo "# newer" >> "$d/my/Fx/.tfcore/utils/tf_feedback.py"' \
+      'mv "$d/my/Fx/docs/Fx-TechieFlow-Feedback.md" "$d/aside.md"' 'mkdir -p "$d/my/Gx/docs/Gx-TechieFlow-Feedback.md" "$d/my/Gx/.tfcore"'; do
+    _r29s "# as approved"; [[ $rc -eq 2 && "$out" == *"STOP: tf_feedback.py changed, and that the grading is told the same by it cannot be shown: "*"--full"* ]] || said="$said ${BREAK:0:40}: exit $rc $(tail -1 <<<"$out" | cut -c1-160);"
+    [[ ! -f "$d/aside.md" ]] || mv "$d/aside.md" "$d/my/Fx/docs/Fx-TechieFlow-Feedback.md"
+  done; rm -rf "$d/my/Gx"; BREAK='mkdir -p "$d/my/Ax/docs/Ax-TechieFlow-Feedback.md" "$d/my/Zx/docs/Zx-TechieFlow-Feedback.md" "$d/my/Zx/.tfcore"'
+  _r29s "_e = entries
+def entries(p): return _e(p)[::-1]"; [[ $rc -eq 2 && "$out" == *"told something else in Fx"* ]] || said="$said an error after a difference hides it: $(tail -1 <<<"$out" | cut -c1-160);"
+  BREAK=""; rm -rf "$d/my/Ax" "$d/my/Zx"
+  BREAK='python3 -c "import json,sys; f=sys.argv[1]; s=json.load(open(f)); s[\"base_files\"][\".tfcore/utils/tf_dispute.py\"]=\"0\"; json.dump(s,open(f,\"w\"))" "$d/stamp.json"'
+  _r29s "# as approved"; [[ $rc -eq 0 && "$out" == *"web head phase(s) 1"*"Mac head phase(s) 1"* ]] || said="$said the grading changed too: exit $rc $(tail -1 <<<"$out" | cut -c1-160);"; BREAK=""
+  mkdir -p "$d/fw/scripts/real-app/private"; python3 -c "import json,sys; json.dump({'Fx': {'reader': sys.argv[1], 'input': sys.argv[2], 'found': 'looked at both'}}, open(sys.argv[3], 'w'))" \
+    "$(python3 -B -c "import sys; sys.path.insert(0,sys.argv[1]); import tf_real_app_reads as r; print(r.sha(sys.argv[2]))" "$d/fw/scripts" "$UTILS/tf_feedback.py")" "$(python3 -B -c "import sys; sys.path.insert(0,sys.argv[1]); import tf_real_app_reads as r; print(r.sha(sys.argv[2]))" "$d/fw/scripts" "$d/my/Fx/docs/Fx-TechieFlow-Feedback.md")" "$d/fw/scripts/real-app/private/reads-accepted.json"
+  _r29s "_e = entries
+def entries(p): return _e(p)[::-1]"; [[ $rc -eq 0 && "$out" == *"covers: no head"* ]] || said="$said a difference looked at and written down: exit $rc $(tail -1 <<<"$out" | cut -c1-160);"
+  python3 -c "import json,sys; f=sys.argv[1]; s=json.load(open(f)); s['Fx']['found']=True; json.dump(s,open(f,'w'))" "$d/fw/scripts/real-app/private/reads-accepted.json"
+  _r29s "_e = entries
+def entries(p): return _e(p)[::-1]"; [[ $rc -eq 2 ]] || said="$said a difference accepted with nothing written: exit $rc;"
+  rm -rf "$d/fw/scripts/real-app"
+  out="$(python3 -B - "$d/fw/scripts" "$d/fw" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1])
+import tf_real_app_reads as r
+now = r.sha(sys.argv[2] + "/" + r.COMPARED); good = {"same": True, "old": "a", "new": now, "count": 1, "files": [{"input": "b", "entries": 1}]}
+rec = lambda heads, reads, changed=(r.COMPARED,): {"changed": list(changed), "set": {"heads": heads}, "reads": reads}
+both = {"web": ["1"], "mac": ["1"]}
+got = [bool(r.lacking(x, now)) for x in (rec({}, good), rec(both, None), rec({}, None, ()), rec({}, None), rec({"web": ["1"]}, None), rec({}, dict(good, files=[])), rec({}, dict(good, same=False)), rec({}, dict(good, new="0")), rec({}, dict(good, count=2)))]
+print("good" if got == [False, False, False, True, True, True, True, True, True] else got)
+PY
+)"; [[ "$out" == good ]] || said="$said a record: $out;"
+  [[ -z "$said" ]] && ok reads_29b "with the approved scripts not found, no feedback file or one that cannot be read, the check stops and says why, and starts no run of both heads; with the grading changed too both are owed; a difference somebody looked at and wrote down stops nothing; a record without the comparison, or with a part of it, approves nothing" || bad reads_29b "$said"
+  # the whole way to an approval, twice: the second check finds nothing changed and must not lose what the first compared
+  said=""; local now; now="$(python3 -B "$p" hash)"; printf 'ok   x — ran\n# full faults suite finished\n# all fault cases hold\n' > "$d/faults.log"
+  _r29b() { python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['apps']['Fx']['blockers'])" "$d/stamp.json"; }   # why the record is no approval
+  _r29w() { (cd "$d" && TF_REAL_APP_STAMP="$d/stamp.json" TF_PROJECTS_ROOT="$d/my" python3 -B "$p" "$@" 2>&1); }
+  _r29s "# as approved"
+  for n in first second; do
+    [[ $n == first ]] || _r29w affected cfg.json --out set.json > /dev/null
+    out="$(_r29w compare Fx --old --new --set set.json --framework "$now" "$now" --faults-hash "$now" --faults-log faults.log --faults-exit 0 --write)"
+    [[ "$out" == *"Approval: given."* ]] && _r29w stamp-ok > /dev/null && python3 -c "import json,sys; r=json.load(open(sys.argv[1]))['apps']['Fx']; sys.exit(0 if r['reads']['same'] and r['reads']['count']==1 and '.tfcore/utils/tf_feedback.py' in r['changed'] else 1)" "$d/stamp.json" \
+      || said="$said the $n check: $(tail -2 <<<"$out" | tr '\n' ' ' | cut -c1-240);"
+  done
+  # named by hand on the same framework, with the app updated and its entries read differently: still compared with the first reader
+  cp "$d/fw/tests/.artifacts/real-app/reads/approved/tf_feedback.py" "$d/aside.py"; cp "$d/fw/.tfcore/utils/tf_feedback.py" "$d/my/Fx/.tfcore/utils/"
+  _r29w affected cfg.json --changed tf_feedback.py --out set.json > /dev/null; python3 -c "import json,sys; r=json.load(open(sys.argv[1]))['reads']; sys.exit(0 if r['old']!=r['new'] else 1)" "$d/set.json" || said="$said named by hand it is compared with itself;"
+  # a check of both heads on one app, and another app that cannot be read or is told something else
+  mkdir -p "$d/my/Gx/docs/Gx-TechieFlow-Feedback.md" "$d/my/Gx/.tfcore"; _r29s "# as approved"; printf '{"mode": "full", "heads": {"web": ["1"], "mac": ["1"]}, "screens": {}, "why": []}' > "$d/full.json"
+  out="$(_r29w compare Fx --old --new --set full.json --framework "$now" "$now" --faults-hash "$now" --faults-log faults.log --faults-exit 0 --write)"; [[ "$(_r29b)" == *"could not be read"* && "$out" != *"Approval: given."* ]] || said="$said --full with an app that cannot be read: $(_r29b | cut -c1-160);"
+  rm -rf "$d/my/Gx"; _r29s "_e = entries
+def entries(p): return _e(p)[::-1]"; out="$(_r29w compare Fx --old --new --set full.json --framework "$now" "$now" --faults-hash "$now" --faults-log faults.log --faults-exit 0 --write)"; [[ "$(_r29b)" == *"told something else in Fx"* && "$out" != *"Approval: given."* ]] || said="$said --full over a difference: $(_r29b | cut -c1-160);"
+  _r29s "# as approved"; _r29w affected cfg.json --out set.json > /dev/null; _r29w compare Fx --old --new --set set.json --framework "$now" "$now" --faults-hash "$now" --faults-log faults.log --faults-exit 0 --write > /dev/null
+  python3 -c "import json,sys; f=sys.argv[1]; s=json.load(open(f)); s['apps']['Fx'].pop('reads',None); json.dump(s,open(f,'w'))" "$d/stamp.json"
+  out="$(_r29w stamp-ok)" && said="$said approved with its comparison gone;"
+  _r29s "# as approved"; _r29w affected cfg.json --out set.json > /dev/null; _r29w compare Fx --old --new --set set.json --framework "$now" "$now" --faults-hash "$now" --faults-log faults.log --faults-exit 0 --write > /dev/null
+  printf '%s\n' "def entries(p): return []" >> "$d/fw/tests/.artifacts/real-app/reads/approved/tf_feedback.py"; cp "$UTILS/tf_feedback.py" "$d/my/Fx/.tfcore/utils/"
+  out="$(_r29w affected cfg.json --out set.json)"; [[ "$out" == *"STOP: tf_feedback.py changed, and that the grading"* ]] || said="$said a second check after the apps were updated, its approved pair gone: $(tail -1 <<<"$out" | cut -c1-160);"
+  _r29s "# as approved"; printf '\n### TF-003 — The screen check again\n\n- **Status:** open\n- **Blocks:** no\n- REQ-UI-003\n' >> "$d/my/Fx/docs/Fx-TechieFlow-Feedback.md"
+  out="$(_r29w compare Fx --old --new --set set.json --framework "$now" "$now" --faults-hash "$now" --faults-log faults.log --faults-exit 0 --write)"; [[ "$out" == *"is not what it was when the check began"* ]] || said="$said a feedback file changed meanwhile: $(tail -1 <<<"$out" | cut -c1-160);"
+  [[ -z "$said" ]] && ok reads_29c "two checks one after the other both approve and keep what was compared, named by hand too; --full gives no approval over a difference in any app or an app it cannot read; without the comparison, or when a feedback file changed while the check ran, nothing is approved" || bad reads_29c "$said"
+}
+
+N30_CASES+=(link_29 limit_29 name_29 cases_29 kept_29 pairs_29 kept_half_29 set_29 green_29 suite_29 release_29 sv_066 reads_29)

@@ -17,7 +17,7 @@ def put(path, text):
 def fixture(d):
     scripts = d / "scripts"
     put(scripts / "real-app/Fx.json", '{"phases":["1"]}')
-    for name in ("tf-real-app-check.sh", "tf-real-app.py", "tf_real_app_set.py"):
+    for name in ("tf-real-app-check.sh", "tf-real-app.py", "tf_real_app_set.py", "tf_real_app_reads.py"):
         shutil.copyfile(ROOT / "scripts" / name, scripts / name)
     utils = d / ".tfcore/utils"
     utils.mkdir(parents=True)

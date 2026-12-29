@@ -13,7 +13,9 @@ Read: every <projects>/<P>/docs/<P>-TechieFlow-Feedback.md (P not this repositor
 reader of feedback files. An entry is answered when it is not open there (fixed upstream or closed), or its own body
 holds a "**Reply (TechieFlow team, <date>):**" line, or this repository's copy, docs/<P>-TechieFlow-Feedback.md,
 answers it: the entry there is fixed or closed, carries a Reply line, or a "Resolution status (TechieFlow team, …)"
-section names the id in a table row. Where to answer: under the entry, in this repository's copy (WorkFlow-Context
+section names the id in a table row. An entry the project opened again after a re-check needs a new answer: a
+reply of a later day, or one of the same day headed "(TechieFlow team, <date>, to the reopening)". The old reply is the
+one it found wrong (Sevak TF-066; until then such an entry was never listed). Where to answer: under the entry, in this repository's copy (WorkFlow-Context
 §7, 5b); the owner copies the file across. Wired by .tfcore/hooks/session-pointer.sh (start) and guard-status-html.sh
 (stop), which call this file only where it exists: in this repository, never in a project. Python 3 stdlib only.
 """
@@ -27,17 +29,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".tfcore", "utils"))
 import tf_feedback as F  # noqa: E402
 
-REPLY = re.compile(r"\*\*Reply \(TechieFlow team")
-
-
-def answered_in_copy(copy, rid):
+def answered_in_copy(copy, rid, reopened=None):
     if not os.path.isfile(copy):
         return False
-    text = open(copy, encoding="utf-8", errors="replace").read()
+    text = F.unfenced(open(copy, encoding="utf-8", errors="replace").read())
     for e in F.entries(copy):
-        if e["id"] == rid and (e["state"] != "open" or REPLY.search(text[e["start"]:e["end"]])):
+        if e["id"] == rid and (e["state"] != "open" and not reopened or F.answers(text[e["start"]:e["end"]], reopened)):
             return True
-    for _date, body in F.reply_blocks(text):
+    for date, body in F.reply_blocks(text):
+        if reopened and (date or "") <= reopened[0]:
+            continue
         for row in body.splitlines():
             if row.lstrip().startswith("|") and re.search(r"(?<![\w-])" + re.escape(rid) + r"(?![\w-])", row.split("|")[1] if row.count("|") > 1 else ""):
                 return True
@@ -60,9 +61,11 @@ def unanswered(projects, repo):
             continue
         copy = os.path.join(repo, "docs", os.path.basename(f))
         for e in es:
-            if e["state"] != "open" or REPLY.search(text[e["start"]:e["end"]]) or answered_in_copy(copy, e["id"]):
+            if e["state"] != "open" or F.answers(text[e["start"]:e["end"]], e["reopened"]) or answered_in_copy(copy, e["id"], e["reopened"]):
                 continue
-            out.append({"project": name, "id": e["id"], "title": e["title"][:110], "blocks": e["blocks"], "file": f})
+            n = (e["reopened"] or ("", 0))[1]
+            again = f" [opened again; head the reply \"<date>, to {'the reopening' if n == 1 else f'reopening {n}'}\"]" if n else ""
+            out.append({"project": name, "id": e["id"], "title": e["title"][:110] + again, "blocks": e["blocks"], "file": f})
     return out
 
 

@@ -103,12 +103,16 @@ MACBOOT=""; [ "$(uname)" = Darwin ] && MACBOOT="$(cfg mac_boot)"
 WEBP=" ${PHASES[*]} "; MACP=" ${PHASES[*]} "; MSCR=""; SET="$OUT.set.json"
 [ "$HEAD" = mac ] && WEBP=" "; [ "$HEAD" = web ] && MACP=" "; [ -n "$MACBOOT" ] || MACP=" "
 if [ "$MODE" = affected ]; then
+  SET="$RUN/$APP.choosing.json"   # the last approval's set stays until this one is known to run on the app
   python3 "$PY_" affected "$CFG" --from "$FROM" ${BASEF:+--base "$BASEF"} ${CHANGED[@]+--changed "${CHANGED[@]}"} --out "$SET" || exit 2
   WEBP=" $(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["heads"].get("web", [])))' "$SET") "
   MACP=" $(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["heads"].get("mac", [])))' "$SET") "
   MSCR="$(python3 -c 'import json,sys; print("|".join(json.load(open(sys.argv[1]))["screens"].get("mac", [])))' "$SET")"
   [ -n "$MACBOOT" ] || MACP=" "
   PHASES=(); for x in $WEBP $MACP; do case " ${PHASES[*]-} " in *" $x "*) ;; *) PHASES+=("$x") ;; esac; done
+  # nothing is run on the app: the copy and the results of the last approval stay as they are, for the next comparison
+  if [ -z "${WEBP// /}" ] && [ -z "${MACP// /}" ]; then COPY="$RUN/no-head/$APP"; OUT="$RUN/no-head/$APP-run"; WEBL="$RUN/no-head/$APP-weblists"; mkdir -p "$RUN/no-head" || exit 2; export TF_CASE_JOBS="${TF_CASE_JOBS:-8}"; fi   # nothing runs beside the suite: as many parts as the build gives it
+  mv "$SET" "$OUT.set.json" && SET="$OUT.set.json" || exit 2
 elif [ "$MODE" != faults ]; then
   SETM="$MACP"; [ "$MODE" = full ] && [ -n "$(cfg mac_boot)" ] && SETM=" ${PHASES[*]} "   # an app with a Mac head owes it on Linux too: the check stops for want of it
   python3 - "$SET" "$MODE" "$WEBP" "$SETM" ${SCREENS[@]+"${SCREENS[@]}"} <<'PY'
@@ -121,7 +125,7 @@ PY
 fi
 if [ "$MODE" != faults ]; then
   echo "real-app check: $MODE — web head: phases${WEBP:- none}; Mac head: phases${MACP:- none}${MSCR:+; Mac screens: $MSCR}${SCREENS[*]:+; screens: ${SCREENS[*]}}"
-  [ "$MODE" = affected ] && [ -z "${WEBP// /}" ] && [ -z "${MACP// /}" ] && echo "real-app check: no verify reads the changed files; the faults suite is the proof"
+  [ "$MODE" = affected ] && [ -z "${WEBP// /}" ] && [ -z "${MACP// /}" ] && echo "real-app check: the changed files change nothing a verify does; the faults suite is the proof"
   if [ $ONLY_NEW -eq 1 ]; then
     bash "$ROOT/.tfcore/utils/tf-clean.sh" "$OUT"/new-* "$OUT"/update.log >/dev/null || exit 2
   else

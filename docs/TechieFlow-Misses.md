@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | App | TechieFlow |
-| Count | 552 logged: 95 open, 448 fixed, 1 will not fix, 8 withdrawn |
+| Count | 553 logged: 95 open, 449 fixed, 1 will not fix, 8 withdrawn |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
 | Updated | 2026-12-29 |
 
@@ -109,10 +109,11 @@
 | MISS-TechieFlow-20260904-01 | 2026-09-04 by owner | not sorted | no sentence recorded (wrong-behaviour, other, why: instruction-ignored) |
 | (no id, record 55) | 2026-09-05 by owner | not sorted | The first Session 4a task table put the owner questions inside table cells and the rows were too wide to read in a terminal, against the plain-words rule. |
 
-## Fixed (448)
+## Fixed (449)
 
 | Miss | Found | Closed | Whose gap | What went wrong |
 |---|---|---|---|---|
+| MISS-TechieFlow-20261229-02 | 2026-12-29 by library-feedback | 2026-12-29 by log-miss | the check was too weak | A project could not open an answered feedback entry again: the reader counted it as fixed for good, and this repository's list of unanswered entries never showed it (Sevak TF-066). |
 | MISS-TechieFlow-20261229-01 | 2026-12-29 by agent-review | 2026-12-29 by log-miss | the check was too weak | A release could be published while the Validate build of its commit was red, still running or had never run: the release workflow asked only two of the build's checks. |
 | MISS-TechieFlow-20261228-06 | 2026-12-28 by agent-review | 2026-12-28 by log-miss | the check was too weak | The guard took reading a suite's file for running it and refused every edit under .tfcore for ten seconds. |
 | MISS-TechieFlow-20261228-05 | 2026-12-28 by agent-review | 2026-12-28 by log-miss | the check was too weak | A time limit that had already passed could end in an error instead of 124, so one test failed now and then in UTC. |

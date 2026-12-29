@@ -12,6 +12,9 @@ Every script under .tfcore/utils is in one of the lists below. One that is not i
 the faults suite (set_29), so a new script cannot run hours of proof on both heads, or none, because nobody listed it
 (29 Dec 2026: tf-maintain.py, which no verify reads, had cost every phase on both heads).
 
+tf_feedback.py is listed for both heads, and spared them when the grading, its only reader, is told the same by it as by the
+approved one, in every app here (scripts/tf_real_app_reads.py); where that cannot be shown the check stops and says why.
+
 A file only the Mac head runs (the Appium side) touches the Mac head, every phase: since 12 Dec 2026 (evening) every
 listed screen is opened and graded inside the Mac app, not only the screen it opens on. A file only the web head runs touches every phase of the web head. A file both read
 (the list, the boot, the verdict, the shared helpers) touches both heads, every phase. A file
