@@ -144,7 +144,8 @@ function deployedFiles() {
     if (f.endsWith(".md") && !libraryPersonas.has(f.split("/").pop())) out.push(rel(f));
   }
   out.push("opencode.jsonc");
-  return out.filter((r) => !/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/.test(r) && !r.endsWith(".bak"));
+  return out.filter((r) => !/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/.test(r) && !r.endsWith(".bak")
+    && !r.includes("__pycache__/"));   // made by whatever ran last on this machine, and never packed (package.json, "files")
 }
 
 const mustNotShip = [

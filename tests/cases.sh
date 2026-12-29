@@ -11,11 +11,14 @@
 # CASE_TOGETHER="a b|c d": cases that read what an earlier one left stay in one copy, in order.
 # TF_CASE_DIR=<folder>: each case's output is kept there as <case>.out (tests/requirements reads them).
 # A name that is no case of the suite is refused with exit 2: it used to print "all cases hold".
+_first() {   # <file>: 0 for the one process that makes it. The shell makes it itself (O_EXCL): the mkdir of Ubuntu 26.04 tells
+  ( set -C; echo $$ > "$1" ) 2>/dev/null   # both of two that race for a folder that they made it, and a case ran twice (29 Dec 2026)
+}
 _free_port() {   # a port nothing listens on, and that no other copy was given either
   local p i
   for i in 1 2 3 4 5 6 7 8 9 10; do
     p="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')"
-    [[ -z "${TF_CASE_QUEUE:-}" ]] || mkdir "$TF_CASE_QUEUE/port-$p" 2>/dev/null || continue
+    [[ -z "${TF_CASE_QUEUE:-}" ]] || _first "$TF_CASE_QUEUE/port-$p" || continue
     printf '%s\n' "$p"; return 0
   done
   return 1
@@ -27,8 +30,7 @@ _case_group() {   # <case> -> the name its group is taken under
 }
 _case_take() {   # <case>: 0 when this copy runs it
   local g="$TF_CASE_QUEUE/taken-$(_case_group "$1")"
-  if mkdir "$g" 2>/dev/null; then echo $$ > "$g/by"; return 0; fi
-  [[ "$(cat "$g/by" 2>/dev/null)" == $$ ]]
+  _first "$g" || [[ "$(cat "$g" 2>/dev/null)" == $$ ]]
 }
 _case_run() {   # <case>: its output in $SCRATCH/case.out
   "$1" > "$SCRATCH/case.out" 2>&1   # judged by what it says; many end by stopping a server that is gone already, so its exit status is no verdict

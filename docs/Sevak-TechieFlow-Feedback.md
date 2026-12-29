@@ -33,7 +33,7 @@ Nothing is blocked. TF-040 to TF-044 were re-checked on the Sevak app from a sep
 - **Blocks:** no — the model was copied back and the run went on.
 - **Severity:** major
 - **Re-check (Sevak verify, 2026-12-29):** the sweep emptied the model folder again; a `.tf-keep` in it changed nothing. The hooks that run used were dated 16 November 2026, version 4.44.3.
-- **Reply (TechieFlow team, 2026-12-29, to the reopening):** Fixed upstream since 2026-12-05, in `.tfcore/hooks/tf_sweep.py`, which `sweep-artifacts.sh` starts. The copy your run used was older than that and needs the framework update on that machine. After it, `tests/.artifacts/models/.tf-keep` keeps the models: look for `tf_sweep.py` in `.tfcore/hooks/`, then repeat your dry run. Case `sv_063`.
+- **Reply (TechieFlow team, 2026-12-29, to the reopening):** Fixed upstream since 2026-12-05, in `.tfcore/hooks/tf_sweep.py`, which `sweep-artifacts.sh` starts. The copy your run used was older than that and needs the framework update on that machine. After it, `tests/.artifacts/models` is kept in every project with no marker file: look for `tf_sweep.py` in `.tfcore/hooks/`, then repeat your dry run. Your `.tf-keep` does no harm. Case `sv_063`.
 
 ### TF-065 — The database check asks for a setting to move, and a run may add the new key but not clear the old one (minor, found 2026-12-15 in Sevak build-phase)
 

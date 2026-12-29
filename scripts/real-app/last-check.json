@@ -1,11 +1,11 @@
 {
- "framework": "1ff4ea5f086a2b4f",
+ "framework": "df8ce03047208e55",
  "apps": {
   "project C (a Mac app that opens on Sign in)": {
    "rules": 2,
    "framework": [
-    "1ff4ea5f086a2b4f",
-    "1ff4ea5f086a2b4f"
+    "df8ce03047208e55",
+    "df8ce03047208e55"
    ],
    "date": "2026-12-29",
    "rows": 0,
@@ -20,7 +20,7 @@
    "ungraded": 0,
    "mac_signed_in": false,
    "accepted": 0,
-   "secs": 248,
+   "secs": 247,
    "proof": "affected",
    "set": {
     "heads": {},
@@ -29,56 +29,14 @@
     }
    },
    "changed": [
-    ".tfcore/utils/tf-feedback.sh",
-    ".tfcore/utils/tf-selfcheck.sh",
-    ".tfcore/utils/tf_feedback.py"
+    ".tfcore/hooks/tf_sweep.py"
    ],
    "faults": "pass",
    "blockers": [],
-   "reads": {
-    "same": true,
-    "old": "810c2cede5253efb",
-    "new": "8f54e7c004882a50",
-    "count": 8,
-    "files": [
-     {
-      "input": "0f16597d7d78a97b",
-      "entries": 29
-     },
-     {
-      "input": "d59715678bb9c48b",
-      "entries": 10
-     },
-     {
-      "input": "63b917001f082b63",
-      "entries": 20
-     },
-     {
-      "input": "733298cb53999c92",
-      "entries": 6
-     },
-     {
-      "input": "4d7046ef73aae4b0",
-      "entries": 21
-     },
-     {
-      "input": "5d8a922c991b89e4",
-      "entries": 7
-     },
-     {
-      "input": "a435549a4a0225bf",
-      "entries": 22
-     },
-     {
-      "input": "0f16597d7d78a97b",
-      "entries": 29
-     }
-    ]
-   },
    "faults_proof": {
-    "framework": "1ff4ea5f086a2b4f",
+    "framework": "df8ce03047208e55",
     "date": "2026-12-29",
-    "passed": 647,
+    "passed": 648,
     "failed": 0,
     "skipped": 0,
     "exit": 0,
@@ -329,7 +287,7 @@
   ".tfcore/hooks/tf_guard_data.py": "a8c976a00f2723c8",
   ".tfcore/hooks/tf_guard_deps.py": "e5e27fdf658a79aa",
   ".tfcore/hooks/tf_guard_suite.py": "2846dc6075a7b29b",
-  ".tfcore/hooks/tf_sweep.py": "050d571af82a9296",
+  ".tfcore/hooks/tf_sweep.py": "b8845b81bd9740c9",
   ".tfcore/hooks/yolo-allow.sh": "0b41095f8cc1c184",
   ".tfcore/standards/blazor-zoom.cs.txt": "e8c708003983f4ee",
   ".tfcore/standards/coding-standards-core.md": "708a9af8f82760b8",

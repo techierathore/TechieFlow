@@ -33,7 +33,9 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const installer = join(root, "scripts", "install.mjs");
+let installer;   // the packed copy's own (set once it is staged), so both routes read the same files: the repository's got a
+// __pycache__ from another suite between two checks and the installer copied it (GitHub's first side-by-side run, 29 Dec 2026)
+process.env.PYTHONDONTWRITEBYTECODE = "1";
 const keepSandbox = process.argv.includes("--keep");
 // The sandbox is inside the project, under tests/.artifacts/tmp (owner 2026-11-29: nothing outside the project). `npm install` in a folder with no package.json walks up to the nearest one, and a sandbox under
 // this repository once installed the tarball into the framework's own package.json and node_modules/. So every npm
@@ -249,6 +251,7 @@ function stageCleanTemplate() {
 
 try {
   const { template, tarball } = stageCleanTemplate();
+  installer = join(template, "scripts", "install.mjs");
   console.log(`clean template staged from ${basename(tarball)}`);
 
   // ---- brownfield: scaffold-brownfield.sh versus `install`
@@ -505,7 +508,10 @@ try {
     assert(existsSync(join(target, ".tfcore/tasks/build-phase.md")), "framework was not installed");
   });
   check("install refuses the framework's own folder", () => {
-    const result = node([installer, "install", `--target=${root}`], { allowFailure: true });
+    // each installer against its own folder: the packed one would take the repository for a project and install into it
+    const packed = node([installer, "install", `--target=${template}`], { allowFailure: true });
+    assert(packed.status !== 0, "installing into the packed framework was not refused");
+    const result = node([join(root, "scripts", "install.mjs"), "install", `--target=${root}`], { allowFailure: true });
     assert(result.status !== 0, "installing into the framework repository was not refused");
   });
   check("update refuses a folder that has no framework", () => {

@@ -96,6 +96,11 @@ SH
     && ok cases_29f "a case that says nothing, and a listed name with no function behind it, each fail the suite" || bad cases_29f "rc=$rc $(tr '\n' '/' <<<"$out" | cut -c1-300)"
   out="$(env -u TF_CASE_QUEUE -u TF_CASE_DIR /bin/bash "$d/tests/fx/run.sh" "one two" 2>&1)"; rc=$?
   [[ $rc -eq 2 && "$out" == *"no case is named one two"* ]] && ok cases_29g "two names given as one are refused" || bad cases_29g "rc=$rc $(tr '\n' '/' <<<"$out" | cut -c1-300)"
+  # Ubuntu 26.04's mkdir says yes to both of two that race; slowed down here, so that both always do
+  mkdir -p "$d/bin"; printf '#!/bin/sh\ncase "$1" in -*) exec /bin/mkdir "$@" ;; esac\n[ -d "$1" ] && exit 1\nsleep 0.3; /bin/mkdir "$1" 2>/dev/null; [ -d "$1" ]\n' > "$d/bin/mkdir"; chmod +x "$d/bin/mkdir"
+  out="$(_fx PATH="$d/bin:$PATH")"; rc=$?
+  [[ $rc -eq 0 && "$(grep '^ok' <<<"$out" | awk '{print $2}' | tr '\n' ' ')" == "one two three four five " ]] \
+    && ok cases_29h "each case still runs once where mkdir tells both of two racing processes that they made the folder" || bad cases_29h "rc=$rc $(tr '\n' '/' <<<"$out" | cut -c1-300)"
   mkdir -p "$d/kept"; out="$(_fx FX=skip TF_CASE_DIR="$d/kept")"; rc=$?
   [[ $rc -eq 0 && "$out" == *"# 1 case(s) skipped, counted as skipped and not as passed: five (luck)"* && "$(ls "$d/kept" | tr '\n' ' ')" == "five.out four.out one.out three.out two.out " ]] \
     && ok cases_29d "a skipped case is counted as skipped, and every case's own output is kept for the requirements" || bad cases_29d "rc=$rc $(ls "$d/kept" | tr '\n' ' ') $(tail -2 <<<"$out" | tr '\n' '/')"

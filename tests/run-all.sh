@@ -57,22 +57,23 @@ MAY="$MAY|a \.NET 8 or later SDK|the screen, which the owner is using"
 command -v appium >/dev/null 2>&1 || MAY="$MAY|appium|the mac2 driver"
 # one run at a time in this folder
 mkdir -p tests/.artifacts; LOCK="tests/.artifacts/build-running"
+first() { ( set -C; echo $$ > "$1" ) 2>/dev/null; }   # <file>: 0 for the one process that makes it (not mkdir: tests/cases.sh says why)
 echo $$ > "$LOCK.$$"   # the number is in the file before it becomes the lock: a link is made in one move, by one process only
 until ln "$LOCK.$$" "$LOCK" 2>/dev/null; do
   p="$(cat "$LOCK" 2>/dev/null)"
   if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then rm -f "$LOCK.$$"; echo "another build is running in this folder (process $p); this one was not started"; exit 2; fi
   tries=$(( ${tries:-0} + 1 ))   # its process has ended: one taker at a time looks again and removes it, so a lock just made is never taken away
-  if mkdir "$LOCK.old" 2>/dev/null; then
+  if first "$LOCK.old"; then
     p="$(cat "$LOCK" 2>/dev/null)"; [ -n "$p" ] && kill -0 "$p" 2>/dev/null || rm -f "$LOCK"
-    rmdir "$LOCK.old"
+    rm -f "$LOCK.old"
   elif [ $tries -gt 50 ]; then rm -f "$LOCK.$$"; echo "the lock of an earlier build cannot be taken away: remove tests/.artifacts/$(basename "$LOCK").old"; exit 2
   else sleep 0.1; fi
 done
 rm -f "$LOCK.$$"; trap 'rm -f "$LOCK"' EXIT
 say_failures() {   # <suite> <exit>: the failing lines, each with the note under it; on GitHub as annotations (a log needs a sign-in, those do not)
   local log="$OUT/$1.log" l
-  awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; next}
-       l != "" && /^     [^ ]/ {sub(/^ +/, ""); print l " | " $0; l = ""; next}
+  awk '/^FAIL/ || /^[A-Z]+-[0-9]+ +FAIL / {if (l != "") print l; l = $0; n = 0; next}
+       l != "" && /^     +[^ ]/ && n < 3 {sub(/^ +/, ""); l = l " | " $0; n++; next}
        {if (l != "") print l; l = ""}
        END {if (l != "") print l}' "$log" | head -8 > "$OUT/$1.fails"
   # a suite that stops without a FAIL line (set -u on an unset variable, 30 Nov 2026) still names itself
@@ -98,7 +99,7 @@ one() {   # <suite>: runs it, writes its line
 worker() {   # takes the next lane nobody has taken, until none is left
   local i=0 n
   while [ $i -lt ${#LANE[@]} ]; do
-    if mkdir "$OUT/lane-$i" 2>/dev/null; then for n in ${LANE[$i]}; do one "$n"; done; fi
+    if first "$OUT/lane-$i"; then for n in ${LANE[$i]}; do one "$n"; done; fi
     i=$((i + 1))
   done
 }
