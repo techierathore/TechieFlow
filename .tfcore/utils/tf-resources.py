@@ -7,6 +7,8 @@ made and removed when the run ends (owner, 30 Nov 2026, rule j). Run through tf-
     tf-resources.sh cleanup [--quiet]   removes everything recorded that is still there; exit 1 while anything is left
     tf-resources.sh left                prints what is left; exit 1 if anything is
     tf-resources.sh orphans [<App>]     lists every database on the test server this project's tests made and left
+    tf-resources.sh record prefs <bundle id>  a test, BEFORE it starts a throw-away Mac app of its own (Chatur TF-068)
+    tf-resources.sh cleanup --prefs     the same, and those apps' settings files, on the proof tf_prefs.py names
     tf-resources.sh forget <kind> <name>  a person's call: marks one removed by hand, touches nothing
     tf-resources.sh stop-gate           the Stop hook's closing check (guard-status-html.sh)
     tf-resources.sh snapshot            the test server's databases as a run starts (tf-phase.sh start), so the closing
@@ -19,7 +21,8 @@ in its tests). Each test cleaned up after itself only when it ended well.
 THE LEDGER is tests/.artifacts/resources.jsonl, one JSON object per line, appended to; test code in any language
 may append its own line, the same shape this script writes:
     {"kind":"db","name":"tft_myapp_20261130101500_a1b2","made":"2026-11-30T10:15:00Z","run":""}
-kind is db, container, credential or folder; made is UTC; run may be empty. A removal is a later line with
+kind is db, container, credential, folder or prefs (a bundle id; "absent": true when no settings file was there as it was
+recorded); made is UTC; run may be empty. A removal is a later line with
 "removed" in place of "made". When nothing is left the ledger's lines move to resources.history.jsonl.
 
 WHAT IS REMOVED, AND HOW. Only what the ledger names; nothing else is ever touched.
@@ -30,6 +33,7 @@ WHAT IS REMOVED, AND HOW. Only what the ledger names; nothing else is ever touch
   credential  Windows Credential Manager (cmdkey.exe /delete:, from WSL too), else the Mac keychain
               (security delete-generic-password -s), else the Linux secret service (secret-tool clear service)
   folder      only a folder inside the project, never the project itself, .git or .tfcore
+  prefs       a throw-away test app's macOS settings file: only `cleanup --prefs`, typed on purpose (tf_prefs.py)
 Every client call has a time limit and reads no input, so an unattended run cannot hang on a prompt. No password,
 key or connection string is printed. Python 3 standard library only.
 """
@@ -47,7 +51,12 @@ _spec = importlib.util.spec_from_file_location("tf_db_common", os.path.join(os.p
                                                                             "tf-db-common.py"))
 C = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(C)
-KINDS = ("db", "container", "credential", "folder")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import tf_prefs  # noqa: E402  (Chatur TF-068; a fixture that copies this file alone has no prefs kind)
+except ImportError:
+    tf_prefs = None
+KINDS = ("db", "container", "credential", "folder", "prefs")
 BASELINE = os.path.join("tests", ".artifacts", "resources-baseline.json")
 OUTSIDE = os.path.join("tests", ".artifacts", "outside-writes.json")
 
@@ -195,6 +204,8 @@ class Remover:
         if kind == "db":
             dbs, _ = self.server_dbs()
             return None if dbs is None else name in dbs
+        if kind == "prefs":
+            return os.path.lexists(tf_prefs.prefs_file(name)) if tf_prefs else None
         return None
 
     def remove(self, kind, name):
@@ -261,6 +272,20 @@ class Remover:
         return "failed", "no credential store tool found (cmdkey.exe, security, secret-tool)"
 
 
+def names(proj):
+    return (proj.app or "", os.path.basename(proj.root))
+
+
+def drop_outside(root, path):
+    """the watch's entries for a file removed on proof; an entry that holds a reason (a failed put-back) stays"""
+    records = outside_writes(root)
+    if any(w.get("invalid") for w in records):
+        return
+    keep = [w for w in records if w.get("path") != path or w.get("why")]
+    if len(keep) != len(records):
+        json.dump(keep, open(os.path.join(root, OUTSIDE), "w", encoding="utf-8"), indent=1)
+
+
 def outside_reason(root, w, remove=False):
     p = w["path"]
     if w.get("why"):
@@ -284,10 +309,24 @@ def outside_reason(root, w, remove=False):
         return "cannot check: the watch could not be read"
 
 
-def cleanup(proj, quiet=False, say=print):
+def cleanup(proj, quiet=False, say=print, prefs=False):
     """-> list of the things still left after trying, as printable lines."""
     led, rem = Ledger(proj), Remover(proj)
     left, counts = [], {"removed": 0, "gone": 0}
+    for kind, name, rec in led.outstanding():   # Chatur TF-068: before the watch's entries, which name the same file
+        if kind != "prefs" or not prefs or not tf_prefs:
+            continue
+        recs = [r for r in led.lines() if r.get("kind") == "prefs" and r.get("name") == name and "made" in r]
+        state, detail = tf_prefs.remove(proj.root, names(proj), name, recs, run_id(proj.root))
+        if state in counts or state == "kept":
+            counts[state] = counts.get(state, 0) + (state != "kept")
+            led.append({"kind": kind, "name": name, "removed": now(), "how": state if state != "kept" else "left alone", "run": run_id(proj.root)})
+            if state == "removed":
+                drop_outside(proj.root, tf_prefs.prefs_file(name))
+            say(f"{state if state != 'kept' else 'LEFT ALONE'} prefs {name} ({detail})")
+        else:
+            left.append(f"prefs {name} — {state.upper()}: {detail}")
+            say(f"{state.upper()} prefs {name} — {detail}")
     if not quiet:  # phase startup and stop-gate both use quiet cleanup
         for w in outside_writes(proj.root):
             reason = outside_reason(proj.root, w, True)
@@ -299,6 +338,8 @@ def cleanup(proj, quiet=False, say=print):
                 if w.get("why") or reason.startswith("cannot check") or (w.get("created") or not w.get("new_folder")) and os.path.lexists(w["path"]):
                     left.append(reason)
     for kind, name, rec in led.outstanding():
+        if kind == "prefs":
+            continue
         state, detail = rem.remove(kind, name)
         if state in counts:
             counts[state] += 1
@@ -321,7 +362,8 @@ def left_lines(proj):
         mine.add((kind, name))
         if rem.present(kind, name) is False:
             continue
-        out.append(f"{kind} {name} — recorded {rec.get('made', '?')} and not removed")
+        out.append(f"{kind} {name} — recorded {rec.get('made', '?')} and not removed"
+                   + (" (bash .tfcore/utils/tf-resources.sh cleanup --prefs removes it on its proof)" if kind == "prefs" else ""))
     notes = []
     if proj.engine in C.CLIENT and proj.server:
         dbs, why = rem.server_dbs()
@@ -402,8 +444,8 @@ def main(argv):
             i = args.index(flag)
             opts[flag] = args[i + 1] if i + 1 < len(args) else ""
             del args[i:i + 2]
-    quiet = "--quiet" in args
-    args = [a for a in args if a != "--quiet"]
+    quiet, prefs = "--quiet" in args, "--prefs" in args
+    args = [a for a in args if a not in ("--quiet", "--prefs")]
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 0 if args else 3
@@ -429,7 +471,14 @@ def main(argv):
             print(f"tf-resources: {rest[1]} is not inside the project; a test makes its folders inside it",
                   file=sys.stderr)
             return 3
-        led.append({"kind": rest[0], "name": rest[1], "made": now(), "run": run_id(root)})
+        if rest[0] == "prefs" and (not tf_prefs or not tf_prefs.own_id(names(proj), rest[1])):
+            print(f"tf-resources: {rest[1]} is not an id of this project's ({os.path.basename(root)}); only a test app of the "
+                  "project's own is recorded", file=sys.stderr)
+            return 3
+        rec = {"kind": rest[0], "name": rest[1], "made": now(), "run": run_id(root)}
+        if rest[0] == "prefs":
+            rec.update(tf_prefs.record(rest[1]))   # the proof: no such file before the test started its app
+        led.append(rec)
         return 0
     if cmd == "forget" and len(rest) >= 2 and rest[0] == "outside":
         records = outside_writes(root)
@@ -449,7 +498,7 @@ def main(argv):
         led.settle()
         return 0
     if cmd == "cleanup":
-        return 1 if cleanup(proj, quiet) else 0
+        return 1 if cleanup(proj, quiet, prefs=prefs and not quiet) else 0
     if cmd == "left":
         out, notes = left_lines(proj)
         for n in notes:

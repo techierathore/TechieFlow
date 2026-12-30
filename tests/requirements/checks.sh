@@ -324,7 +324,7 @@ _named_hold() {
       { echo "$name did not pass" >&2; return 1; }
   done
 }
-fr_107() { _named_hold res_26{a..p} && _all_hold tr_012; }
+fr_107() { _named_hold res_26{a..p} && _all_hold tr_012 && _all_hold ch_068; }
 fr_108() { _named_hold guard_26{a..k} && _all_hold sv_065; }
 fr_109() { _named_hold ty_26{a..h} && _all_hold ts_026; }
 fr_111() { _named_hold rows_26{a..j}; }

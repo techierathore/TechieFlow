@@ -172,7 +172,11 @@ def read_settings(path):
     """-> the settings as a dict ({} when there is no file), or None when they cannot be read"""
     tool = shutil.which("defaults") if sys.platform == "darwin" else None
     if tool and os.path.isfile(path):
-        r = subprocess.run([tool, "export", target(path), "-"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+        try:   # a tool that hangs or cannot start is "cannot be read", never a crash half way (Chatur TF-067)
+            r = subprocess.run([tool, "export", target(path), "-"], stdin=subprocess.DEVNULL, capture_output=True,
+                               timeout=float(os.environ.get("TF_DEFAULTS_TIMEOUT") or 30))
+        except Exception:
+            return None
         if r.returncode == 0:
             try:
                 return plistlib.loads(r.stdout)
@@ -199,9 +203,40 @@ def write_settings(path, want, extra, copy):
             plistlib.dump(want, fh)
 
 
+def kept_ids(kept):
+    """the bundle ids whose settings files a put-back would write"""
+    return sorted({os.path.basename(k.get("file", ""))[:-6] for k in kept if str(k.get("file", "")).endswith(".plist")} - {""})
+
+
+def running(ids, files=()):
+    """-> (the ids of these that run now, None) or ([], why) when it cannot be told (TF_RUNNING_IDS for the self-tests)"""
+    lib = os.path.realpath(os.path.join(os.path.expanduser("~"), "Library"))   # the self-tests' stand-in, never for the owner's files
+    if os.environ.get("TF_RUNNING_IDS") is not None and files and not any(os.path.realpath(f).startswith(lib + os.sep) for f in files):
+        return [i for i in ids if i in os.environ["TF_RUNNING_IDS"].split()], None
+    if not ids:
+        return [], None
+    tool = shutil.which("lsappinfo")
+    if not tool:
+        return [], "cannot tell whether the app runs (no lsappinfo on this machine)"
+    out = []
+    for i in ids:
+        try:
+            r = subprocess.run([tool, "find", f"bundleid={i}"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+        except Exception:
+            return [], "cannot tell whether the app runs (lsappinfo did not answer)"
+        if r.returncode != 0:
+            return [], "cannot tell whether the app runs (lsappinfo failed)"
+        if r.stdout.strip():
+            out.append(i)
+    return out, None
+
+
 def keep_settings(tree):
-    if os.path.isfile(os.path.join(KEEP,"kept.json")):
-        raise ValueError("previous settings restoration unresolved")
+    # Chatur TF-067 (29 Dec 2026): a stop whose app had not quit left the put-back pending, and the next start stopped on
+    # "previous settings restoration unresolved", hidden, read as a failed build. Now it is done first when no copy of
+    # those apps runs; when one runs, or it fails, the start stops and says so (tf-verify-boot.sh: kind=settings-pending).
+    if os.path.isfile(os.path.join(KEEP, "kept.json")):   # main() puts them back first; never written over
+        raise ValueError("the settings the last run changed are still to be put back")
     shutil.rmtree(KEEP, ignore_errors=True)
     kept = []
     for n, path in enumerate(settings_files(tree, installed_ids())):
@@ -216,19 +251,35 @@ def keep_settings(tree):
 
 
 def settings_back():
-    """Each setting the run changed is written back as it was. Prints key names, never a value."""
+    return put_back()[0]
+
+
+def put_back():
+    """Each setting the run changed is written back as it was. Prints key names, never a value. -> (exit, why).
+    Never while a copy of the app runs (it would write them again, or lose what it writes): checked before each file and
+    again just before it is written. Refused, the settings as they are then are kept beside the backup (after-<n>.plist)
+    and the closing check lists the put-back as pending; a later put-back writes back only the settings that still read
+    as the run left them, so a change made after the run ended is kept and named (Chatur TF-067, 29 Dec 2026)."""
     try:
         kept = json.load(open(os.path.join(KEEP, "kept.json")))
     except FileNotFoundError:
-        return 0
+        return 0, ""
     except (OSError, ValueError):
         save(records() + [{"path": KEEP, "why": "settings backup unreadable"}])
-        return 1
+        return 1, "the settings backup cannot be read"
     failed = []
-    for k in kept:
+    first(kept)
+    for n, k in enumerate(kept):
+        runs, unknown = running(kept_ids([k]), [k.get("file", "")])
+        if runs or unknown:
+            return pending(kept, unknown or f"{', '.join(runs)} is running; quit it, then start again (nothing was written)")
         try:
             with open(k["copy"], "rb") as fh:
                 was = plistlib.load(fh)
+            after = None
+            if k.get("after"):
+                with open(k["after"], "rb") as fh:
+                    after = plistlib.load(fh)
         except Exception:
             failed.append({"path": k["file"], "why": "settings backup unreadable"})
             continue
@@ -236,23 +287,76 @@ def settings_back():
         if now_ is None:
             failed.append({"path": k["file"], "why": "cannot check restored settings"})
             continue
-        if now_ == was:
+        if now_ == was:   # as it was, whoever put it back
             continue
-        diff = sorted(x for x in set(was) | set(now_) if was.get(x, None) != now_.get(x, None) or (x in was) != (x in now_))
+        if k.get("after_missing") or after is None:
+            failed.append({"path": k["file"], "why": "the settings as the run left them could not be read, so a change made since cannot be told apart; set them back by hand"})
+            continue
+        differs = lambda a, b, x: a.get(x, None) != b.get(x, None) or (x in a) != (x in b)
+        diff = sorted(x for x in set(was) | set(now_) if differs(was, now_, x))
+        since = [x for x in diff if after is not None and differs(now_, after, x)]   # changed after the run ended: kept
+        back = [x for x in diff if x not in since]
+        want = dict(now_)
+        for x in back:
+            if x in was:
+                want[x] = was[x]
+            else:
+                want.pop(x, None)
+        runs, unknown = running(kept_ids([k]), [k["file"]])   # once more, just before writing
+        if runs or unknown:
+            return pending(kept, unknown or f"{', '.join(runs)} is running; quit it, then start again (nothing was written)")
+        copy = k["copy"]
+        if since:
+            copy = os.path.join(KEEP, f"want-{n}.plist")
+            with open(copy, "wb") as fh:
+                plistlib.dump(want, fh)
         try:
-            write_settings(k["file"], was, [x for x in diff if x not in was], k["copy"])
+            if back:
+                write_settings(k["file"], want, [x for x in back if x not in was], copy)
         except Exception:
             pass
-        ok = read_settings(k["file"]) == was
-        print(("SETTINGS put back " if ok else "SETTINGS NOT put back ") + f"{len(diff)} setting(s) the run changed in {k['file']}: {', '.join(diff[:8])}")
+        ok = read_settings(k["file"]) == want
+        print(("SETTINGS put back " if ok else "SETTINGS NOT put back ") + f"{len(back)} setting(s) the run changed in {k['file']}: {', '.join(back[:8])}"
+              + (f"; {len(since)} changed after the run ended were left as they are: {', '.join(since[:8])}" if since else ""))
         if not ok:
-            failed.append({"path": k["file"], "files": len(diff), "found": now(),
-                           "why": f"{len(diff)} setting(s) the run changed could not be put back ({', '.join(diff[:8])}); set them back by hand"})
+            failed.append({"path": k["file"], "files": len(back), "found": now(),
+                           "why": f"{len(back)} setting(s) the run changed could not be put back ({', '.join(back[:8])}); set them back by hand"})
     if failed:
         save(records() + failed)
-        return 1
+        return 1, "; ".join(f"{f['path']}: {f['why']}" for f in failed)[:400]
+    # an earlier put-back of these files that failed, or waited, is resolved now: it no longer holds the closing check
+    done = {k.get("file") for k in kept} | {KEEP}
+    old = records()
+    if any(w.get("why") and w.get("path") in done for w in old):
+        save([w for w in old if not (w.get("why") and w.get("path") in done)])
     shutil.rmtree(KEEP, ignore_errors=True)
-    return 0
+    return 0, ""
+
+
+def first(kept):
+    """each file's state as the run left it, before any backup is opened or anything written; the first look only (a later
+    one may hold the owner's edits); unreadable, or missed by a pass that was cut off (its mark is left), is marked so"""
+    mark, cut = os.path.join(KEEP, "capturing"), os.path.exists(os.path.join(KEEP, "capturing"))
+    open(mark, "w").close()
+    for n, k in enumerate(kept):
+        if not (k.get("after") or k.get("after_missing")):
+            got = None if cut else read_settings(k.get("file", ""))
+            k["after_missing"] = got is None
+            if got is not None:
+                k["after"] = os.path.join(KEEP, f"after-{n}.plist")
+                with open(k["after"], "wb") as fh:
+                    plistlib.dump(got, fh)
+    json.dump(kept, open(os.path.join(KEEP, "kept.json"), "w"))
+    os.remove(mark)
+
+
+def pending(kept, why):
+    """a put-back that may not run now: the settings as they are kept beside the backup, the closing check told"""
+    first(kept)
+    if not any(w.get("path") == KEEP and w.get("why") for w in records()):
+        save(records() + [{"path": KEEP, "found": now(), "why": f"settings put-back pending ({why}); the next start of the head puts them back"}])
+    print(f"SETTINGS NOT put back: {why}")
+    return 2, why
 
 
 def main(argv):
@@ -262,6 +366,11 @@ def main(argv):
     if cmd == "snapshot":
         project = argv[2] if len(argv) > 2 else ""
         records()  # refuse to start a second watch over unreadable evidence
+        if os.path.isfile(os.path.join(KEEP, "kept.json")):   # Chatur TF-067: the last run's put-back first
+            code, why = put_back()
+            if code != 0:
+                print(f"NOT-STARTED the settings the last run changed are still to be put back: {why}", file=sys.stderr)
+                return 2
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         tree = scan(project)
         json.dump({"made": now(), "project": project, "tree": tree}, open(STATE, "w"))

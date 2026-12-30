@@ -403,7 +403,13 @@ if [[ "$HEAD" == windows && -n "$PROJECT" ]] && ! is_hybrid "$PROJECT"; then
 fi
 if [[ $DRYRUN -eq 1 ]]; then echo "PICK head=${HEAD:-none} project=${PROJECT:-none}"; exit 0; fi
 # the app.s data places before a desktop head starts; `stop` says what the app wrote there (owner 30 Nov, rule c)
-case "$HEAD" in windows|maccatalyst) python3 "$HERE/tf-profile-watch.py" snapshot "${PROJECT:-}" >/dev/null || exit 2 ;; esac
+# Chatur TF-067: a put-back the last run left pending is done first; when it cannot be, the real cause is named (nothing
+# is built or opened, and the boot record of a run that still goes is not written over)
+case "$HEAD" in windows|maccatalyst)
+  _pw="$(python3 "$HERE/tf-profile-watch.py" snapshot "${PROJECT:-}" 2>&1 >/dev/null)" || {
+    _pw="$(printf '%s' "$_pw" | grep '^NOT-STARTED ' | tail -1)"; _pw="${_pw#NOT-STARTED }"
+    echo "NONE head=$HEAD kind=settings-pending reason=${_pw:-the watch of the data places of the app could not start}"; exit 2; } ;;
+esac
 case "$HEAD" in
   android|ios)
     write_state "$HEAD" none "" "" "" "${PROJECT:-}" "no driver for the $HEAD head ships in this framework version" no-driver "$PLATFORM"
@@ -431,15 +437,16 @@ PUB=""; if [[ "$HEAD" != web ]]; then resolve_published "$HEAD"; elif [[ -n "$PU
 if [[ "$HEAD" == "maccatalyst" ]]; then
   WEBVIEW=0; grep -q 'Microsoft\.AspNetCore\.Components\.WebView\.Maui' "$PROJECT" && WEBVIEW=1
   TFM="$(grep -oE 'net[0-9.]+-maccatalyst[0-9.]*' "$PROJECT" | head -1)"
-  # the endpoint the app registers (an uncommented maccatalyst: entry with a url), else this Mac
+  # the endpoint the app registers (an uncommented maccatalyst: entry with a url anywhere in it, a systemPort line too), else this Mac
   AURL="$(python3 - <<'PY'
 import re
 try:
     t = open(".tfcore/core-config.yaml", encoding="utf-8").read()
 except Exception:
     t = ""
-m = re.search(r"(?m)^[ \t]+maccatalyst:[ \t]*(?:\{[^}\n]*url:[ \t]*([^,}\s]+)|\n[ \t]+url:[ \t]*(\S+))", t)
-print((m.group(1) or m.group(2)) if m else "")
+m = re.search(r"(?m)^[ \t]+maccatalyst:[ \t]*(?:\{[^}\n]*url:[ \t]*([^,}\s]+)|\n((?:[ \t]{6,}.*\n?)*))", t)
+u = (m.group(1) or (re.search(r"(?m)^[ \t]+url:[ \t]*(\S+)", m.group(2) or "") or [None, ""])[1]) if m else ""
+print(u or "")
 PY
 )"
   AURL="${AURL:-http://localhost:4723}"; AURL="${AURL%/}"

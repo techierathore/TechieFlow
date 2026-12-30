@@ -35,7 +35,7 @@ WEB_ONLY = {"tf-verify-screens.mjs", "tf-login.mjs", "tf-menus.mjs", "tf-dropdow
 # both heads: the list, the build and boot, the settings, the tests whose results both verdicts read, the verdict, and the two
 # modules each side imports (tf-mac-start.mjs gives the web check its list of controls, tf-secret-mask.mjs hides a secret on both)
 BOTH = {"tf-boot-heads.py", "tf-boot-launch.sh", "tf-build.sh", "tf-clean.sh", "tf-phase.sh", "tf-checklist-edit.py", "tf-db-common.py", "tf-db-reach.py", "tf-limit.sh", "tf-lock.sh",
-        "tf-mac-start.mjs", "tf-mockup-parity.sh", "tf-portable.sh", "tf-profile-watch.py", "tf-req-ids.py", "tf-resources.py", "tf-resources.sh",
+        "tf-mac-start.mjs", "tf-mockup-parity.sh", "tf-portable.sh", "tf-profile-watch.py", "tf-req-ids.py", "tf-resources.py", "tf-resources.sh", "tf_prefs.py",
         "tf-run-env.sh", "tf-screen.sh", "tf-secret.py", "tf-secret.sh", "tf-secret-mask.mjs", "tf-stack-check.sh", "tf-standards-scan.py",
         "tf-test-guard.sh", "tf-test-users-check.py", "tf-testsettings.mjs", "tf-testsettings.py", "tf-verify-boot.sh", "tf-verify-env.sh",
         "tf-verify-list.py", "tf-verify-list.sh", "tf-verify-screens.sh", "tf-verify-settings.py", "tf-verify-tests.sh", "tf-verify-verdict.py",

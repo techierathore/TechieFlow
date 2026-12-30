@@ -3,16 +3,19 @@
 | | |
 |---|---|
 | App | TechieFlow |
-| Count | 553 logged: 95 open, 449 fixed, 1 will not fix, 8 withdrawn |
+| Count | 556 logged: 98 open, 449 fixed, 1 will not fix, 8 withdrawn |
 | Source | `docs/metrics/misses.jsonl`, one row per miss record. Rewritten by `tf-misses-md.sh` on every new record. Never edit it: a wrong row is corrected by a new record. |
 | Updated | 2026-12-29 |
 
 **Whose gap** answers the four questions of the miss protocol: **the app's spec** did not say it, so the checklist line is fixed; **the framework never said it**, so one requirement line and a check are added; **the check was too weak** (a review, or a script that did not fire), so the check is fixed; **said and ignored**, so the rule becomes a hook or is deleted. **not sorted** means the record predates the sort or nobody has answered yet; `bash .tfcore/utils/tf-emit.sh --amend <miss> sort <spec|unsaid|weak-check|ignored>` completes it.
 
-## Open (95)
+## Open (98)
 
 | Miss | Found | Whose gap | What went wrong |
 |---|---|---|---|
+| MISS-TechieFlow-20261229-05 | 2026-12-29 by owner | the check was too weak | The Mac click check falls back to the bundle id when the copy's pid is not found, and reads no window at the control's point as free (GPT-Astra, 29 Dec 2026) |
+| MISS-TechieFlow-20261229-04 | 2026-12-29 by owner | the check was too weak | tf-verify-boot.sh stop on a port with no boot still runs the watch check and the settings put-back, and a stop of another head can start this head's put-back (GPT-Astra, 29 Dec 2026) |
+| MISS-TechieFlow-20261229-03 | 2026-12-29 by owner | the check was too weak | The Mac screen lock's takeover of a stale hold can race: two waiters reread it and the second can remove the first winner's new lock (GPT-Astra, 29 Dec 2026) |
 | MISS-TechieFlow-20261226-09 | 2026-12-26 by agent-review | the check was too weak | the unit-test wrapper dropped its inner build's STOPPED line and exit code and counted an empty line as a finished run. An outer stop could not mark the wrapper's result, and a step's own exit 124 can be reported as a stop (found in the last correction). This is TechieRag's open entry TF-014. |
 | MISS-TechieFlow-20261226-08 | 2026-12-26 by agent-review | the check was too weak | the closing page named `--affected` for six rows, five of them outside the configured phases. |
 | MISS-TechieFlow-20261226-07 | 2026-12-26 by agent-review | the framework never said it | no rule asks for a recorded old run behind "fails on the old code". The closing page of 25 December claimed it for all thirteen, and the close reply claimed it for a case with none recorded. The first pass sorted it as ignored. No written rule or enforcement exists to have been ignored, so the sort |

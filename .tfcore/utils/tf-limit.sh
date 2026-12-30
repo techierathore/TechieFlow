@@ -11,7 +11,7 @@
 # another's (12 Dec 2026: a screen check run by the faults suite, itself a limited step of the release check, ran with
 # none); only a script's own re-run under its limit (TF_LIMITED="<step>:<script>") does not limit itself again.
 source "$(dirname "${BASH_SOURCE[0]}")/tf-portable.sh"
-TF_LIMIT_DEFAULTS="build=20 unitTests=25 browserTests=40 boot=15 screens=40 macStart=10 assets=10 mockup=25 verdict=5 testUsers=5 appiumWait=30 faults=45 releaseStep=45 releaseCheck=240"
+TF_LIMIT_DEFAULTS="build=20 unitTests=25 browserTests=40 boot=15 screens=40 macStart=10 assets=10 mockup=25 verdict=5 testUsers=5 appiumWait=30 macFront=2 faults=45 releaseStep=45 releaseCheck=240"
 tf_limit_secs() {
   local step="$1" up v
   up="$(printf '%s' "$step" | tr '[:lower:]' '[:upper:]')"
