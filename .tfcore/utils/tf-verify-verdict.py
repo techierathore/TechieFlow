@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tf_cause, tf_defect, tf_dispute  # noqa: E401,E402
 import tf_signin  # noqa: E402
 import tf_stack_check  # noqa: E402
-from tf_verdict_text import limit_said, limit_secs, norm_route, parity_for, quoted, stem, words  # noqa: E402
+from tf_verdict_text import label_rows, limit_said, limit_secs, norm_route, parity_for, quoted, remark_form, stem, words  # noqa: E402
 FAILING = {"BUILD-FAIL": "build", "TEST-USERS-FAIL": "test-users", "FAIL": "acceptance", "RENDER-FAIL": "render", "ASSET-FAIL": "assets",
            "VISUAL-FAIL": "visual", "MOCKUP-FAIL": "mockup-parity", "PERF-FAIL": "perf"}
 STATUS = {"PASS": "Verified", "FAIL": "FAIL", "BUILD-FAIL": "FAIL", "TEST-USERS-FAIL": "Needs re-verify", "RENDER-FAIL": "Needs re-verify", "ASSET-FAIL": "Needs re-verify",
@@ -130,6 +130,9 @@ def main(argv):
     lst = load(os.path.join(d, "list.json")) or die("list.json missing: run tf-verify-list.sh first")
     boot = load(os.path.join(d, "boot.json")) or {"mode": "none", "reason": "tf-verify-boot.sh was not run", "reason_kind": "host", "head": "none"}
     tests = test_result(os.path.join(d,"tests.json")).get("reqs", {})
+    form = remark_form()
+    machine = {"macos": "Mac", "wsl": "Windows", "windows": "Windows", "linux": "Linux"}.get(
+        boot.get("platform") or "", {"darwin": "Mac", "win32": "Windows"}.get(sys.platform, "Linux"))
     screens = load(os.path.join(d, "screens.json")) or {}
     scr_by_name = {s["name"]: s for s in screens.get("screens", [])}
     # screens tf-verify-screens did not drive because their route needs a sample value
@@ -154,10 +157,20 @@ def main(argv):
     disputes = tf_dispute.entries(home, app)
 
     def earlier_pass(rid, remarks):
-        m = re.search(r"(\d{4}-\d\d-\d\d) verify: PASS\b", remarks or "") \
-            or re.search(r"Verified on (\d{4}-\d\d-\d\d) stands", remarks or "")
-        if m:
-            return m.group(1)
+        # both forms: "<date> verify: PASS" and "<date> verify: [<id>] Mac: PASS" (Chatur TF-066); a pass on another
+        # machine proves nothing for this one
+        # machine for this one; with the form set only this machine's own part of a labelled remark, or a ledger row
+        # graded on this machine, counts
+        if form:
+            m = re.search(r"(\d{4}-\d\d-\d\d) verify: \[[^\]]*\] (.*?)(?= — |$)", remarks or "")
+            if m and re.search(rf"(?:^|; ){machine}: (?:PASS\b|Verified(?!, framework check disputed))", m.group(2)):
+                return m.group(1)
+            if not (prev_ok and (prev.get("row_machines") or {}).get(rid) == machine):
+                return None
+        else:
+            m = re.search(r"(\d{4}-\d\d-\d\d) verify: PASS\b", remarks or "") or re.search(r"Verified on (\d{4}-\d\d-\d\d) stands", remarks or "")
+            if m:
+                return m.group(1)
         if prev_ok and prev["rows"].get(rid) == "PASS" and rid not in was_disputed:   # a disputed pass is no earlier PASS
             return (prev.get("row_dates") or {}).get(rid) or prev.get("date") or "an earlier run"
         return None
@@ -484,6 +497,7 @@ def main(argv):
         ledger_rows[rid] = verdict
         table.append((rid, f"PASS, disputed ({dispute})" if dispute else verdict, gate or "-", status, detail[:70]))
     tf_cause.regrade(rows_out, lst["rows"], ledger_rows, table, today)   # one same finding on 3 or more screens: not measured
+    label_rows(rows_out, lst["rows"], machine, boot.get("head") if booted else "", form, today)   # Chatur TF-066
     checks = []
     for c in ("build", "test-users", "acceptance", "render", "assets", "visual", "mockup-parity", "perf"):
         if any(c in x["gates_run"] for x in rows_out):
@@ -506,7 +520,9 @@ def main(argv):
                 row_runs[k] = (prev.get("row_runs") or {}).get(k, prev.get("run_id", ""))
                 if was is not None:
                     row_phases[k] = was
-    ledger = {"date": today, "app": app, "scope": lst.get("scope", "all"), "phase": phase, "checklist": lst.get("checklist"),
+    row_machines = dict({k: v for k, v in ((prev or {}).get("row_machines") or {}).items() if k in all_rows and k not in ledger_rows},
+                        **{k: machine for k in ledger_rows}) if form else {}
+    ledger = {"date": today, "app": app, **({"row_machines": row_machines} if form else {}), "scope": lst.get("scope", "all"), "phase": phase, "checklist": lst.get("checklist"),
               "booted": boot_text, "gates": checks,
               "evidence": d, "run_id": started, "rows": all_rows, "row_dates": row_dates, "row_runs": row_runs,
               "row_phases": row_phases, "this_run": sorted(ledger_rows),

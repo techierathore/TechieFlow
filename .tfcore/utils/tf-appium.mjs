@@ -138,6 +138,78 @@ export async function typeIntoDetail(s, el, text, {masked=false,wait=400}={}) {
   return result(again===null?'could not read the box':again===t?'read back exact':'the box holds different text');
 }
 
+// Chatur TF-069 (29 Dec 2026): every Mac2 runner on the Mac listened on the driver's one default port, 10100, so two jobs
+// ended each other's sessions. A project names its own: runtimeVerification.appium.maccatalyst.systemPort in
+// .tfcore/core-config.yaml, else Verify:Mac:SystemPort in the test settings. With neither nothing is sent, as before.
+export function systemPort() {
+  let t = '';
+  try { t = readFileSync(`${process.env.TF_PROJECT_DIR || process.cwd()}/.tfcore/core-config.yaml`, 'utf8'); } catch { t = ''; }
+  const block = (t.match(/^[ \t]+maccatalyst:[ \t]*(\{[^}\n]*\}|\n(?:[ \t]{6,}.*\n?)*)/m) || [])[1] || '';   // the block, or { url: …, systemPort: … }
+  const v = (block.replace(/#.*$/gm, '').match(/(?:^|[\s{,])systemPort:[ \t]*(\d+)/m) || [])[1] || String(setting('Verify:Mac:SystemPort') || '').trim();
+  const n = parseInt(v, 10);
+  return n > 1024 && n < 65536 ? n : 0;
+}
+
+// Chatur TF-069: a click landed under another job's window, or the owner's. Before a click the control's middle point is
+// read against the windows on screen, front to back (CoreGraphics; bounds and owner only, so no screen-recording right is
+// needed, global points as mac2 gives the control's rectangle): the first normal window there must be the app's own.
+// While another app's window lies over it the click waits, up to timeLimits.macFront (minutes, default 2;
+// TF_LIMIT_MACFRONT seconds), and then clicks nothing. When the windows cannot be read nothing is clicked either.
+// TF_MAC_COVER_CMD <x> <y> <bundle id> stands in for the reading in the self-tests: it prints the covering app or nothing.
+const COVER_JS = `ObjC.import('CoreGraphics'); ObjC.import('AppKit');
+function run(argv) {
+  const x = Number(argv[0]), y = Number(argv[1]), bid = argv[2], pid = Number(argv[3] || 0);
+  if (!pid && !ObjC.unwrap($.NSRunningApplication.runningApplicationsWithBundleIdentifier(bid)).length) return 'free';   // not running: no window of its own
+  const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, $.kCGNullWindowID))) || [];
+  for (const w of list) {
+    if (w.kCGWindowLayer !== 0 || (w.kCGWindowAlpha !== undefined && w.kCGWindowAlpha < 0.05)) continue;
+    const b = w.kCGWindowBounds;
+    if (!(x >= b.X && x < b.X + b.Width && y >= b.Y && y < b.Y + b.Height)) continue;
+    if (pid) return w.kCGWindowOwnerPID === pid ? 'free' : 'over ' + (w.kCGWindowOwnerName || 'process ' + w.kCGWindowOwnerPID);   // another copy of the same app too
+    const app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(w.kCGWindowOwnerPID);
+    const id = app && !app.isNil() ? ObjC.unwrap(app.bundleIdentifier) : '';
+    return id === bid ? 'free' : 'over ' + (w.kCGWindowOwnerName || id || 'process ' + w.kCGWindowOwnerPID);
+  }
+  return 'free';
+}`;
+function frontLimit() {
+  const e = parseInt(process.env.TF_LIMIT_MACFRONT || '', 10);
+  if (e > 0) return e * 1000;
+  let t = '';
+  try { t = readFileSync(`${process.env.TF_PROJECT_DIR || process.cwd()}/.tfcore/core-config.yaml`, 'utf8'); } catch { t = ''; }
+  const m = t.match(/^timeLimits:[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+macFront:[ \t]*(\d+)/m);
+  return (m ? parseInt(m[1], 10) : 2) * 60000;
+}
+// -> '' when nothing lies over (x, y), the covering app's name, or null when the windows could not be read. With the
+// pid of the copy under test, the window there must be that process's own.
+function coverAt(x, y, bid, pid = 0) {
+  const cmd = process.env.TF_MAC_COVER_CMD;
+  try {
+    if (cmd) return execFileSync(cmd, [String(x), String(y), bid], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
+    const out = execFileSync('osascript', ['-l', 'JavaScript', '-e', COVER_JS, String(x), String(y), bid, String(pid || 0)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 }).trim();
+    return out === 'free' ? '' : out.startsWith('over ') ? out.slice(5) : null;
+  } catch { return null; }
+}
+async function clearClick(s, el, bid, appPath = '') {
+  if (!bid || (process.platform !== 'darwin' && !process.env.TF_MAC_COVER_CMD)) return;
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const end = Date.now() + frontLimit();
+  for (let said = ''; ;) {
+    const r = await s.call('GET', `/element/${el}/rect`).catch(() => null);
+    if (!r || !(r.width > 0)) {   // a stand-in gives no rectangle; the copy under test, running, must be measured first
+      if (!said && !macRunning(bid, appPath)) return;
+      throw new Error('not clicked: the control could not be measured, so nothing was clicked where another window could lie');
+    }
+    const who = coverAt(Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2), bid, appPath ? appPid(appPath) : 0);
+    if (who === '') return;
+    if (who === null) throw new Error('not clicked: the windows on screen could not be read, so nothing was clicked under one');
+    if (Date.now() >= end)
+      throw new Error(`not clicked: ${who}'s window lies over the control (another job's or the owner's); waited ${Math.round(frontLimit() / 1000)} s (timeLimits.macFront) and nothing was clicked under it`);
+    if (who !== said) { process.stderr.write(`wait  ${who}'s window lies over the control; the click waits (Chatur TF-069)\n`); said = who; }
+    await sleep(1000);
+  }
+}
+
 export async function openSession(url, { bundleId, appPath = '', automationName = 'Mac2', platformName = 'mac', environment = null, launch = null, extra = {} } = {}) {
   // the owner's screen switch (tf-screen.sh): a desktop session brings the app's window up, so none opens while it is on
   if (ownerScreen())
@@ -164,6 +236,7 @@ export async function openSession(url, { bundleId, appPath = '', automationName 
     platformName, 'appium:automationName': automationName, ...which,
     ...(Object.keys(env).length ? { 'appium:environment': env } : {}),
     ...(args.length ? { 'appium:arguments': args } : {}),
+    ...(systemPort() ? { 'appium:systemPort': systemPort() } : {}),
     'appium:skipAppKill': true, 'appium:noReset': true, 'appium:newCommandTimeout': 300, 'appium:showServerLogs': true, ...extra } } });
   const sp = `/session/${v.sessionId}`;
   const s = {
@@ -172,7 +245,7 @@ export async function openSession(url, { bundleId, appPath = '', automationName 
     source: () => s.call('GET', '/source'),
     find: async (using, value, from = null) => Object.values(await s.call('POST', from ? `/element/${from}/element` : '/element', { using, value }))[0],
     findAll: async (using, value, from = null) => (await s.call('POST', from ? `/element/${from}/elements` : '/elements', { using, value })).map((e) => e[W3C_EL] || Object.values(e)[0]),
-    click: (el) => s.call('POST', `/element/${el}/click`, {}),
+    click: async (el) => { await clearClick(s, el, bid, appPath); return s.call('POST', `/element/${el}/click`, {}); },
     type: (el, text, options) => typeInto(s, el, text, options),
     shot: async (el) => {
       const vals = secretValues(), src = vals.length ? String(await s.call('GET', '/source').catch(() => '')) : '';

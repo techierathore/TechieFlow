@@ -1,42 +1,63 @@
 {
- "framework": "df8ce03047208e55",
+ "framework": "adf90edc1e4ec340",
  "apps": {
   "project C (a Mac app that opens on Sign in)": {
    "rules": 2,
    "framework": [
-    "df8ce03047208e55",
-    "df8ce03047208e55"
+    "adf90edc1e4ec340",
+    "adf90edc1e4ec340"
    ],
-   "date": "2026-12-29",
-   "rows": 0,
-   "passed_old": 0,
-   "passed_new": 0,
+   "date": "2026-12-30",
+   "rows": 626,
+   "passed_old": 458,
+   "passed_new": 458,
    "stops": [],
    "one_side": [],
    "nothing_to_compare": [],
-   "fails_on_both": 0,
+   "fails_on_both": 98,
    "not_sorted": 0,
    "held": 0,
    "ungraded": 0,
-   "mac_signed_in": false,
+   "mac_signed_in": true,
    "accepted": 0,
-   "secs": 247,
+   "secs": 7643,
    "proof": "affected",
    "set": {
-    "heads": {},
+    "heads": {
+     "mac": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "web": [
+      "1",
+      "2",
+      "3",
+      "4"
+     ]
+    },
     "screens": {
      "mac": []
     }
    },
    "changed": [
-    ".tfcore/hooks/tf_sweep.py"
+    ".tfcore/utils/tf-appium-lock.sh",
+    ".tfcore/utils/tf-appium.mjs",
+    ".tfcore/utils/tf-limit.sh",
+    ".tfcore/utils/tf-profile-watch.py",
+    ".tfcore/utils/tf-resources.py",
+    ".tfcore/utils/tf-verify-boot.sh",
+    ".tfcore/utils/tf-verify-verdict.py",
+    ".tfcore/utils/tf_prefs.py",
+    ".tfcore/utils/tf_verdict_text.py"
    ],
    "faults": "pass",
    "blockers": [],
    "faults_proof": {
-    "framework": "df8ce03047208e55",
-    "date": "2026-12-29",
-    "passed": 648,
+    "framework": "adf90edc1e4ec340",
+    "date": "2026-12-30",
+    "passed": 670,
     "failed": 0,
     "skipped": 0,
     "exit": 0,
@@ -119,8 +140,8 @@
   ".tfcore/data/techieflow-kb.md": "e2bdede59bedce0a",
   ".tfcore/data/technical-preferences.md": "6530bed845540b0d",
   ".tfcore/utils/tf-amend.py": "49d65e0bc723229e",
-  ".tfcore/utils/tf-appium-lock.sh": "254e4f539cdc4c1b",
-  ".tfcore/utils/tf-appium.mjs": "aae9f553b9a9c86c",
+  ".tfcore/utils/tf-appium-lock.sh": "6f49ff2825df0c88",
+  ".tfcore/utils/tf-appium.mjs": "d436910bda958702",
   ".tfcore/utils/tf-assets-browser.mjs": "c7220389c77180df",
   ".tfcore/utils/tf-assets.sh": "a0403a63b3a9b310",
   ".tfcore/utils/tf-boot-heads.py": "81cd376c8166530e",
@@ -160,7 +181,7 @@
   ".tfcore/utils/tf-gitignore-blocks.sh": "68adbd40ece2947f",
   ".tfcore/utils/tf-goal.sh": "fe97bc5e3fa9d941",
   ".tfcore/utils/tf-harness.sh": "c31f5e0f46c2429e",
-  ".tfcore/utils/tf-limit.sh": "448f2d6da782846d",
+  ".tfcore/utils/tf-limit.sh": "051d1ab1d47c65f0",
   ".tfcore/utils/tf-lock.sh": "7de4a9022636b8bd",
   ".tfcore/utils/tf-log-miss.py": "760752d276779118",
   ".tfcore/utils/tf-log-miss.sh": "365bf4eb17169b74",
@@ -200,13 +221,13 @@
   ".tfcore/utils/tf-plan-usage.sh": "63a6b8ee8e9c9481",
   ".tfcore/utils/tf-popup.mjs": "0404428418dcea88",
   ".tfcore/utils/tf-portable.sh": "3b26d34c8dcf1def",
-  ".tfcore/utils/tf-profile-watch.py": "76a1aaae36addc82",
+  ".tfcore/utils/tf-profile-watch.py": "a784247430d6d6f6",
   ".tfcore/utils/tf-register-test-users.mjs": "3517791b4f6cb425",
   ".tfcore/utils/tf-release-number.py": "39304f419bedb6e6",
   ".tfcore/utils/tf-render-html.py": "0a0426049485d5a7",
   ".tfcore/utils/tf-render-html.sh": "d11ac7bc07ae7986",
   ".tfcore/utils/tf-req-ids.py": "136b94a4e2ddc228",
-  ".tfcore/utils/tf-resources.py": "37b30c014ceffec6",
+  ".tfcore/utils/tf-resources.py": "31d90ea548362424",
   ".tfcore/utils/tf-resources.sh": "ff74a3ab67176ddc",
   ".tfcore/utils/tf-routing-bind.sh": "54c2e260159a0e67",
   ".tfcore/utils/tf-routing.sh": "d2a36338af3d7c1e",
@@ -233,7 +254,7 @@
   ".tfcore/utils/tf-triage.py": "a1e6ce9c4b715607",
   ".tfcore/utils/tf-triage.sh": "9fbca29cb7f13d72",
   ".tfcore/utils/tf-verify-around.sh": "5161d1bf5248eb2e",
-  ".tfcore/utils/tf-verify-boot.sh": "f3bdaa33ff3ad46e",
+  ".tfcore/utils/tf-verify-boot.sh": "6b5fff7dff7f0ba5",
   ".tfcore/utils/tf-verify-emit.py": "0b388641bf1450ba",
   ".tfcore/utils/tf-verify-emit.sh": "af6ea7cffc4d0526",
   ".tfcore/utils/tf-verify-env.sh": "6652ab0fe9c4777a",
@@ -244,7 +265,7 @@
   ".tfcore/utils/tf-verify-screens.sh": "cfe67f91013b3d7d",
   ".tfcore/utils/tf-verify-settings.py": "ace527dc880178cd",
   ".tfcore/utils/tf-verify-tests.sh": "2a98eae35dd0c4bb",
-  ".tfcore/utils/tf-verify-verdict.py": "0664ae309f802f03",
+  ".tfcore/utils/tf-verify-verdict.py": "a1a71e3de8ba1ba1",
   ".tfcore/utils/tf-verify-verdict.sh": "d3eb8447d75ea3c7",
   ".tfcore/utils/tf-verify-zoom.mjs": "8788544033dfbc10",
   ".tfcore/utils/tf-verify-zoom.sh": "58c24a164cfe4569",
@@ -266,10 +287,11 @@
   ".tfcore/utils/tf_mockup_present.py": "da01ccdaa23d9050",
   ".tfcore/utils/tf_mockup_source.py": "342935bff1eb852b",
   ".tfcore/utils/tf_nav.py": "3b3d4d1b328ac507",
+  ".tfcore/utils/tf_prefs.py": "c0fc4214a6d0507f",
   ".tfcore/utils/tf_roadmap.py": "86b2ef441a79a39b",
   ".tfcore/utils/tf_signin.py": "fd67f278b031fefe",
   ".tfcore/utils/tf_stack_check.py": "78ead49676f86528",
-  ".tfcore/utils/tf_verdict_text.py": "494d432698801af5",
+  ".tfcore/utils/tf_verdict_text.py": "61646f5e4064e2ed",
   ".tfcore/hooks/block-git.sh": "a8b21a6791d4f95b",
   ".tfcore/hooks/guard-artifacts.sh": "8f9ddfb2ff9bcbd6",
   ".tfcore/hooks/guard-build.sh": "cb5160efcde01364",
@@ -301,12 +323,12 @@
   ".tfcore/telemetry/tf-estimate.sh": "1e5de816059c4de8",
   ".tfcore/telemetry/tf-metrics.sh": "1f42601e4913fcc6"
  },
- "base_date": "2026-12-29",
+ "base_date": "2026-12-30",
  "base_rules": 2,
  "last_full": {
   "date": "2026-12-29",
   "app": "project C (a Mac app that opens on Sign in)",
   "framework": "33eccf6e2518a92f"
  },
- "date": "2026-12-29"
+ "date": "2026-12-30"
 }

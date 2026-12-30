@@ -76,3 +76,49 @@ def limit_said(step, secs, what, d):
     except OSError:
         pass
     return line
+
+
+def remark_form():
+    """Chatur TF-066: the machines a remark names, in order, from .tfcore/core-config.yaml; [] keeps the remark as it was
+        verifyRemark:
+          form: machine            # "<date> verify: [<id>] Mac: PASS (web head); Windows: … — …"
+          machines: [Mac, Windows] # the default; another machine's part is carried from the row's earlier remark"""
+    try:
+        t = open(os.path.join(".tfcore", "core-config.yaml"), encoding="utf-8").read()
+    except OSError:
+        return []
+    m = re.search(r"(?m)^verifyRemark:[ \t]*(?:#.*)?\n((?:[ \t]+.*\n?)*)", t)
+    if not m or not re.search(r"(?m)^[ \t]+form:[ \t]*machine\b", m.group(1)):
+        return []
+    ms = re.search(r"(?m)^[ \t]+machines:[ \t]*\[([^\]]*)\]", m.group(1))
+    got = [x.strip().strip("'\"") for x in ms.group(1).split(",")] if ms else ["Mac", "Windows"]
+    return [x for x in got if x in ("Mac", "Windows", "Linux")] or ["Mac", "Windows"]
+
+
+def machine_label(remark, rid, machine, head, form, old, today):
+    """'<today> verify: PASS — d' -> '<today> verify: [<id>] Mac: PASS (web head); Windows: <old part> — d', the machines
+    in the configured order; a machine this run did not check keeps what the row's earlier remark said of it"""
+    at = remark.find(f"{today} verify: ")
+    if at < 0:
+        return remark
+    start = at + len(f"{today} verify: ")
+    cut = remark.find(" — ", start)
+    said, rest = (remark[start:cut], remark[cut:]) if cut >= 0 else (remark[start:], "")
+    parts = []
+    for m in form if machine in form else form + [machine]:
+        if m == machine:
+            parts.append(f"{m}: {said}" + (f" ({head} head)" if head else ""))
+        else:
+            was = re.search(rf"\b{m}: (.+?)(?=;| — |$)", old)
+            parts.append(f"{m}: {was.group(1).strip() if was else 'not checked here'}")
+    return remark[:start] + f"[{rid}] " + "; ".join(parts) + rest
+
+
+def label_rows(rows_out, rows, machine, head, form, today):
+    """with the form set, every remark of this run names the row and the machines, in the configured order"""
+    if not form:
+        return
+    head = {"web": "web", "maccatalyst": "Mac", "windows": "Windows"}.get(head or "", head or "")
+    old = {r["id"]: r.get("remarks") or "" for r in rows}
+    for x in rows_out:
+        x["remark"] = machine_label(x["remark"], x["id"], machine, head, form, old.get(x["id"], ""), today)

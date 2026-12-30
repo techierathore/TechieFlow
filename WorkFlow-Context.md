@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Repo | `/mnt/c/3AIGenCode/TechieFlow` on Windows/WSL and `/Users/MyCode/TechieFlow` on the owner's Mac, synced through GitHub. This is the framework template, not an application. |
-| Last updated | 2026-12-29, Mac mini. The build is one command, one time zone, about 5 minutes here. GitHub runs it in two jobs, Linux and Mac. |
+| Last updated | 2026-12-30, Mac mini. The build is one command, one time zone, about 5 minutes here. GitHub runs it in two jobs, Linux and Mac. |
 | Branch | Work goes to a branch and reaches `main` through a green pull request (Release Guide §3). A release refuses a commit whose build is not green. The owner commits. |
 
 ---
@@ -116,7 +116,7 @@ If a run died mid-phase, the status gate never ran and `PROJECT-STATUS.md` is st
 | Missing scripts: FR-58/60/61. Idea-stage runs unrecorded (FR-34/60). | Maintainer |
 | Model routing active in three repositories: `tf-routing.sh on` (Routing-Guide §2b). | Owner decision |
 | **Open misses**: `docs/TechieFlow-Misses.md`. | Maintainer |
-| **Open entries**: project A TF-091, TF-092; TrStudio TF-023, TF-024, TF-025. Fixed, not delivered: project A TF-093/094, Chatur TF-064. | Maintainer |
+| **Open entries**: project A TF-091, TF-092; TrStudio TF-023, TF-024, TF-025. Fixed, not delivered: project A TF-093/094, project C TF-064. Delivered 2026-12-30 to all eight projects: project C TF-066 to TF-069. | Maintainer |
 | **Committed secrets**: TrStudio `tests/verify/testsettings.json` (login password), TechieRag `livetests.settings.example.json` (database password). | Owner action |
 | Unproved on hardware: window restore, NAT fallback, launch guards. | Maintainer |
 | Chatur and TrStudio: change tests before verifying (1 Dec replies). | Projects |

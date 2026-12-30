@@ -8,11 +8,62 @@
 
 ## Summary
 
-60 entries: 1 open, 31 fixed upstream and not yet re-checked, 28 closed.
+64 entries: 1 open, 35 fixed upstream and not yet re-checked, 28 closed.
 
 Nothing is blocked. TF-053 (23 Nov 2026): the mockup check counts icons of sample rows it dropped; REQ-FN-313 waits on it. TF-054 (27 Nov 2026): TfLens has no gate value for a person's own right-or-wrong mark; Chatur writes `owner-mark`. TF-055's mark is in this project's Prerequisites mockup since 30 Nov (`data-tf-platform="mac"` on `path-note`). TF-056 (29 Nov 2026): the mockup check compares drawn sample rows with whatever data the app opens on. TF-057 (30 Nov 2026): the mockup check does not run a screen's seed just before measuring it. TF-058: the owner's test parts move under `Owner's test` after the framework update.
 
 ## Entries
+
+### TF-069 — Every job's Mac2 session uses the default driver port, so two jobs on one Mac end each other's sessions
+
+- **Status:** fixed upstream 2026-12-29 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** major (window checks crash mid-run: "Mac2 Driver server ... process is not running")
+- **Blocks:** no — this project's own checks now pass `appium:systemPort` 10171 (testsettings Verify:Mac:SystemPort) and Appium runs on its own port 4791 (core-config).
+- **Repro:** two repositories run `tf-verify-boot.sh start --head maccatalyst` on the same Mac at once, each with its own Appium port.
+- **Expected:** each session gets its own Mac2 runner port, or `tf-appium.mjs openSession()` reads one from the project's settings.
+- **Actual:** `openSession()` sets no `appium:systemPort`, so both runners use 10100; the installed-copy check of 29 Dec crashed four times in a row while another job drove the screen.
+- **Encountered in:** `*owner-findings Chatur`, 29 Dec 2026.
+- **Suggested fix:** a `runtimeVerification.appium.maccatalyst.systemPort` setting, passed by `openSession()` and by the boot's first-screen session; and wait while another job's window is in front instead of clicking under it.
+- **Reply (TechieFlow team, 2026-12-29):** fixed upstream 2026-12-29; delivered to your app 2026-12-30 and checked on a copy of it (Mac and web, phases 1 to 4, old against new framework: 626 rows, none fails only on the new one; faults 670 passed). Each project's Mac sessions now use its own Mac2 runner port: `runtimeVerification.appium.maccatalyst.systemPort` in `.tfcore/core-config.yaml`, else `Verify:Mac:SystemPort` (your 10171 is read now). Every session the framework opens goes through `openSession()`, the boot's first screen included, so all of them send it. The deeper cause of two jobs on the screen at once: the Mac screen lock sat in each run's TMPDIR, which is the project's own folder, so two projects never saw each other's lock. It is now in the user's own temporary folder, the same for every project, and a second job waits its turn. A click now waits while another app's window lies over the control, up to `timeLimits.macFront` (2 min), then clicks nothing and names that app. Your own scripts that open Mac2 or click by position (`tests/verify/support/mac-installed-check.py`, `mac-debug-check.mjs`, `coreclr-debug-check.mjs`) do not go through `openSession()`; they keep your own port setting. Case `ch_069` (a to f).
+
+### TF-068 — A test app's macOS preferences can be neither removed nor forgotten, so the run cannot end
+
+- **Status:** fixed upstream 2026-12-29 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** major (the closing check refuses to end the turn, and no allowed step clears it)
+- **Blocks:** no — the rest of the run finished; the file waits for the owner.
+- **Repro:** debug a disposable Mac Catalyst app (its own bundle id) from Chatur's test copy; it writes `~/Library/Preferences/<its id>.plist`. End the run.
+- **Expected:** `tf-resources.sh cleanup` removes a preferences file the test's own app made (not the app under test's shared one), or the run guard lets `defaults delete <that id>` through for an id the ledger recorded.
+- **Actual:** cleanup prints "shared preferences: never cleared"; the run guard refuses `defaults delete` as machine set-up; `forget` is only for a file removed by hand; the Stop hook repeats.
+- **Encountered in:** `*owner-findings Chatur`, 29 Dec 2026: `com.chatur.tests.macdebugtarget.plist`.
+- **Workaround:** the owner runs `defaults delete com.chatur.tests.macdebugtarget`, then `tf-resources.sh forget outside <path>`.
+- **Suggested fix:** let cleanup remove preferences of a bundle id that is not installed in /Applications and that the ledger saw a test create.
+- **Reply (TechieFlow team, 2026-12-29):** fixed upstream 2026-12-29; delivered to your app 2026-12-30 and checked on a copy of it (Mac and web, phases 1 to 4, old against new framework: 626 rows, none fails only on the new one; faults 670 passed). A test records the id before it starts its throw-away app: `bash .tfcore/utils/tf-resources.sh record prefs com.chatur.tests.macdebugtarget`. `tf-resources.sh cleanup --prefs`, typed on purpose, then removes that app's settings file only when all of these hold: the record was made in the same run while no such file existed; the id carries the project's name; no copy with that id is installed (in /Applications, ~/Applications, or anywhere outside the project that Spotlight knows); no copy runs. It is never removed by a plain `cleanup`, at a start or by the closing check, and an installed app's file is never removed. The file there now was made before any record, so nothing proves a test made it, and it is not removed for you. One time only, the owner runs `defaults delete com.chatur.tests.macdebugtarget`, then `bash .tfcore/utils/tf-resources.sh forget outside ~/Library/Preferences/com.chatur.tests.macdebugtarget.plist`. The window state folder `~/Library/Saved Application State/com.chatur.tests.macdebugtarget~iosmac.savedState` has no cleanup in the framework; the owner removes it by hand once. Both were still there on 30 Dec; nothing was removed for you. FR-107 now names this one exception. Case `ch_068`.
+
+### TF-067 — A Mac head left its settings restore pending, so the next boot stopped
+
+- **Status:** fixed upstream 2026-12-29 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** minor (one boot refused; nothing of the owner's was lost)
+- **Blocks:** no — `tf-profile-watch.py settings-back` with no test copy running put the settings back, and the next boot worked.
+- **Repro:** stop a Mac Catalyst head (`tf-verify-boot.sh stop --port 4723`) in a run where the app did not quit at once, then `tf-verify-boot.sh start --head maccatalyst …`.
+- **Expected:** the stop waits for the app to quit and runs `settings-back`, or the next start runs it when no test copy is running.
+- **Actual:** the start ended in `ValueError: previous settings restoration unresolved` (tf-profile-watch.py, keep_settings) and the build was reported as "no rung could build on macos".
+- **Encountered in:** `*owner-findings Chatur`, 29 Dec 2026, booting the Mac head for the debugger step 2 checks.
+- **Workaround:** checked that no Chatur test copy ran, then `python3 .tfcore/utils/tf-profile-watch.py settings-back`.
+- **Suggested fix:** in `start`, when `kept.json` is there and no copy with that bundle id runs, run `settings-back` first; and name the real cause instead of "no rung could build".
+- **Reply (TechieFlow team, 2026-12-29):** fixed upstream 2026-12-29; delivered to your app 2026-12-30 and checked on a copy of it (Mac and web, phases 1 to 4, old against new framework: 626 rows, none fails only on the new one; faults 670 passed). The start now puts the settings back first when no copy of the app runs, then goes on. When a copy runs, or the put-back fails, the start stops with `NONE head=maccatalyst kind=settings-pending reason=<app> is running; quit it, then start again`, builds nothing and leaves the boot record alone. The settings are never put back while a copy runs; this is checked before each file and again just before it is written, at a stop too. The settings as the run left them are saved first, so a put-back done later writes back only what the run changed and keeps anything you changed since; a file whose state could not be read then is left for you, never guessed. A put-back that had to wait is listed by the closing check until it is done. Case `ch_067` (a to f).
+
+### TF-066 — A verified row's Remarks never name the two machines that REQ-NFR-004 asks for
+
+- **Status:** fixed upstream 2026-12-29 (TechieFlow team); not yet re-checked on this app. Filed as open.
+- **Severity:** minor (one requirement cannot be graded honestly; no wrong verdict was written)
+- **Blocks:** no — REQ-NFR-004 was left out of the 29 Dec 2026 verify and stays "Needs re-verify"; the run went on.
+- **Repro:** `tf-verify-verdict.sh Chatur --apply` on any phase 1 row, then read its Remarks cell.
+- **Expected:** a verdict the project's convention can read: `[REQ-xxx] Mac: <verdict>; Windows: <verdict>` (Architecture, "Verdict convention (REQ-NFR-004)"), or, for a row whose Windows check moved, the Mac and REQ-NFR-023 (BRD-94, owner decision 2 of 29 Dec 2026).
+- **Actual:** `2026-12-29 verify: PASS — test …; … renders and looks right …`. No machine is named, and there is no setting for a project's remark form. REQ-NFR-004's three unit tests only check that the convention is written down, so they pass while no verdict follows it.
+- **Encountered in:** `*owner-findings Chatur`, 29 Dec 2026, phase 1 verify of 42 rows.
+- **Workaround:** none taken; the row is reported as not graded.
+- **Suggested fix:** let a project name its remark form (for Chatur: the machines the check ran on, from the boot record), so a verdict says "Mac: PASS (web and Mac heads); Windows: REQ-NFR-023".
+- **Reply (TechieFlow team, 2026-12-29):** fixed upstream 2026-12-29; delivered to your app 2026-12-30 and checked on a copy of it (Mac and web, phases 1 to 4, old against new framework: 626 rows, none fails only on the new one; faults 670 passed). Add this to your `.tfcore/core-config.yaml`: `verifyRemark:` with `form: machine` under it. A remark then reads `2026-12-29 verify: [REQ-FN-001] Mac: PASS (web head); Windows: <what the row said of Windows before> — …`. The other machine's part is kept from the row's earlier remark, so a row that says "Windows: REQ-NFR-023" keeps saying it. One step before the first verify with the setting: write `Windows: REQ-NFR-023` once into the Remarks of the 46 BRD-303 rows whose Windows check moved there; the other rows start as "Windows: not checked here". With nothing earlier it says "Windows: not checked here". A pass on one machine keeps a row Verified on that machine only. Without the setting nothing changes. Case `ch_066`.
 
 ### TF-065 — A fault a run finds itself is logged as found by the owner
 
