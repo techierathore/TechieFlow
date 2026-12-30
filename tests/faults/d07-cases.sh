@@ -193,11 +193,11 @@ print(sorted(plistlib.load(open(sys.argv[1], 'rb')).items()))" "$1" 2>&1; }
   _d07_run() {   # <installed apps dir>: the owner's settings and cache, a run that changes them, the stop's two steps
     _d07_plist "$d/lib/Preferences/com.fx.fxapp.plist" "{'tf.zoom.v2': 1.2, 'theme': 'dark'}"
     printf 'cache' > "$d/lib/Caches/com.fx.fxapp/web.cache"; rm -f "$d/lib/Application Support/Fxapp/data.db" "$d/tests/.artifacts/outside-writes.json"
-    ( cd "$d" && TF_PROFILE_ROOTS="$d/lib/Preferences:$d/lib/Caches:$d/lib/Application Support" TF_INSTALLED_APPS="$1" python3 "$w" snapshot src/Fxapp.Desk/Fxapp.Desk.csproj >/dev/null 2>&1 )
+    ( cd "$d" && TF_PROFILE_ROOTS="$d/lib/Preferences:$d/lib/Caches:$d/lib/Application Support" TF_INSTALLED_APPS="$1" TF_RUNNING_IDS="" python3 "$w" snapshot src/Fxapp.Desk/Fxapp.Desk.csproj >/dev/null 2>&1 )
     _d07_plist "$d/lib/Preferences/com.fx.fxapp.plist" "{'tf.zoom.v2': 1.0, 'theme': 'dark', 'tf.lastRun': 'a test run of today'}"
     printf 'cache of the test copy' > "$d/lib/Caches/com.fx.fxapp/web.cache"; printf 'rows' > "$d/lib/Application Support/Fxapp/data.db"
-    ( cd "$d" && TF_PROFILE_ROOTS="$d/lib/Preferences:$d/lib/Caches:$d/lib/Application Support" TF_INSTALLED_APPS="$1" python3 "$w" check 2>&1
-      TF_PROFILE_ROOTS="$d/lib/Preferences:$d/lib/Caches:$d/lib/Application Support" TF_INSTALLED_APPS="$1" python3 "$w" settings-back 2>&1 )
+    ( cd "$d" && TF_PROFILE_ROOTS="$d/lib/Preferences:$d/lib/Caches:$d/lib/Application Support" TF_INSTALLED_APPS="$1" TF_RUNNING_IDS="" python3 "$w" check 2>&1
+      TF_PROFILE_ROOTS="$d/lib/Preferences:$d/lib/Caches:$d/lib/Application Support" TF_INSTALLED_APPS="$1" TF_RUNNING_IDS="" python3 "$w" settings-back 2>&1 )
   }
   o1="$(_d07_run "$d/apps")"; left="$(cd "$d" && bash "$UTILS/tf-resources.sh" left 2>&1)"
   ! grep -qE 'OUTSIDE.*/(Preferences|Caches)/' <<<"$o1" && ! grep -qE 'Preferences|Caches' <<<"$left" \
